@@ -436,6 +436,8 @@ export class RumbleGame {
         up: false,
         down: false,
         guardDown: false,
+        physicalDown: false,
+        specialDown: false,
         downPressed: false,
         jumpBuf: 0,
         physBuf: 0,
@@ -451,6 +453,8 @@ export class RumbleGame {
     state.up = Boolean(pkt.u);
     state.down = Boolean(pkt.d);
     state.guardDown = Boolean(pkt.g);
+    state.physicalDown = Boolean(pkt.pd);
+    state.specialDown = Boolean(pkt.sd);
     if (pkt.dp) state.downPressed = true;
     if (pkt.j) state.jumpBuf = 0.16;
     if (pkt.p) state.physBuf = 0.16;
@@ -475,6 +479,8 @@ export class RumbleGame {
         up: false,
         down: false,
         guardDown: false,
+        physicalDown: false,
+        specialDown: false,
         downPressed: false,
         jumpBuffered: false,
         physicalBuffered: false,
@@ -499,6 +505,8 @@ export class RumbleGame {
       up: st.up,
       down: st.down,
       guardDown: st.guardDown,
+      physicalDown: st.physicalDown,
+      specialDown: st.specialDown,
       downPressed: dp,
       jumpBuffered: st.jumpBuf > 0,
       physicalBuffered: st.physBuf > 0,
@@ -556,6 +564,8 @@ export class RumbleGame {
         an: f.actionAnim,
         cd: Math.round(f.specialCooldown * 10) / 10,
         cb: f.comboHitsDisplay,
+        cg: f.chargeKind === 'physical' ? 1 : f.chargeKind === 'special' ? 2 : 0,
+        cr: Math.round((f.chargeRatio || 0) * 100) / 100,
       })),
       pr: this.projectiles.map((p) => ({
         k: p.kind,
@@ -619,6 +629,8 @@ export class RumbleGame {
         f.hitFlash = sf.hf || 0;
         f.specialCooldown = sf.cd || 0;
         f.comboHitsDisplay = sf.cb || 0;
+        f.chargeKind = sf.cg === 1 ? 'physical' : sf.cg === 2 ? 'special' : null;
+        f.chargeRatio = sf.cr || 0;
         if (sf.an && f.actionAnim !== sf.an) {
           f.setActionAnim(sf.an);
         }
@@ -706,6 +718,8 @@ export class RumbleGame {
       u: inp.up ? 1 : 0,
       d: inp.down ? 1 : 0,
       g: inp.guardDown ? 1 : 0,
+      pd: inp.physicalDown ? 1 : 0,
+      sd: inp.specialDown ? 1 : 0,
       dp: inp.downPressed ? 1 : 0,
       j,
       p,
@@ -713,7 +727,7 @@ export class RumbleGame {
       ul,
       dd,
     };
-    const sig = `${pkt.l}${pkt.r}${pkt.u}${pkt.d}${pkt.g}`;
+    const sig = `${pkt.l}${pkt.r}${pkt.u}${pkt.d}${pkt.g}${pkt.pd}${pkt.sd}`;
     this.guestInputAccum += rawDt;
     const hasEdge = Boolean(j || p || s || ul || dd || pkt.dp);
 

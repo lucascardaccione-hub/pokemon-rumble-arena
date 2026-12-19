@@ -570,6 +570,8 @@ export class InputManager {
       up: this.keysDown.has(cfg.up) || (playerIndex === 0 && this.touchDown.has('up')),
       down: this.keysDown.has(cfg.down) || (playerIndex === 0 && this.touchDown.has('down')),
       guardDown: this.keysDown.has(cfg.guard) || (playerIndex === 0 && this.touchDown.has('guard')),
+      physicalDown: this.keysDown.has(cfg.physical) || (playerIndex === 0 && this.touchDown.has('physical')),
+      specialDown: this.keysDown.has(cfg.special) || (playerIndex === 0 && this.touchDown.has('special')),
       downPressed: this.justPressed.has(cfg.down) || (playerIndex === 0 && this.touchJustPressed.has('down')),
       jumpBuffered: buf.jump > 0,
       physicalBuffered: buf.physical > 0,
@@ -616,6 +618,8 @@ export class InputManager {
       if (gpDown) out.down = true;
       if (gpUp) out.up = true;
       if (gpGuard) out.guardDown = true;
+      if (gpPhysical) out.physicalDown = true;
+      if (gpSpecial) out.specialDown = true;
 
       // Detección de flanco ascendente (justPressed) para saltos, ataques y doble toque de Dash en Joystick
       if (gpUp && !prev.up) {

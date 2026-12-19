@@ -94,6 +94,9 @@ export class Fighter {
     this.regenTick = 0;
     this.pushResistance = 0;
     this.immuneNoticeCd = 0;
+    this.chargeKind = null;
+    this.chargeTime = 0;
+    this.chargeRatio = 0;
   }
 
   setActionAnim(nextAnim) {
@@ -106,6 +109,9 @@ export class Fighter {
   triggerFaint(match = null) {
     if (this.isFainted) return;
     this.isFainted = true;
+    this.chargeKind = null;
+    this.chargeTime = 0;
+    this.chargeRatio = 0;
     this.guarding = false;
     this.crouching = false;
     this.attackAnimTimer = 0;
@@ -279,6 +285,9 @@ export class Fighter {
 
     if (this.hitstunTimer > 0) {
       this.hitstunTimer = Math.max(0, this.hitstunTimer - dt);
+      this.chargeKind = null;
+      this.chargeTime = 0;
+      this.chargeRatio = 0;
       this.dashTimer = 0;
       this.crouching = false;
       this.guarding = false;
@@ -294,6 +303,9 @@ export class Fighter {
     if (match.canControl) {
       this.handleActions(dt, input, match);
     } else {
+      this.chargeKind = null;
+      this.chargeTime = 0;
+      this.chargeRatio = 0;
       this.vx *= 0.78;
       this.crouching = false;
       this.guarding = false;
@@ -305,6 +317,30 @@ export class Fighter {
 
   handleActions(dt, input, match) {
     const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+
+    // 0. Mantener X o Z para cargar poder y liberar al soltar con mayor potencia
+    if (this.chargeKind) {
+      const stillHolding = this.chargeKind === 'physical' ? input.physicalDown : input.specialDown;
+      if (moveDir !== 0) this.facing = moveDir;
+      this.chargeTime = Math.min(1.05, this.chargeTime + dt);
+      this.chargeRatio = Math.min(1, this.chargeTime / 0.95);
+      this.vx *= Math.pow(0.05, dt);
+
+      if (!stillHolding) {
+        const kind = this.chargeKind;
+        const ratio = this.chargeRatio >= 0.16 ? this.chargeRatio : 0;
+        this.chargeKind = null;
+        this.chargeTime = 0;
+        this.chargeRatio = 0;
+        input.consume(kind);
+        if (kind === 'physical') {
+          this.performPhysical(match, input.up, input.down, ratio);
+        } else {
+          this.performSpecial(match, moveDir, ratio);
+        }
+      }
+      return;
+    }
 
     // 1. Cubrirse
     if (input.guardDown && this.attackAnimTimer <= 0) {
@@ -414,21 +450,35 @@ export class Fighter {
       }
     }
 
-    // 6. Ataque Especial a distancia (Z)
+    // 6. Ataque Especial a distancia (Z) — mantener para cargar o toque rápido
+    if (input.specialDown && this.specialCooldown <= 0) {
+      input.consume('special');
+      this.chargeKind = 'special';
+      this.chargeTime = 0;
+      this.chargeRatio = 0;
+      return;
+    }
     if (input.specialBuffered && this.specialCooldown <= 0) {
       input.consume('special');
-      this.performSpecial(match, moveDir);
+      this.performSpecial(match, moveDir, 0);
       return;
     }
 
-    // 7. Ataque Físico cuerpo a cuerpo (X)
+    // 7. Ataque Físico cuerpo a cuerpo (X) — mantener para cargar o toque rápido
+    if (input.physicalDown && this.physicalCooldown <= 0) {
+      input.consume('physical');
+      this.chargeKind = 'physical';
+      this.chargeTime = 0;
+      this.chargeRatio = 0;
+      return;
+    }
     if (input.physicalBuffered && this.physicalCooldown <= 0) {
       input.consume('physical');
-      this.performPhysical(match, input.up, input.down);
+      this.performPhysical(match, input.up, input.down, 0);
     }
   }
 
-  performPhysical(match, holdingUp, holdingDown) {
+  performPhysical(match, holdingUp, holdingDown, chargeRatio = 0) {
     const rival = match.getOpponent(this);
     if (rival && Math.abs(rival.x - this.x) < 75) {
       this.facing = rival.x >= this.x ? 1 : -1;
@@ -437,8 +487,9 @@ export class Fighter {
     const inAir = !this.onGround;
     const isUppercut = holdingUp && !inAir;
     const isMeteor = holdingDown && inAir;
+    const isCharged = chargeRatio >= 0.25;
 
-    if (isUppercut || isMeteor) {
+    if (isUppercut || isMeteor || isCharged) {
       this.comboStep = 3;
     } else {
       this.comboStep = (this.comboStep % 3) + 1;
@@ -456,7 +507,7 @@ export class Fighter {
     this.setActionAnim(this.state);
 
     if (!isUppercut) {
-      this.vx += this.facing * (isFinisher ? 130 : 72);
+      this.vx += this.facing * (isFinisher ? 130 + chargeRatio * 90 : 72);
     } else {
       this.vy = -240;
       this.onGround = false;
@@ -466,24 +517,28 @@ export class Fighter {
       this.vy = Math.min(this.vy, -70);
     }
 
+    const dmgScale = 1 + chargeRatio * 0.75;
+    const knockScale = 1 + chargeRatio * 0.45;
     const basePower =
-      this.data.moves.physical.power * (isFinisher ? 1.3 : this.comboStep === 2 ? 1.06 : 0.92);
+      this.data.moves.physical.power *
+      (isFinisher ? 1.3 : this.comboStep === 2 ? 1.06 : 0.92) *
+      dmgScale;
     const hitX = this.x + this.facing * (isUppercut ? 32 : 42);
     const hitY = isUppercut ? this.centerY - 16 : isMeteor ? this.centerY + 14 : this.centerY;
 
-    const atkForceScale = 0.75 + (this.data.baseStats.atk / 100) * 0.3;
+    const atkForceScale = (0.75 + (this.data.baseStats.atk / 100) * 0.3) * knockScale;
     let knockX = this.facing * 145 * atkForceScale;
     let knockY = -75;
 
     if (isUppercut) {
-      knockX = this.facing * 110;
+      knockX = this.facing * 110 * knockScale;
       knockY = -520;
     } else if (isMeteor) {
-      knockX = this.facing * 240;
+      knockX = this.facing * 240 * knockScale;
       knockY = 460;
     } else if (isFinisher) {
       knockX = this.facing * 375 * atkForceScale;
-      knockY = -185;
+      knockY = -185 - chargeRatio * 55;
     }
 
     const tilt = isUppercut ? -0.65 : isMeteor ? 0.65 : this.comboStep === 1 ? -0.25 : 0.28;
@@ -491,30 +546,33 @@ export class Fighter {
       this.x + this.facing * 24,
       hitY,
       this.facing,
-      isFinisher ? 52 : 40,
-      this.data.color,
+      (isFinisher ? 52 : 40) * (1 + chargeRatio * 0.38),
+      isCharged ? '#fde047' : this.data.color,
       tilt
     );
-    if (this.data.type === 'grass' || this.data.type === 'fire' || this.data.type === 'electric' || this.data.type === 'fighting') {
+    if (isCharged) {
+      match.vfx.spawnShockwave(hitX, hitY, 72 + chargeRatio * 36, this.data.color, 5, 0.22);
+      match.vfx.spawnBurst(hitX, hitY, 10, { color: '#fde047', speedMax: 210 });
+    } else if (this.data.type === 'grass' || this.data.type === 'fire' || this.data.type === 'electric' || this.data.type === 'fighting') {
       match.vfx.spawnBurst(hitX, hitY, isFinisher ? 7 : 3, { color: this.data.color, speedMax: 130 });
     }
 
     match.checkMeleeHitbox(this, {
       x: hitX,
       y: hitY,
-      radius: isFinisher ? 58 : 48,
+      radius: (isFinisher ? 58 : 48) * (1 + chargeRatio * 0.32),
       damage: basePower,
       category: 'physical',
       isCloseMelee: true,
       knockX,
       knockY,
-      hitstun: isFinisher ? 0.27 : 0.15,
-      heavy: isFinisher,
+      hitstun: (isFinisher ? 0.27 : 0.15) + chargeRatio * 0.1,
+      heavy: isFinisher || isCharged,
       type: this.data.type,
     });
   }
 
-  performSpecial(match, moveDir) {
+  performSpecial(match, moveDir, chargeRatio = 0) {
     if (moveDir !== 0) this.facing = moveDir;
 
     const move = this.data.moves.special;
@@ -533,8 +591,29 @@ export class Fighter {
     const dir = this.facing;
     const ox = this.x + dir * (this.width * 0.62);
     const oy = this.y - (this.data.muzzleY || this.height * 0.58);
-    const projSpdMult = 0.86 + (this.data.baseStats.spe / 100) * 0.16;
+    const projSpdMult = (0.86 + (this.data.baseStats.spe / 100) * 0.16) * (1 + chargeRatio * 0.24);
     const armorPushBonus = this.passiveActive && this.data.passive?.kind === 'armor' ? 1.28 : 1.0;
+    const dmgMult = 1 + chargeRatio * 0.72;
+    const knockMult = 1 + chargeRatio * 0.42;
+    const radMult = 1 + chargeRatio * 0.4;
+
+    if (chargeRatio >= 0.25) {
+      match.vfx.spawnShockwave(ox, oy, 54 + chargeRatio * 30, this.data.color, 4, 0.2);
+      match.vfx.spawnBurst(ox, oy, 8, { color: '#fde047', speedMax: 180 });
+    }
+
+    const origSpawn = match.spawnProjectile.bind(match);
+    const spawnScaled = (owner, proj) =>
+      origSpawn(owner, {
+        ...proj,
+        damage: Math.round((proj.damage || move.power) * dmgMult),
+        radius: Math.round((proj.radius || 16) * radMult),
+        knockX: Math.round((proj.knockX || dir * 340) * knockMult),
+        knockY: Math.round((proj.knockY || -110) * (1 + chargeRatio * 0.2)),
+        hitstun: (proj.hitstun || 0.22) + chargeRatio * 0.08,
+      });
+    const prevSpawn = match.spawnProjectile;
+    match.spawnProjectile = spawnScaled;
 
     // Todos los ataques a distancia empujan visiblemente al rival hacia atrás al impactar
     if (id === 'pikachu') {
@@ -854,6 +933,7 @@ export class Fighter {
         }, idx * 58);
       });
     }
+    match.spawnProjectile = prevSpawn;
   }
 
   // Ultimate equilibrada con breve carga (0.24s) para que el rival pueda cubrirse o esquivarla
@@ -1182,6 +1262,9 @@ export class Fighter {
       this.setActionAnim('hurt');
     } else if (this.attackAnimTimer > 0) {
       this.setActionAnim(this.state);
+    } else if (this.chargeKind) {
+      this.state = 'guard';
+      this.setActionAnim('guard');
     } else if (this.guarding) {
       this.state = 'guard';
       this.setActionAnim('guard');

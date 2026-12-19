@@ -299,6 +299,35 @@ export class VFXManager {
         ctx.restore();
       }
 
+      // Aura y barra de carga al mantener X (Físico) o Z (Especial)
+      if (f.chargeKind && f.chargeRatio > 0.05) {
+        const ratio = Math.min(1, f.chargeRatio);
+        const isMax = ratio >= 0.96;
+        const chargeCol = isMax ? '#fde047' : f.chargeKind === 'physical' ? '#fb923c' : '#38bdf8';
+        const cy = footPt.y - dh * 0.36;
+
+        ctx.save();
+        const rad = 26 + ratio * 30;
+        const cg = ctx.createRadialGradient(footPt.x, cy, 4, footPt.x, cy, rad);
+        cg.addColorStop(0, isMax ? 'rgba(254, 240, 138, 0.72)' : 'rgba(255, 255, 255, 0.45)');
+        cg.addColorStop(0.6, isMax ? 'rgba(250, 204, 21, 0.36)' : 'rgba(56, 189, 248, 0.25)');
+        cg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(footPt.x, cy, rad, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Barra compacta de carga sobre el Pokémon
+        const barW = 46;
+        const barX = footPt.x - barW / 2;
+        const barY = footPt.y - dh * 0.85 - 12;
+        ctx.fillStyle = 'rgba(5, 8, 17, 0.88)';
+        ctx.fillRect(barX - 1, barY - 1, barW + 2, 7);
+        ctx.fillStyle = chargeCol;
+        ctx.fillRect(barX, barY, barW * ratio, 5);
+        ctx.restore();
+      }
+
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       ctx.translate(footPt.x, footPt.y + dh * frame.anchorYRatio);

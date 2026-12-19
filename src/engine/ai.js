@@ -31,6 +31,8 @@ export class AIController {
       up: false,
       down: false,
       guardDown: false,
+      physicalDown: false,
+      specialDown: false,
       downPressed: false,
       jumpBuffered: false,
       physicalBuffered: false,
