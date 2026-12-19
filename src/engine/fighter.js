@@ -872,7 +872,7 @@ export class Fighter {
         ? 0.65
         : 1.0;
     this.specialCooldown = move.cooldown * spCdMult;
-    this.attackAnimTimer = 0.28 / Math.max(0.85, this.getAttackSpeedMultiplier() * 0.9);
+    this.attackAnimTimer = 0.22 / Math.max(0.85, this.getAttackSpeedMultiplier() * 0.9);
     this.state = 'shoot';
     this.actionAnim = '';
     this.setActionAnim('shoot');
@@ -904,6 +904,7 @@ export class Fighter {
         knockY: Math.round((proj.knockY || -110) * (1 + chargeRatio * 0.2)),
         hitstun: (proj.hitstun || 0.22) + chargeRatio * 0.08,
         poiseDamage,
+        maxDistance: proj.maxDistance || Math.round(560 + chargeRatio * 80),
       });
     const prevSpawn = match.spawnProjectile;
     match.spawnProjectile = spawnScaled;

@@ -293,8 +293,8 @@ function flashLockedNotice(form) {
     remToday > 0
       ? `¡Juega combates hoy para desbloquear nuevos Pokémon! (te quedan ${remToday} hoy)`
       : daysLeft <= 1
-        ? 'Cupo de 3/3 de hoy completo — Vuelve mañana'
-        : `Disponible en ${daysLeft} días (3 por día jugando)`;
+        ? 'Cupo de 5/5 de hoy completo — Vuelve mañana'
+        : `Disponible en ${daysLeft} días (5 por día jugando)`;
   banner.classList.remove('new-unlock');
   banner.classList.add('warn-lock');
   txt.textContent = `🔒 ${form.name} bloqueado — ${whenTxt}`;

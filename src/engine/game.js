@@ -1329,6 +1329,8 @@ export class RumbleGame {
       ultPayload: proj.ultPayload || null,
       waveSign: proj.waveSign || 0,
       explodeRadius: proj.explodeRadius || 0,
+      maxDistance: proj.maxDistance ?? (proj.isUltimateShot ? 1250 : 560),
+      distanceTraveled: 0,
       trail: [],
       age: 0,
       life: proj.life || 1.5,
@@ -1363,6 +1365,13 @@ export class RumbleGame {
 
       p.x += p.vx * dt;
       p.y += p.vy * dt;
+      p.distanceTraveled = (p.distanceTraveled || 0) + Math.hypot(p.vx * dt, p.vy * dt);
+
+      if (p.maxDistance && p.distanceTraveled >= p.maxDistance) {
+        this.vfx.spawnBurst(p.x, p.y, 5, { color: p.color, speedMax: 110 });
+        this.projectiles.splice(i, 1);
+        continue;
+      }
 
       if (this.stage.hasPortals && p.y > 470 && !p.teleported) {
         if (p.x < this.stage.wallLeft + 25) {

@@ -1,6 +1,6 @@
 // Sistema de Progresión Diaria + Evolución Progresiva por Uso:
 // 1. Comienzas con 1 línea Pokémon aleatoria desbloqueada.
-// 2. Puedes desbloquear hasta 3 Pokémon nuevos por día progresivamente jugando combates (1 por cada combate jugado, máx. 3 por día).
+// 2. Puedes desbloquear hasta 5 Pokémon nuevos por día progresivamente jugando combates (1 por cada combate jugado, máx. 5 por día).
 // 3. Cada línea comienza en su Fase Básica y al usarla suma XP hasta evolucionar a Fase Media y Final.
 
 import { POKEMON_LINES, getLineById, getPokemonByLineAndStage } from '../data/pokemon.js';
@@ -10,7 +10,7 @@ const LEGACY_UNLOCK_KEY = 'pokemon_rumble_daily_unlocks_v2';
 const EVO_STORAGE_KEY = 'pokemon_rumble_evo_progress_v1';
 const NICK_STORAGE_KEY = 'pokemon_rumble_player_nick_v1';
 
-export const DAILY_UNLOCK_LIMIT = 3;
+export const DAILY_UNLOCK_LIMIT = 5;
 
 function randomInt(maxExclusive) {
   if (maxExclusive <= 1) return 0;
@@ -217,7 +217,7 @@ class DailyAndEvolutionProgression {
     return `🎁 ${cur}/${total} desbloqueados • Cupo de hoy completo (${DAILY_UNLOCK_LIMIT}/${DAILY_UNLOCK_LIMIT}). Nuevos en ${hours}h ${String(mins).padStart(2, '0')}m`;
   }
 
-  // Desbloquea 1 nuevo Pokémon aleatorio de los pendientes al jugar un combate (hasta 3 por día)
+  // Desbloquea 1 nuevo Pokémon aleatorio de los pendientes al jugar un combate (hasta 5 por día)
   tryUnlockFromBattle() {
     this.syncWithToday();
     if (this.state.unlockedToday >= DAILY_UNLOCK_LIMIT) return null;

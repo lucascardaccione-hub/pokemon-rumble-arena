@@ -59,6 +59,8 @@ export class ThreeArenaRenderer {
     this.particles3D = [];
     this.shockwaves3D = [];
     this.beams3D = [];
+    this.spectatorTexCache = new Map();
+    this.texLoader = new THREE.TextureLoader();
 
     // Precargar manifiesto ligero; los atlas de cada Pokémon se cargan bajo demanda al instante (ideal para 4G móvil)
     getSpriteManifest();
@@ -124,6 +126,7 @@ export class ThreeArenaRenderer {
     // Marcaciones oficiales de Cancha Pokémon (Pokébola central + cajas de entrenador) y Pantalla/Ambiente 3D vivo
     this.buildOfficialPokemonCourt(stage);
     this.buildDynamicStadiumBackdrop(stage);
+    this.buildStadiumStandsAndSpectators(stage);
 
     // Elementos de PRIMER PLANO (z = +3.3) en los extremos inferiores para dar sensación real de planos 2.5D al moverse la cámara
     this.buildForegroundParallaxProps(stage);
@@ -395,6 +398,17 @@ export class ThreeArenaRenderer {
     }
     this.stageGroup.add(jumboGroup);
 
+    // Arco de Liga Pokémon enmarcado sobre la pantalla gigante
+    const archMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.28 });
+    [-4.8, 4.8].forEach((ax) => {
+      const archCol = new THREE.Mesh(new THREE.BoxGeometry(0.65, 6.8, 0.7), archMat);
+      archCol.position.set(ax, 3.8, -10.8);
+      this.stageGroup.add(archCol);
+    });
+    const archTop = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.55, 0.75), archMat);
+    archTop.position.set(0, 9.25, -10.8);
+    this.stageGroup.add(archTop);
+
     // Torres de iluminación y estandartes laterales del estadio
     [-12.8, 12.8].forEach((tx, idx) => {
       const mast = new THREE.Mesh(
@@ -404,12 +418,19 @@ export class ThreeArenaRenderer {
       mast.position.set(tx, 5.2, -7.8);
       this.stageGroup.add(mast);
 
+      const lampHead = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 0.55, 0.7),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      );
+      lampHead.position.set(tx, 10.9, -7.6);
+      this.stageGroup.add(lampHead);
+
       const banner = new THREE.Mesh(
         new THREE.PlaneGeometry(1.15, 4.2),
         new THREE.MeshBasicMaterial({
           color: idx === 0 ? 0x38bdf8 : 0xf43f5e,
           transparent: true,
-          opacity: 0.55,
+          opacity: 0.65,
           side: THREE.DoubleSide,
         })
       );
@@ -445,6 +466,124 @@ export class ThreeArenaRenderer {
     }
   }
 
+  getSpectatorTexture(pokeId) {
+    if (this.spectatorTexCache.has(pokeId)) {
+      return this.spectatorTexCache.get(pokeId);
+    }
+    const tex = this.texLoader.load(`./assets/pmd/${pokeId}_idle.png`);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.generateMipmaps = false;
+    this.spectatorTexCache.set(pokeId, tex);
+    return tex;
+  }
+
+  buildStadiumStandsAndSpectators(stage) {
+    const accentCol = new THREE.Color(stage.accent || '#38bdf8');
+    const standPalette = {
+      indigo: [0x172554, 0x1e3a8a, 0x1d4ed8],
+      volcano: [0x292524, 0x44403c, 0x57534e],
+      powerplant: [0x0f172a, 0x1e293b, 0x334155],
+      rockcanyon: [0x292524, 0x451a03, 0x78350f],
+      skypillar: [0x134e4a, 0x115e59, 0x0f766e],
+      distortion: [0x2e1065, 0x4c1d95, 0x5b21b6],
+    }[stage.id] || [0x172554, 0x1e3a8a, 0x1d4ed8];
+
+    // Tribunas escalonadas reales alrededor de la arena (z = -5.4, -7.4, -9.4)
+    const tiers = [
+      { y: 0.75, z: -5.4, w: 29, h: 1.5 },
+      { y: 2.05, z: -7.4, w: 31, h: 1.6 },
+      { y: 3.45, z: -9.4, w: 33, h: 1.8 },
+    ];
+    tiers.forEach((tr, idx) => {
+      const bench = new THREE.Mesh(
+        new THREE.BoxGeometry(tr.w, tr.h, 1.9),
+        new THREE.MeshStandardMaterial({
+          color: standPalette[idx % standPalette.length],
+          roughness: 0.58,
+          metalness: 0.22,
+        })
+      );
+      bench.position.set(0, tr.y, tr.z);
+      this.stageGroup.add(bench);
+
+      const rail = new THREE.Mesh(
+        new THREE.BoxGeometry(tr.w + 0.1, 0.11, 0.12),
+        new THREE.MeshBasicMaterial({
+          color: accentCol,
+          transparent: true,
+          opacity: 0.7,
+        })
+      );
+      rail.position.set(0, tr.y + tr.h * 0.5 + 0.08, tr.z + 0.92);
+      this.stageGroup.add(rail);
+    });
+
+    // Pokémon de todo tipo observando el combate desde las tribunas
+    const spectatorRoster = [
+      'pikachu',
+      'charmander',
+      'bulbasaur',
+      'squirtle',
+      'abra',
+      'machop',
+      'gastly',
+      'dratini',
+      'scyther',
+      'treecko',
+      'torchic',
+      'ralts',
+      'gible',
+      'riolu',
+      'froakie',
+      'gengar',
+    ];
+
+    this.stageProps.spectators = [];
+    const positions = [
+      // Fila 1 (tribuna baja, izquierda y derecha dejando el centro despejado)
+      { x: -11.4, y: 2.05, z: -5.2 },
+      { x: -8.6, y: 2.05, z: -5.2 },
+      { x: -5.8, y: 2.05, z: -5.2 },
+      { x: -3.2, y: 2.05, z: -5.2 },
+      { x: 3.2, y: 2.05, z: -5.2 },
+      { x: 5.8, y: 2.05, z: -5.2 },
+      { x: 8.6, y: 2.05, z: -5.2 },
+      { x: 11.4, y: 2.05, z: -5.2 },
+      // Fila 2 (tribuna media)
+      { x: -12.6, y: 3.4, z: -7.2 },
+      { x: -9.8, y: 3.4, z: -7.2 },
+      { x: -6.8, y: 3.4, z: -7.2 },
+      { x: -4.1, y: 3.4, z: -7.2 },
+      { x: 4.1, y: 3.4, z: -7.2 },
+      { x: 6.8, y: 3.4, z: -7.2 },
+      { x: 9.8, y: 3.4, z: -7.2 },
+      { x: 12.6, y: 3.4, z: -7.2 },
+    ];
+
+    positions.forEach((pos, idx) => {
+      const pokeId = spectatorRoster[idx % spectatorRoster.length];
+      const tex = this.getSpectatorTexture(pokeId);
+      const mat = new THREE.SpriteMaterial({
+        map: tex,
+        transparent: true,
+        alphaTest: 0.1,
+      });
+      const sprite = new THREE.Sprite(mat);
+      const faceDir = pos.x > 0 ? -1 : 1;
+      sprite.scale.set(1.25 * faceDir, 1.25, 1);
+      sprite.position.set(pos.x, pos.y, pos.z);
+      sprite.userData = {
+        baseY: pos.y,
+        phase: idx * 0.72 + Math.random() * 0.8,
+        speed: 3.4 + (idx % 4) * 0.65,
+      };
+      this.stageGroup.add(sprite);
+      this.stageProps.spectators.push(sprite);
+    });
+  }
+
   buildRockCanyon25D() {
     this.scene.background = new THREE.Color(0x23140b);
     this.scene.fog = new THREE.FogExp2(0x2e1a0f, 0.016);
@@ -465,14 +604,26 @@ export class ThreeArenaRenderer {
     pokeballRing.position.y = 0.03;
     this.stageGroup.add(pokeballRing);
 
-    // Gradas de estadio rocoso y pilares tipo gimnasio de Brock
+    // Gradas de estadio rocoso, cristales minerales y pilares tipo gimnasio de Roca
     [-11, -5.5, 5.5, 11].forEach((px, idx) => {
       const pillar = new THREE.Mesh(
         new THREE.CylinderGeometry(1.1, 1.5, 10 + (idx % 2) * 2.5, 7),
         new THREE.MeshStandardMaterial({ color: 0x44403c, flatShading: true })
       );
-      pillar.position.set(px, 4.5, -7.2);
+      pillar.position.set(px, 4.5, -8.5);
       this.stageGroup.add(pillar);
+
+      const crystal = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.95, 0),
+        new THREE.MeshStandardMaterial({
+          color: idx % 2 === 0 ? 0xf59e0b : 0xfbbf24,
+          emissive: 0x78350f,
+          flatShading: true,
+        })
+      );
+      crystal.scale.y = 1.7;
+      crystal.position.set(px + (idx % 2 === 0 ? 1.1 : -1.1), 1.8 + (idx % 2) * 0.8, -6.4);
+      this.stageGroup.add(crystal);
     });
 
     [
@@ -572,6 +723,25 @@ export class ThreeArenaRenderer {
     this.stageGroup.add(
       new THREE.Points(crowdGeo, new THREE.PointsMaterial({ size: 0.28, vertexColors: true }))
     );
+
+    // Antorchas ceremoniales de Liga Pokémon en las esquinas
+    this.stageProps.torchFlames = [];
+    [-11.8, 11.8].forEach((fx) => {
+      const brazier = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.65, 0.45, 2.2, 12),
+        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.75, roughness: 0.25 })
+      );
+      brazier.position.set(fx, 1.1, -3.2);
+      this.stageGroup.add(brazier);
+
+      const flame = new THREE.Mesh(
+        new THREE.ConeGeometry(0.52, 1.3, 8),
+        new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.9 })
+      );
+      flame.position.set(fx, 2.65, -3.2);
+      this.stageGroup.add(flame);
+      this.stageProps.torchFlames.push(flame);
+    });
 
     // Reflectores 3D en movimiento barriendo el estadio
     this.stageProps.spotlights = [];
@@ -1104,6 +1274,23 @@ export class ThreeArenaRenderer {
       this.stageProps.spotlights.forEach((cone, idx) => {
         cone.rotation.z = Math.sin(t * 1.3 + idx * 1.5) * 0.28;
       });
+    }
+
+    if (this.stageProps.torchFlames) {
+      this.stageProps.torchFlames.forEach((fl, idx) => {
+        const s = 0.88 + Math.sin(t * 14 + idx * 2) * 0.16;
+        fl.scale.set(s, 1 + Math.cos(t * 11 + idx) * 0.22, s);
+      });
+    }
+
+    if (this.stageProps.spectators) {
+      const excited = match.vfx.shakeTime > 0 || Boolean(match.activeCutscene);
+      const cheerAmp = excited ? 0.34 : 0.11;
+      const cheerSpeedMult = excited ? 2.2 : 1.0;
+      for (const sp of this.stageProps.spectators) {
+        const bounce = Math.abs(Math.sin(t * sp.userData.speed * cheerSpeedMult + sp.userData.phase)) * cheerAmp;
+        sp.position.y = sp.userData.baseY + bounce;
+      }
     }
 
     if (this.stageProps.jumpPads) {

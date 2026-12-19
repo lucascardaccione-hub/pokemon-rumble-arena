@@ -60,7 +60,7 @@ function withDerivedStats(poke) {
   const speed = Math.round(248 + s.spe * 1.52);
   const atkSpeed = Number((0.46 + (s.spe / 95) * 0.66).toFixed(2));
   const physInterval = Number(Math.max(0.24, 0.34 / atkSpeed).toFixed(3));
-  const specCooldown = Number(Math.max(0.82, (poke.moves.special.baseCd * 1.15) / (0.65 + s.spe / 260)).toFixed(2));
+  const specCooldown = Number(Math.max(0.46, (poke.moves.special.baseCd * 0.68) / (0.7 + s.spe / 260)).toFixed(2));
 
   const estPhysDmg = Math.round(poke.moves.physical.power * 0.88 * (s.atk / 92));
   const estSpecDmg = Math.round(
