@@ -1,0 +1,1432 @@
+// Interfaz Pokémon Rumble 2.5D:
+// - 16 Líneas Evolutivas (44 formas GBA): comienzas en Fase Básica y evolucionas jugando
+// - 6 Estadios Pokémon con peligros por Tipo e inmunidad elemental + desmoronamiento a los 15s
+// - Salas Online en tiempo real (1v1, 2v2, 3v3) con link de invitación
+// - Soporte completo para PC (Teclado/Joystick) y Celular (controles táctiles).
+
+import {
+  POKEMON_ROSTER,
+  POKEMON_LINES,
+  getPokemonById,
+  getLineById,
+  getPokemonByLineAndStage,
+} from './data/pokemon.js';
+import { STAGES } from './data/stages.js';
+import { ACTION_LABELS, formatKeyCode, formatGamepadBinding } from './engine/input.js';
+import { progression } from './engine/progression.js';
+import { RumbleGame } from './engine/game.js';
+import { RoomClient } from './net/roomClient.js';
+import { audio } from './engine/audio.js';
+
+function pickInitialCpuRival(excludeLineId) {
+  const pool = POKEMON_LINES.map((l) => l.lineId).filter((id) => id !== excludeLineId && id !== 'mewtwo');
+  return pool[Math.floor(Math.random() * pool.length)] || excludeLineId;
+}
+
+const starterLineId = getLineById(progression.getFirstUnlockedId()).lineId;
+const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+
+const state = {
+  screen: 'title',
+  mode: 'cpu', // 'arcade' | 'cpu' | 'pvp' | 'spectate' | 'online'
+  activePickSlot: 1,
+  p1Id: starterLineId, // lineId
+  p2Id: pickInitialCpuRival(starterLineId), // lineId
+  p1Shiny: false,
+  p2Shiny: false,
+  stageId: 'indigo',
+  waitingRemap: null,
+  lockNoticeTimer: null,
+  touchMode: isTouchDevice ? 'on' : 'auto', // 'auto' | 'on' | 'off'
+  isOnlineMatch: false,
+};
+
+const screens = {
+  title: document.getElementById('screenTitle'),
+  select: document.getElementById('screenSelect'),
+  battle: document.getElementById('screenBattle'),
+};
+
+const modals = {
+  welcome: document.getElementById('modalWelcome'),
+  pause: document.getElementById('modalPause'),
+  victory: document.getElementById('modalVictory'),
+  arcadeNext: document.getElementById('modalArcadeNext'),
+  controls: document.getElementById('modalControls'),
+  online: document.getElementById('modalOnline'),
+};
+
+function getGbaIdleUrl(pokeId, isShiny = false) {
+  return `./assets/pmd/${isShiny ? `${pokeId}_shiny` : pokeId}_idle.png`;
+}
+
+function getGbaPortraitUrl(pokeId, isShiny = false) {
+  return `./assets/pixel/${isShiny ? `${pokeId}_shiny` : pokeId}_icon.png`;
+}
+
+function getActiveFormForLine(lineOrFormId) {
+  return progression.getCurrentForm(lineOrFormId);
+}
+
+let togglePauseModalFn = () => {};
+
+const roomClient = new RoomClient({
+  onConnectionChange: (ok) => {
+    const msgEl = document.getElementById('onlineStatusMsg');
+    if (msgEl && !ok && roomClient.room) {
+      msgEl.textContent = '⚠️ Conexión con el servidor interrumpida. Reintentando...';
+    }
+  },
+  onRoomState: (room) => renderOnlineLobby(room),
+  onRoomError: (errMsg) => {
+    document.getElementById('onlineStatusMsg').textContent = `❌ ${errMsg}`;
+  },
+  onMatchStarted: (room, lineup) => startOnlineMatchFromRoom(room, lineup),
+  onGuestInput: (clientId, pkt) => game.receiveRemoteGuestInput(clientId, pkt),
+  onHostState: (pkt) => game.applyNetStatePacket(pkt),
+  onMatchEnd: (res) => handleRemoteMatchEnd(res),
+  onPlayerLeft: (clientId) => {
+    game.markRemoteClientDisconnected(clientId);
+    game.vfx.spawnText(640, 180, 'Un jugador salió (CPU toma control)', '#fde047', 0.9);
+  },
+  onHostDisconnected: () => {
+    if (state.screen === 'battle') {
+      game.stop();
+      showScreen('title');
+      modals.online.classList.remove('hidden');
+      document.getElementById('onlineConnectView').classList.remove('hidden');
+      document.getElementById('onlineLobbyView').classList.add('hidden');
+      document.getElementById('onlineStatusMsg').textContent = '⚠️ El anfitrión cerró la sala.';
+    }
+  },
+});
+
+const game = new RumbleGame(
+  document.getElementById('battleCanvas3D'),
+  document.getElementById('battleOverlay2D'),
+  {
+    onRoundStart: (snap) => updateBattleHud(snap),
+    onHudUpdate: (snap) => updateBattleHud(snap),
+    onPauseRequest: () => togglePauseModalFn(),
+    onNetHostTick: (pkt) => roomClient.sendHostState(pkt),
+    onNetGuestInput: (pkt) => roomClient.sendGuestInput(pkt),
+    onNetMatchEnd: (res) => roomClient.sendMatchEnd(res),
+    onArcadeAdvance: (info) => {
+      document.getElementById('arcadeNextTitle').textContent = info.isBoss
+        ? '⚠️ ¡JEFE FINAL!'
+        : `¡VICTORIA! COMBATE ${info.nextFight} DE ${info.totalFights}`;
+      document.getElementById('arcadeNextDesc').textContent = `Siguiente rival: ${info.nextOpponent.name}`;
+      modals.arcadeNext.classList.remove('hidden');
+      setTimeout(() => {
+        modals.arcadeNext.classList.add('hidden');
+      }, 1750);
+    },
+    onMatchEnd: (result) => {
+      showVictoryModal(result);
+    },
+  }
+);
+
+function showVictoryModal(result) {
+  const winnerId = result.winnerFighter.data.id;
+  document.getElementById('victorySpriteImg').src = getGbaIdleUrl(winnerId, result.winnerFighter.isShiny);
+
+  const tagEl = document.getElementById('victoryTag');
+  const titleEl = document.getElementById('victoryTitle');
+  const scoreEl = document.getElementById('victoryScore');
+  const evoBanner = document.getElementById('victoryEvoBanner');
+
+  if (result.isArcadeChampion) {
+    tagEl.textContent = '🏆 ¡CAMPEÓN DEL MODO ARCADE! 🏆';
+    titleEl.textContent = `¡${result.winnerFighter.data.name.toUpperCase()} CONQUISTÓ LA LIGA!`;
+  } else if (result.teamSize > 1) {
+    const teamLabel = result.winnerTeam === 0 ? 'EQUIPO AZUL' : 'EQUIPO ROJO';
+    tagEl.textContent = `⚡ VICTORIA ${result.teamSize}vs${result.teamSize} ⚡`;
+    titleEl.textContent = `¡GANA ${teamLabel}! (MVP: ${result.winnerFighter.name})`;
+  } else {
+    const slotTag =
+      result.mode === 'pvp'
+        ? `JUGADOR ${result.winnerTeam + 1}`
+        : result.winnerTeam === 0
+          ? 'EQUIPO AZUL'
+          : 'CPU / ROJO';
+    tagEl.textContent = `⚡ VICTORIA PARA ${slotTag} ⚡`;
+    titleEl.textContent = `¡${result.winnerFighter.name.toUpperCase()} GANA!`;
+  }
+  scoreEl.textContent = `Marcador de Rondas: ${result.wins[0]} - ${result.wins[1]}`;
+
+  // Otorgar XP de evolución al Pokémon usado por el jugador local
+  if (state.mode !== 'spectate') {
+    const usedLineId = result.localFighter?.data?.lineId || state.p1Id;
+    const xpRes = progression.recordBattleExperience(usedLineId, {
+      won: Boolean(result.localWon),
+      roundsWon: result.localRoundsWon || 0,
+      kos: result.localKos || 0,
+    });
+    evoBanner.classList.remove('hidden');
+    if (xpRes.evolved) {
+      evoBanner.innerHTML = `✨ <strong>¡EVOLUCIÓN DESBLOQUEADA!</strong> ${xpRes.fromForm.name} evolucionó a <strong>${xpRes.toForm.name}</strong> (+${xpRes.xpGained} XP)`;
+    } else if (xpRes.status.isMaxStage) {
+      evoBanner.textContent = `⭐ ${xpRes.status.currentForm.name} ganó +${xpRes.xpGained} XP (Fase máxima alcanzada)`;
+    } else {
+      evoBanner.textContent = `📈 ${xpRes.status.currentForm.name} ganó +${xpRes.xpGained} XP (${xpRes.status.xpCurrentTier}/${xpRes.status.xpTargetTier} para ${xpRes.status.nextForm.name})`;
+    }
+    buildRosterGrid();
+    refreshSelectionUI();
+  } else {
+    evoBanner.classList.add('hidden');
+  }
+
+  document.getElementById('btnRematch').classList.toggle('hidden', state.isOnlineMatch);
+  modals.victory.classList.remove('hidden');
+}
+
+function handleRemoteMatchEnd(res) {
+  if (game.netRole !== 'guest') return;
+  const localF = game.fighters.find((f) => f.isLocalPlayer) || game.fighters[0];
+  const mvpForm = getPokemonById(res.mvpPokeId);
+  showVictoryModal({
+    winnerTeam: res.winnerTeam,
+    teamSize: res.teamSize,
+    winnerFighter: { data: mvpForm, name: res.mvpName || mvpForm.name, isShiny: res.mvpShiny },
+    localFighter: localF,
+    localWon: localF ? localF.team === res.winnerTeam : false,
+    localRoundsWon: localF ? res.wins[localF.team] : 0,
+    localKos: 0,
+    wins: res.wins,
+    mode: 'online',
+  });
+}
+
+function showScreen(name) {
+  state.screen = name;
+  Object.entries(screens).forEach(([key, el]) => {
+    el.classList.toggle('active', key === name);
+  });
+  Object.values(modals).forEach((m) => m.classList.add('hidden'));
+  syncTouchControlsVisibility();
+}
+
+function syncTouchControlsVisibility() {
+  const el = document.getElementById('touchControls');
+  const btn = document.getElementById('btnTouchToggle');
+  const show =
+    state.screen === 'battle' &&
+    (state.touchMode === 'on' || (state.touchMode === 'auto' && isTouchDevice));
+  el.classList.toggle('hidden', !show);
+  btn.textContent =
+    state.touchMode === 'on'
+      ? '📱 Táctil: ON'
+      : state.touchMode === 'off'
+        ? '📱 Táctil: OFF'
+        : '📱 Táctil: AUTO';
+  btn.classList.toggle('active', state.touchMode === 'on' || (state.touchMode === 'auto' && isTouchDevice));
+}
+
+function buildHeroShowcase() {
+  const wrap = document.getElementById('heroShowcase');
+  wrap.innerHTML = '';
+
+  const unlockedFirst = getLineById(progression.getFirstUnlockedId()).lineId;
+  const ordered = [
+    getLineById(unlockedFirst),
+    ...POKEMON_LINES.filter((l) => l.lineId !== unlockedFirst),
+  ].slice(0, 10);
+
+  ordered.forEach((line, idx) => {
+    const activeForm = progression.getCurrentForm(line.lineId);
+    const img = document.createElement('img');
+    img.src = getGbaIdleUrl(activeForm.id);
+    img.alt = activeForm.name;
+    img.className = `hero-sprite-item ${idx >= 5 ? 'flip-right' : ''}`;
+    img.title = progression.isUnlocked(line.lineId)
+      ? `${activeForm.name} (Desbloqueado)`
+      : `${activeForm.name} (Desbloqueo diario)`;
+    wrap.appendChild(img);
+  });
+}
+
+function updateDailyBannerDefault() {
+  const banner = document.getElementById('dailyUnlockBanner');
+  const txt = document.getElementById('dailyUnlockText');
+  if (!banner || !txt) return;
+
+  banner.classList.remove('warn-lock');
+  if (progression.newlyUnlockedIds.length > 0) {
+    const names = progression.newlyUnlockedIds.map((id) => progression.getCurrentForm(id).name).join(', ');
+    banner.classList.add('new-unlock');
+    txt.textContent = `🎉 ¡Nuevo Pokémon de hoy: ${names}! • ${progression.getNextUnlockCountdownText()}`;
+  } else {
+    banner.classList.remove('new-unlock');
+    txt.textContent = progression.getNextUnlockCountdownText();
+  }
+}
+
+function flashLockedNotice(form) {
+  const banner = document.getElementById('dailyUnlockBanner');
+  const txt = document.getElementById('dailyUnlockText');
+  if (!banner || !txt) return;
+
+  const daysLeft = progression.getDaysUntilUnlock(form.lineId);
+  const whenTxt = daysLeft <= 1 ? 'mañana (en 1 día)' : `en ${daysLeft} días`;
+  banner.classList.remove('new-unlock');
+  banner.classList.add('warn-lock');
+  txt.textContent = `🔒 ${form.name} está bloqueado — Se desbloquea ${whenTxt} (1 Pokémon nuevo cada día).`;
+
+  if (state.lockNoticeTimer) clearTimeout(state.lockNoticeTimer);
+  state.lockNoticeTimer = setTimeout(() => {
+    updateDailyBannerDefault();
+  }, 2900);
+}
+
+function buildRosterGrid() {
+  const grid = document.getElementById('rosterGrid');
+  grid.innerHTML = '';
+
+  for (const line of POKEMON_LINES) {
+    const form = progression.getCurrentForm(line.lineId);
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'poke-card';
+    card.dataset.id = line.lineId;
+
+    const thumb = document.createElement('img');
+    thumb.src = getGbaPortraitUrl(form.id);
+    thumb.alt = form.name;
+    thumb.className = 'poke-card-thumb';
+    thumb.id = `thumb-${line.lineId}`;
+
+    const meta = document.createElement('div');
+    meta.className = 'poke-card-meta';
+    meta.id = `meta-${line.lineId}`;
+
+    const badges = document.createElement('div');
+    badges.className = 'sel-badges';
+    badges.id = `badges-${line.lineId}`;
+
+    card.appendChild(thumb);
+    card.appendChild(meta);
+    card.appendChild(badges);
+
+    card.addEventListener('mouseenter', () => audio.play('uiHover'));
+    card.addEventListener('click', () => {
+      const unlocked = progression.isUnlocked(line.lineId);
+      if (!unlocked) {
+        audio.play('guard');
+        flashLockedNotice(form);
+        return;
+      }
+
+      audio.play('uiSelect');
+      if (state.activePickSlot === 1) {
+        state.p1Id = line.lineId;
+        if (roomClient.room) {
+          roomClient.updateFighter({
+            pokeId: progression.getCurrentForm(line.lineId).id,
+            isShiny: state.p1Shiny,
+          });
+        } else if (state.mode === 'pvp') {
+          state.activePickSlot = 2;
+        }
+      } else {
+        state.p2Id = line.lineId;
+      }
+      refreshSelectionUI();
+    });
+
+    grid.appendChild(card);
+  }
+}
+
+function buildStageGrid() {
+  const grid = document.getElementById('stageGrid');
+  grid.innerHTML = '';
+
+  for (const st of STAGES) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'stage-card';
+    card.dataset.id = st.id;
+    card.innerHTML = `
+      <span class="stage-badge" style="color:${st.accent}; border:1px solid ${st.accent}66">${st.badge}</span>
+      <span class="stage-name">${st.name}</span>
+      <span class="stage-sub">${st.subtitle}</span>
+    `;
+    card.addEventListener('mouseenter', () => audio.play('uiHover'));
+    card.addEventListener('click', () => {
+      audio.play('uiSelect');
+      state.stageId = st.id;
+      refreshSelectionUI();
+    });
+    grid.appendChild(card);
+  }
+
+  const lobbyStageSel = document.getElementById('selLobbyStage');
+  lobbyStageSel.innerHTML = STAGES.map((st) => `<option value="${st.id}">${st.name}</option>`).join('');
+}
+
+function renderFighterInfoPanel(containerId, lineOrFormId, playerKey = 'p1', isShiny = false, allowEvoPick = true) {
+  const evoStatus = progression.getEvolutionStatus(lineOrFormId);
+  const poke = allowEvoPick ? evoStatus.currentForm : getPokemonById(lineOrFormId);
+  const bs = poke.baseStats;
+  const cfg = game.input.controls[playerKey];
+  const gpCfg = game.input.gpControls[playerKey];
+  const hasGp = game.input.getConnectedGamepads().length > 0;
+  const el = document.getElementById(containerId);
+
+  const hpPct = Math.min(100, Math.round((poke.hp / 2160) * 100));
+  const atkPct = Math.min(100, Math.round((bs.atk / 138) * 100));
+  const spaPct = Math.min(100, Math.round((bs.spa / 154) * 100));
+  const spePct = Math.min(100, Math.round((bs.spe / 130) * 100));
+
+  const cadenceLabel = bs.spe >= 110 ? 'Muy Rápida' : bs.spe >= 95 ? 'Rápida' : 'Pesada';
+  const ultStyleTag = poke.moves.ultimate.style === 'melee' ? 'Cuerpo a Cuerpo' : 'A Distancia';
+
+  const keyLabel = (act) =>
+    hasGp
+      ? `${formatKeyCode(cfg[act])} / 🎮 ${formatGamepadBinding(gpCfg[act])}`
+      : formatKeyCode(cfg[act]);
+
+  const evoChipsHtml = allowEvoPick
+    ? evoStatus.line.stages
+        .map((st, idx) => {
+          const unlocked = idx <= evoStatus.maxStage;
+          const active = idx === evoStatus.activeStage;
+          return `<button type="button" class="evo-stage-chip ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-evo-line="${evoStatus.lineId}" data-evo-idx="${idx}" title="${unlocked ? `Usar ${st.name}` : `Desbloquea con ${st.xpRequired} XP`}">${unlocked ? '' : '🔒 '}${st.name}</button>`;
+        })
+        .join('<span>→</span>')
+    : '';
+
+  const evoXpText = evoStatus.isMaxStage
+    ? `⭐ Fase Final alcanzada (${evoStatus.xp} XP)`
+    : `XP: ${evoStatus.xpCurrentTier}/${evoStatus.xpTargetTier} para evolucionar a ${evoStatus.nextForm.name}`;
+
+  el.innerHTML = `
+    <h3>
+      <span>${poke.name}${isShiny ? ' ✨' : ''}</span>
+      <span class="mini-tag">${poke.typeLabel}</span>
+    </h3>
+    <div class="preview-role">${poke.role}</div>
+    ${
+      allowEvoPick
+        ? `<div class="evo-box">
+             <div class="evo-chain-row">${evoChipsHtml}</div>
+             <div class="evo-xp-label">${evoXpText}</div>
+             <div class="evo-xp-track"><div class="evo-xp-fill" style="width:${evoStatus.progressPct}%"></div></div>
+           </div>`
+        : ''
+    }
+    <div class="stat-bars">
+      <div class="stat-row"><span>HP (${poke.hp})</span><div class="stat-meter"><div style="width:${hpPct}%"></div></div></div>
+      <div class="stat-row"><span>ATQ FÍS (${bs.atk})</span><div class="stat-meter"><div class="bar-phys" style="width:${atkPct}%"></div></div></div>
+      <div class="stat-row"><span>ATQ ESP (${bs.spa})</span><div class="stat-meter"><div class="bar-spec" style="width:${spaPct}%"></div></div></div>
+      <div class="stat-row"><span>VEL (${bs.spe}•${cadenceLabel})</span><div class="stat-meter"><div class="bar-spd" style="width:${spePct}%"></div></div></div>
+    </div>
+    <div class="passive-box"><strong>Pasiva (50% HP) — ${poke.passive.name}:</strong> ${poke.passive.desc}</div>
+    <div class="moves-list">
+      <div class="move-row"><strong>[${keyLabel('physical')}] Físico: ${poke.moves.physical.name}</strong> <span class="move-power-tag">~${poke.estPhysDmg} DMG</span><br/>${poke.moves.physical.desc}</div>
+      <div class="move-row"><strong>[${keyLabel('special')}] Especial: ${poke.moves.special.name}</strong> <span class="move-power-tag">~${poke.estSpecDmg} DMG</span><br/>${poke.moves.special.desc}</div>
+      <div class="move-row"><strong>[${keyLabel('guard')}] Cubrirse</strong> — Bloquea 80% del daño (Def ${bs.def} / Def.Esp ${bs.spd}).</div>
+      <div class="move-row ult"><strong>[${keyLabel('ultimate')}] Ultimate (${ultStyleTag}): ${poke.moves.ultimate.name}</strong><br/>${poke.moves.ultimate.desc}</div>
+    </div>
+  `;
+
+  if (allowEvoPick) {
+    el.querySelectorAll('.evo-stage-chip:not(.locked)').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const lId = btn.dataset.evoLine;
+        const idx = Number(btn.dataset.evoIdx);
+        progression.setSelectedStage(lId, idx);
+        audio.play('uiSelect');
+        if (roomClient.room) {
+          roomClient.updateFighter({ pokeId: progression.getCurrentForm(lId).id, isShiny: state.p1Shiny });
+        }
+        refreshSelectionUI();
+      });
+    });
+  }
+}
+
+function ensureValidUnlockedSelections() {
+  state.p1Id = getLineById(state.p1Id).lineId;
+  state.p2Id = getLineById(state.p2Id).lineId;
+  if (!progression.isUnlocked(state.p1Id)) {
+    state.p1Id = getLineById(progression.getFirstUnlockedId()).lineId;
+  }
+  if (state.mode === 'pvp' && !progression.isUnlocked(state.p2Id)) {
+    const unlocked = progression.getUnlockedIds();
+    state.p2Id = unlocked.find((id) => id !== state.p1Id) || unlocked[0];
+  }
+}
+
+function refreshSelectionUI() {
+  ensureValidUnlockedSelections();
+  if (!state.lockNoticeTimer) {
+    updateDailyBannerDefault();
+  }
+
+  const modeNames = {
+    arcade: '🏆 MODO ARCADE',
+    cpu: '⚔️ 1J VS CPU',
+    pvp: '🎮 1J VS 2J LOCAL',
+    spectate: '🍿 CPU VS CPU',
+    online: '🌐 SALA ONLINE',
+  };
+  document.getElementById('selectModeBadge').textContent = modeNames[state.mode] || '⚔️ COMBATE';
+
+  const isArcade = state.mode === 'arcade';
+  const isPvp = state.mode === 'pvp';
+  const isOnlinePick = Boolean(roomClient.room);
+
+  document.getElementById('slotLabelP2').textContent = isArcade
+    ? 'JEFE FINAL'
+    : isPvp
+      ? 'JUGADOR 2'
+      : 'RIVAL CPU';
+
+  document.getElementById('btnPickForP2').classList.toggle('hidden', isArcade || isOnlinePick);
+  document.getElementById('stageSection').classList.toggle('hidden', isArcade || isOnlinePick);
+  document.getElementById('optTeamSizeWrap').classList.toggle('hidden', isArcade || isOnlinePick);
+  document.getElementById('optDiffWrap').classList.toggle('hidden', isPvp || isArcade || isOnlinePick);
+  document.getElementById('optRoundsWrap').classList.toggle('hidden', isArcade || isOnlinePick);
+
+  if (isArcade) {
+    state.activePickSlot = 1;
+    state.p2Id = 'mewtwo';
+  }
+  if (isOnlinePick) {
+    state.activePickSlot = 1;
+  }
+
+  document.getElementById('pickingLabel').innerHTML =
+    state.activePickSlot === 1
+      ? 'Seleccionando para: <strong>JUGADOR 1</strong>'
+      : `Seleccionando para: <strong>${isPvp ? 'JUGADOR 2' : 'RIVAL CPU'}</strong>`;
+
+  document.getElementById('btnStartFight').textContent = isOnlinePick
+    ? '✔ CONFIRMAR POKÉMON Y VOLVER A LA SALA'
+    : '⚡ ¡INICIAR COMBATE! ⚡';
+
+  document.getElementById('btnPickForP1').classList.toggle('active', state.activePickSlot === 1);
+  document.getElementById('btnPickForP2').classList.toggle('active', state.activePickSlot === 2);
+  document.getElementById('slotCardP1').classList.toggle('active-slot', state.activePickSlot === 1);
+  document.getElementById('slotCardP2').classList.toggle('active-slot', state.activePickSlot === 2);
+
+  document.querySelectorAll('.poke-card').forEach((card) => {
+    const lineId = card.dataset.id;
+    const form = progression.getCurrentForm(lineId);
+    const unlocked = progression.isUnlocked(lineId);
+    const daysLeft = progression.getDaysUntilUnlock(lineId);
+    const isP1 = lineId === state.p1Id;
+    const isP2 = !isArcade && !isOnlinePick && lineId === state.p2Id;
+
+    card.classList.toggle('locked', !unlocked);
+    card.classList.toggle('sel-p1', isP1);
+    card.classList.toggle('sel-p2', isP2);
+
+    const thumbEl = document.getElementById(`thumb-${lineId}`);
+    if (thumbEl) thumbEl.src = getGbaPortraitUrl(form.id);
+
+    const metaWrap = document.getElementById(`meta-${lineId}`);
+    if (metaWrap) {
+      metaWrap.innerHTML = unlocked
+        ? `
+          <span class="poke-dex">${form.dex}</span>
+          <span class="poke-name">${form.name}</span>
+          <span class="poke-type">${form.typeLabel}</span>
+        `
+        : `
+          <span class="poke-dex">🔒 Día +${daysLeft}</span>
+          <span class="poke-name">${form.name}</span>
+          <span class="poke-type">Bloqueado</span>
+        `;
+    }
+
+    const badgeWrap = document.getElementById(`badges-${lineId}`);
+    badgeWrap.innerHTML =
+      (!unlocked && !isP2 ? `<span class="lock-day-pill">🔒 +${daysLeft}d</span>` : '') +
+      (isP1 ? '<span class="sel-badge p1">J1</span>' : '') +
+      (isP2 ? `<span class="sel-badge p2">${isPvp ? 'J2' : 'CPU'}</span>` : '');
+  });
+
+  document.querySelectorAll('.stage-card').forEach((card) => {
+    card.classList.toggle('selected', card.dataset.id === state.stageId);
+  });
+
+  document.getElementById('btnShinyP1').classList.toggle('active', state.p1Shiny);
+  document.getElementById('btnShinyP2').classList.toggle('active', state.p2Shiny);
+  document.getElementById('btnShinyP2').classList.toggle('hidden', isArcade);
+
+  const p1Form = progression.getCurrentForm(state.p1Id);
+  const p2Form = isArcade ? getPokemonById('mewtwo') : progression.getCurrentForm(state.p2Id);
+
+  document.getElementById('previewSpriteP1').src = getGbaIdleUrl(p1Form.id, state.p1Shiny);
+  document.getElementById('previewSpriteP2').src = getGbaIdleUrl(p2Form.id, isArcade ? true : state.p2Shiny);
+
+  renderFighterInfoPanel('previewInfoP1', state.p1Id, 'p1', state.p1Shiny, true);
+  renderFighterInfoPanel('previewInfoP2', state.p2Id, isPvp ? 'p2' : 'p1', isArcade ? true : state.p2Shiny, !isArcade);
+}
+
+// --- SALA ONLINE (LOBBY + INVITACIONES) ---
+
+function openOnlineModal(prefillRoomCode = '') {
+  audio.play('uiSelect');
+  const nickInp = document.getElementById('inpOnlineNick');
+  if (!nickInp.value) {
+    nickInp.value = progression.getPlayerNick() || `Entrenador${Math.floor(10 + Math.random() * 89)}`;
+  }
+  if (prefillRoomCode) {
+    document.getElementById('inpRoomCode').value = prefillRoomCode.toUpperCase();
+  }
+  roomClient.connect();
+  if (roomClient.room) {
+    document.getElementById('onlineConnectView').classList.add('hidden');
+    document.getElementById('onlineLobbyView').classList.remove('hidden');
+    renderOnlineLobby(roomClient.room);
+  } else {
+    document.getElementById('onlineConnectView').classList.remove('hidden');
+    document.getElementById('onlineLobbyView').classList.add('hidden');
+  }
+  modals.online.classList.remove('hidden');
+}
+
+function renderOnlineLobby(room) {
+  if (!room) return;
+  document.getElementById('onlineConnectView').classList.add('hidden');
+  document.getElementById('onlineLobbyView').classList.remove('hidden');
+  document.getElementById('lblRoomCode').textContent = room.code;
+
+  const isHost = roomClient.isHost();
+  const teamSizeSel = document.getElementById('selLobbyTeamSize');
+  const stageSel = document.getElementById('selLobbyStage');
+  const timeSel = document.getElementById('selLobbyTime');
+
+  teamSizeSel.value = String(room.teamSize);
+  stageSel.value = room.stageId;
+  timeSel.value = String(room.timeLimit || 150);
+  teamSizeSel.disabled = !isHost;
+  stageSel.disabled = !isHost;
+  timeSel.disabled = !isHost;
+  document.getElementById('btnLobbyStart').classList.toggle('hidden', !isHost);
+
+  const myForm = progression.getCurrentForm(state.p1Id);
+  document.getElementById('lobbyMyPokeName').textContent = `${myForm.name}${state.p1Shiny ? ' ✨' : ''}`;
+
+  const renderTeamList = (teamIdx, containerId) => {
+    const el = document.getElementById(containerId);
+    const members = room.members.filter((m) => m.team === teamIdx);
+    const items = [];
+    for (let i = 0; i < room.teamSize; i++) {
+      const m = members[i];
+      if (m) {
+        const pf = getPokemonById(m.pokeId);
+        const meTag = m.clientId === roomClient.clientId ? ' (Tú)' : '';
+        const hostTag = m.isHost ? ' 👑' : '';
+        items.push(`
+          <div class="lobby-slot-item">
+            <img src="${getGbaPortraitUrl(pf.id, m.isShiny)}" alt="${pf.name}" />
+            <span><strong>${m.name}${hostTag}${meTag}</strong> — ${pf.name}${m.isShiny ? ' ✨' : ''}</span>
+          </div>
+        `);
+      } else {
+        items.push(`
+          <div class="lobby-slot-item" style="opacity:0.65">
+            <span>🤖 CPU Aliado (Se llena automático)</span>
+          </div>
+        `);
+      }
+    }
+    el.innerHTML = items.join('');
+  };
+
+  renderTeamList(0, 'lobbyTeamBlue');
+  renderTeamList(1, 'lobbyTeamRed');
+}
+
+function buildOnlineLineup(room) {
+  const hostForm = getPokemonById(room.members[0]?.pokeId || 'charmander');
+  const targetEvo = hostForm.evoStage || 0;
+  const usedLineIds = new Set(room.members.map((m) => getPokemonById(m.pokeId).lineId));
+  const extraLines = POKEMON_LINES.filter((l) => !usedLineIds.has(l.lineId) && l.lineId !== 'mewtwo');
+  extraLines.sort(() => Math.random() - 0.5);
+  let cursor = 0;
+  const nextBot = () => {
+    const line = extraLines[cursor++ % extraLines.length] || POKEMON_LINES[0];
+    return getPokemonByLineAndStage(line.lineId, targetEvo).id;
+  };
+
+  const lineup = [];
+  [0, 1].forEach((teamIdx) => {
+    const teamMembers = room.members.filter((m) => m.team === teamIdx);
+    for (let i = 0; i < room.teamSize; i++) {
+      const m = teamMembers[i];
+      if (m) {
+        lineup.push({
+          team: teamIdx,
+          pokeId: m.pokeId,
+          isShiny: m.isShiny,
+          label: m.name,
+          clientId: m.clientId,
+          control: m.clientId === room.hostId ? 'local0' : 'remote',
+        });
+      } else {
+        lineup.push({
+          team: teamIdx,
+          pokeId: nextBot(),
+          isShiny: Math.random() < 0.08,
+          label: teamIdx === 0 ? `CPU A${i + 1}` : `CPU R${i + 1}`,
+          control: 'cpu',
+        });
+      }
+    }
+  });
+  return lineup;
+}
+
+function startOnlineMatchFromRoom(room, rawLineup) {
+  state.mode = 'online';
+  state.isOnlineMatch = true;
+  const isHost = room.hostId === roomClient.clientId;
+  const lineup = rawLineup.map((entry) => ({
+    ...entry,
+    isLocalPlayer: entry.clientId === roomClient.clientId,
+  }));
+
+  audio.play('fightStart');
+  refreshDockKeyLabels();
+  showScreen('battle');
+
+  game.startMatch({
+    mode: 'online',
+    netRole: isHost ? 'host' : 'guest',
+    localClientId: roomClient.clientId,
+    teamSize: room.teamSize,
+    stageId: room.stageId,
+    roundsToWin: room.roundsToWin || 2,
+    itemsEnabled: room.itemsEnabled !== undefined ? room.itemsEnabled : true,
+    timeLimit: room.timeLimit || 150,
+    lineup,
+  });
+}
+
+function refreshPresetCardsUI() {
+  const p = game.input.activePreset;
+  document.getElementById('btnPresetArrows').classList.toggle('active', p === 'arrows');
+  document.getElementById('btnPresetWasd').classList.toggle('active', p === 'wasd');
+  document.getElementById('btnInlineArrows').classList.toggle('active', p === 'arrows');
+  document.getElementById('btnInlineWasd').classList.toggle('active', p === 'wasd');
+}
+
+function refreshGamepadBadges() {
+  const pads = game.input.getConnectedGamepads();
+  const topBtn = document.getElementById('btnGamepadTop');
+  const modalBanner = document.getElementById('controlsGamepadBanner');
+  const welcomeNote = document.getElementById('welcomeGamepadNote');
+
+  if (pads.length > 0) {
+    const names = pads.map((p) => p.shortName).join(' • ');
+    topBtn.textContent = `🎮 Joystick (${pads.length})`;
+    topBtn.classList.add('connected');
+    modalBanner.textContent = `🎮 Joystick activo (${pads.length}): ${names} — Haz clic en cualquier botón morado [🎮] para mapearlo.`;
+    modalBanner.classList.add('connected');
+    welcomeNote.innerHTML = `🎮 <strong>Joystick detectado (${names}):</strong> Juega directo o mapea cada botón a tu gusto.`;
+  } else {
+    topBtn.textContent = '🎮 Joystick: Listo';
+    topBtn.classList.remove('connected');
+    modalBanner.textContent =
+      '🎮 Conecta un Joystick USB/Bluetooth y pulsa un botón para detectarlo. Mapea botones, gatillos, cruceta o sticks.';
+    modalBanner.classList.remove('connected');
+    welcomeNote.innerHTML =
+      '🎮 <strong>PC, Celular y Joystick:</strong> Juega en computadora, teléfono táctil o conecta un Joystick USB/Bluetooth.';
+  }
+
+  refreshDockKeyLabels();
+}
+
+function refreshDockKeyLabels() {
+  const c1 = game.input.controls.p1;
+  const g1 = game.input.gpControls.p1;
+  const hasGp = game.input.getConnectedGamepads().length > 0;
+
+  document.getElementById('dockMoveKeys').textContent = hasGp
+    ? `${formatKeyCode(c1.left)}${formatKeyCode(c1.up)}${formatKeyCode(c1.down)}${formatKeyCode(c1.right)} / 🎮 Stick`
+    : `${formatKeyCode(c1.left)} ${formatKeyCode(c1.up)} ${formatKeyCode(c1.down)} ${formatKeyCode(c1.right)}`;
+  document.getElementById('dockPhysKey').textContent = hasGp
+    ? `${formatKeyCode(c1.physical)} / 🎮 ${formatGamepadBinding(g1.physical)}`
+    : formatKeyCode(c1.physical);
+  document.getElementById('dockSpecKey').textContent = hasGp
+    ? `${formatKeyCode(c1.special)} / 🎮 ${formatGamepadBinding(g1.special)}`
+    : formatKeyCode(c1.special);
+  document.getElementById('dockGuardKey').textContent = hasGp
+    ? `${formatKeyCode(c1.guard)} / 🎮 ${formatGamepadBinding(g1.guard)}`
+    : formatKeyCode(c1.guard);
+  document.getElementById('dockUltKey').textContent = hasGp
+    ? `${formatKeyCode(c1.ultimate)} / 🎮 ${formatGamepadBinding(g1.ultimate)}`
+    : formatKeyCode(c1.ultimate);
+}
+
+function launchBattle() {
+  ensureValidUnlockedSelections();
+  if (roomClient.room) {
+    // Volver al lobby con el Pokémon seleccionado
+    roomClient.updateFighter({
+      pokeId: progression.getCurrentForm(state.p1Id).id,
+      isShiny: state.p1Shiny,
+    });
+    showScreen('title');
+    modals.online.classList.remove('hidden');
+    return;
+  }
+
+  state.isOnlineMatch = false;
+  audio.play('fightStart');
+  refreshDockKeyLabels();
+  showScreen('battle');
+
+  const p1Form = progression.getCurrentForm(state.p1Id);
+  const p2Form = state.mode === 'arcade' ? getPokemonById('mewtwo') : progression.getCurrentForm(state.p2Id);
+
+  game.startMatch({
+    mode: state.mode,
+    teamSize: state.mode === 'arcade' ? 1 : Number(document.getElementById('selTeamSize').value) || 1,
+    p1Id: p1Form.id,
+    p2Id: p2Form.id,
+    p1Shiny: state.p1Shiny,
+    p2Shiny: state.p2Shiny,
+    stageId: state.stageId,
+    difficulty: document.getElementById('selDifficulty').value,
+    roundsToWin: Number(document.getElementById('selRounds').value),
+    itemsEnabled: document.getElementById('selItems').value === 'true',
+    timeLimit: Number(document.getElementById('selTime').value),
+  });
+}
+
+let lastPortraitKeyP1 = '';
+let lastPortraitKeyP2 = '';
+
+function updateBattleHud(snap) {
+  if (!snap) return;
+
+  document.getElementById('hudTimer').textContent = snap.timeLeft;
+  document.getElementById('hudRoundTag').textContent = `RONDA ${snap.roundNumber}`;
+
+  const hasGp = game.input.getConnectedGamepads().length > 0;
+  const ultKeyP1 = hasGp
+    ? `${formatKeyCode(game.input.controls.p1.ultimate)} / ${formatGamepadBinding(game.input.gpControls.p1.ultimate)}`
+    : formatKeyCode(game.input.controls.p1.ultimate);
+  const ultKeyP2 = formatKeyCode(game.input.controls.p2.ultimate);
+
+  const lead0 = snap.team0.find((f) => !f.isFainted) || snap.team0[0];
+  const lead1 = snap.team1.find((f) => !f.isFainted) || snap.team1[0];
+
+  updateSingleFighterHud('P1', lead0, snap.wins[0], snap.roundsToWin, ultKeyP1);
+  updateSingleFighterHud('P2', lead1, snap.wins[1], snap.roundsToWin, snap.mode === 'pvp' ? ultKeyP2 : '');
+
+  renderTeamMiniStrip('teamStripP1', snap.team0);
+  renderTeamMiniStrip('teamStripP2', snap.team1);
+
+  const localF = snap.local || lead0;
+  document.getElementById('lblPhys').textContent = localF.physName;
+  document.getElementById('lblSpec').textContent =
+    localF.spCd > 0 ? `${localF.spName} (${localF.spCd.toFixed(1)}s)` : localF.spName;
+  document.getElementById('chipSp').classList.toggle('cooldown', localF.spCd > 0);
+
+  const ultChip = document.getElementById('chipUlt');
+  ultChip.classList.toggle('ready', localF.ultReady);
+  document.getElementById('lblUlt').textContent = localF.ultReady
+    ? `¡LISTA: ${localF.ultName}!`
+    : localF.ultUsed
+      ? 'Ultimate usada'
+      : 'Ultimate (1/4 HP)';
+}
+
+function renderTeamMiniStrip(elId, teamList) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  if (!teamList || teamList.length <= 1) {
+    el.classList.add('hidden');
+    return;
+  }
+  el.classList.remove('hidden');
+  el.innerHTML = teamList
+    .map((f) => {
+      const pct = Math.max(0, Math.round((f.hp / f.maxHp) * 100));
+      return `
+        <div class="team-mini-chip ${f.isFainted ? 'fainted' : ''}">
+          <span>${f.isLocalPlayer ? '★' : ''}${f.name}</span>
+          <div class="team-mini-bar"><div style="width:${pct}%"></div></div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function updateSingleFighterHud(suffix, fSnap, winsCount, roundsToWin, keyHint) {
+  if (!fSnap) return;
+  document.getElementById(`hudName${suffix}`).textContent = `${fSnap.name}${fSnap.isShiny ? ' ✨' : ''}`;
+  document.getElementById(`hudHpNum${suffix}`).textContent = `${fSnap.hp} / ${fSnap.maxHp}`;
+
+  const pKey = `${fSnap.id}_${Boolean(fSnap.isShiny)}`;
+  if (suffix === 'P1' && lastPortraitKeyP1 !== pKey) {
+    lastPortraitKeyP1 = pKey;
+    document.getElementById('hudPortraitImgP1').src = getGbaPortraitUrl(fSnap.id, fSnap.isShiny);
+  } else if (suffix === 'P2' && lastPortraitKeyP2 !== pKey) {
+    lastPortraitKeyP2 = pKey;
+    document.getElementById('hudPortraitImgP2').src = getGbaPortraitUrl(fSnap.id, fSnap.isShiny);
+  }
+
+  const passiveEl = document.getElementById(`hudPassive${suffix}`);
+  if (fSnap.passiveActive && fSnap.passiveBadge) {
+    passiveEl.textContent = fSnap.passiveBadge;
+    passiveEl.classList.remove('hidden');
+  } else {
+    passiveEl.classList.add('hidden');
+  }
+
+  const hpPct = Math.max(0, (fSnap.hp / fSnap.maxHp) * 100);
+  const trailPct = Math.max(hpPct, (fSnap.displayHp / fSnap.maxHp) * 100);
+
+  const fillEl = document.getElementById(`hudHpFill${suffix}`);
+  fillEl.style.width = `${hpPct}%`;
+  fillEl.classList.toggle('warn', hpPct <= 50 && hpPct > 25);
+  fillEl.classList.toggle('danger', hpPct <= 25);
+
+  document.getElementById(`hudHpTrail${suffix}`).style.width = `${trailPct}%`;
+
+  const winsWrap = document.getElementById(`hudWins${suffix}`);
+  if (winsWrap.childElementCount !== roundsToWin) {
+    winsWrap.innerHTML = '';
+    for (let i = 0; i < roundsToWin; i++) {
+      const dot = document.createElement('span');
+      dot.className = 'round-dot';
+      winsWrap.appendChild(dot);
+    }
+  }
+  Array.from(winsWrap.children).forEach((dot, idx) => {
+    dot.classList.toggle('won', idx < winsCount);
+  });
+
+  const ultFill = document.getElementById(`hudUltFill${suffix}`);
+  const ultTxt = document.getElementById(`hudUltText${suffix}`);
+  const portraitBox = document.getElementById(`hudPortraitBox${suffix}`);
+
+  ultFill.style.width = `${Math.min(100, Math.max(0, fSnap.ultCharge))}%`;
+  ultFill.classList.toggle('ready', fSnap.ultReady);
+  ultTxt.classList.toggle('ready', fSnap.ultReady);
+  portraitBox.classList.toggle('ult-glow', fSnap.ultReady);
+
+  if (fSnap.ultReady) {
+    ultTxt.textContent = keyHint ? `⚡ ¡LISTA! [${keyHint}]` : '⚡ ¡ULTIMATE LISTA!';
+  } else if (fSnap.ultUsed) {
+    ultTxt.textContent = 'ULTIMATE USADA';
+  } else {
+    ultTxt.textContent = `ULTIMATE ${Math.floor(fSnap.ultCharge)}%`;
+  }
+
+  const comboEl = document.getElementById(`comboBadge${suffix}`);
+  if (fSnap.combo >= 2) {
+    comboEl.textContent = `${fSnap.combo} HITS`;
+    comboEl.classList.remove('hidden');
+  } else {
+    comboEl.classList.add('hidden');
+  }
+}
+
+function renderControlsRemapUI() {
+  refreshPresetCardsUI();
+  refreshGamepadBadges();
+
+  ['p1', 'p2'].forEach((playerKey) => {
+    const container = document.getElementById(playerKey === 'p1' ? 'remapListP1' : 'remapListP2');
+    container.innerHTML = '';
+    const cfg = game.input.controls[playerKey];
+    const gpCfg = game.input.gpControls[playerKey];
+
+    for (const item of ACTION_LABELS) {
+      const row = document.createElement('div');
+      row.className = 'remap-row';
+
+      const lbl = document.createElement('span');
+      lbl.className = 'remap-row-label';
+      lbl.textContent = item.label;
+      lbl.title = item.label;
+
+      const pair = document.createElement('div');
+      pair.className = 'remap-btns-pair';
+
+      const kbBtn = document.createElement('button');
+      kbBtn.type = 'button';
+      kbBtn.className = 'remap-key-btn';
+      kbBtn.textContent = formatKeyCode(cfg[item.action]);
+      kbBtn.addEventListener('click', () => startListeningForKey(playerKey, item.action, kbBtn));
+
+      const gpBtn = document.createElement('button');
+      gpBtn.type = 'button';
+      gpBtn.className = 'remap-key-btn gp-btn';
+      gpBtn.textContent = `🎮 ${formatGamepadBinding(gpCfg[item.action])}`;
+      gpBtn.addEventListener('click', () => startListeningForGamepad(playerKey, item.action, gpBtn));
+
+      pair.appendChild(kbBtn);
+      pair.appendChild(gpBtn);
+
+      row.appendChild(lbl);
+      row.appendChild(pair);
+      container.appendChild(row);
+    }
+  });
+}
+
+function startListeningForKey(playerKey, action, btnEl) {
+  cancelWaitingRemap();
+  state.waitingRemap = { device: 'keyboard', playerKey, action, btnEl };
+  game.input.isListeningForRemap = true;
+  btnEl.classList.add('waiting');
+  btnEl.textContent = 'Pulsa tecla...';
+
+  const statusEl = document.getElementById('remapStatusText');
+  statusEl.textContent = '⌨️ Presiona la nueva tecla que deseas asignar (o ESC para cancelar)...';
+  statusEl.classList.add('listening');
+}
+
+function startListeningForGamepad(playerKey, action, btnEl) {
+  cancelWaitingRemap();
+  state.waitingRemap = { device: 'gamepad', playerKey, action, btnEl };
+  btnEl.classList.add('waiting');
+  btnEl.textContent = '🎮 Pulsa...';
+
+  const statusEl = document.getElementById('remapStatusText');
+  statusEl.textContent =
+    '🎮 Pulsa cualquier botón, gatillo, cruceta o mueve un stick en tu Joystick para asignarlo (ESC para cancelar)...';
+  statusEl.classList.add('listening');
+
+  game.input.startGamepadRemap(playerKey, (newBinding) => {
+    game.input.setGamepadBinding(playerKey, action, newBinding);
+    audio.play('uiSelect');
+    state.waitingRemap = null;
+    statusEl.classList.remove('listening');
+    statusEl.innerHTML =
+      'Haz clic en una casilla de <strong>⌨️ Teclado</strong> o <strong>🎮 Joystick</strong> para reasignar esa acción. (Doble toque ← o → hace Dash).';
+    renderControlsRemapUI();
+    refreshDockKeyLabels();
+    if (state.screen === 'select') refreshSelectionUI();
+  });
+}
+
+function cancelWaitingRemap() {
+  if (!state.waitingRemap) {
+    game.input.cancelGamepadRemap();
+    return;
+  }
+  state.waitingRemap = null;
+  game.input.cancelGamepadRemap();
+  const statusEl = document.getElementById('remapStatusText');
+  statusEl.innerHTML =
+    'Haz clic en una casilla de <strong>⌨️ Teclado</strong> o <strong>🎮 Joystick</strong> para reasignar esa acción. (Doble toque ← o → hace Dash).';
+  statusEl.classList.remove('listening');
+  renderControlsRemapUI();
+}
+
+window.addEventListener(
+  'keydown',
+  (e) => {
+    if (!state.waitingRemap) return;
+
+    if (e.code === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      cancelWaitingRemap();
+      return;
+    }
+
+    if (state.waitingRemap.device !== 'keyboard') return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const { playerKey, action } = state.waitingRemap;
+    game.input.setBinding(playerKey, action, e.code);
+    audio.play('uiSelect');
+    cancelWaitingRemap();
+    refreshDockKeyLabels();
+    if (state.screen === 'select') refreshSelectionUI();
+  },
+  true
+);
+
+function openControlsModal() {
+  audio.play('uiSelect');
+  if (state.screen === 'battle' && !game.paused) {
+    game.togglePause();
+  }
+  renderControlsRemapUI();
+  modals.controls.classList.remove('hidden');
+}
+
+function closeControlsModal() {
+  cancelWaitingRemap();
+  audio.play('uiSelect');
+  modals.controls.classList.add('hidden');
+  if (state.screen === 'battle' && game.paused && modals.pause.classList.contains('hidden')) {
+    game.togglePause();
+  }
+}
+
+function applyPreset(presetName) {
+  audio.play('uiSelect');
+  game.input.applyPresetP1(presetName);
+  refreshPresetCardsUI();
+  refreshDockKeyLabels();
+  renderControlsRemapUI();
+  if (state.screen === 'select') refreshSelectionUI();
+}
+
+function bindTouchControls() {
+  const buttons = document.querySelectorAll('#touchControls [data-touch]');
+  buttons.forEach((btn) => {
+    const action = btn.dataset.touch;
+    const press = (e) => {
+      e.preventDefault();
+      btn.classList.add('pressed');
+      game.input.setTouchAction(action, true);
+    };
+    const release = (e) => {
+      e.preventDefault();
+      btn.classList.remove('pressed');
+      game.input.setTouchAction(action, false);
+    };
+    btn.addEventListener('pointerdown', press);
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointercancel', release);
+    btn.addEventListener('pointerleave', release);
+  });
+}
+
+function bindEvents() {
+  bindTouchControls();
+  game.input.onGamepadChange(() => refreshGamepadBadges());
+  setInterval(() => refreshGamepadBadges(), 1500);
+
+  document.getElementById('btnTouchToggle').addEventListener('click', () => {
+    state.touchMode = state.touchMode === 'auto' ? 'on' : state.touchMode === 'on' ? 'off' : 'auto';
+    syncTouchControlsVisibility();
+  });
+
+  document.getElementById('btnPresetArrows').addEventListener('click', () => applyPreset('arrows'));
+  document.getElementById('btnPresetWasd').addEventListener('click', () => applyPreset('wasd'));
+  document.getElementById('btnInlineArrows').addEventListener('click', () => applyPreset('arrows'));
+  document.getElementById('btnInlineWasd').addEventListener('click', () => applyPreset('wasd'));
+
+  document.getElementById('btnWelcomePlay').addEventListener('click', () => {
+    audio.play('uiSelect');
+    modals.welcome.classList.add('hidden');
+  });
+
+  document.getElementById('btnWelcomeCustom').addEventListener('click', () => {
+    modals.welcome.classList.add('hidden');
+    openControlsModal();
+  });
+
+  document.querySelectorAll('.mode-card').forEach((btn) => {
+    btn.addEventListener('mouseenter', () => audio.play('uiHover'));
+    btn.addEventListener('click', () => {
+      audio.play('uiSelect');
+      const m = btn.dataset.mode;
+      if (m === 'online') {
+        openOnlineModal();
+        return;
+      }
+      roomClient.leaveRoom();
+      state.mode = m;
+      state.activePickSlot = 1;
+      if (state.mode === 'cpu' && state.p2Id === state.p1Id) {
+        state.p2Id = pickInitialCpuRival(state.p1Id);
+      }
+      refreshSelectionUI();
+      showScreen('select');
+    });
+  });
+
+  // Eventos de Salas Online
+  document.getElementById('btnCreateRoom').addEventListener('click', () => {
+    const nick = document.getElementById('inpOnlineNick').value.trim() || 'Anfitrión';
+    progression.setPlayerNick(nick);
+    const myForm = progression.getCurrentForm(state.p1Id);
+    roomClient.createRoom({
+      name: nick,
+      teamSize: Number(document.getElementById('selOnlineTeamSize').value) || 2,
+      stageId: state.stageId,
+      pokeId: myForm.id,
+      isShiny: state.p1Shiny,
+    });
+  });
+
+  document.getElementById('btnJoinRoom').addEventListener('click', () => {
+    const code = document.getElementById('inpRoomCode').value.trim().toUpperCase();
+    if (!code) {
+      document.getElementById('onlineStatusMsg').textContent = 'Ingresa el código de la sala.';
+      return;
+    }
+    const nick = document.getElementById('inpOnlineNick').value.trim() || 'Invitado';
+    progression.setPlayerNick(nick);
+    const myForm = progression.getCurrentForm(state.p1Id);
+    roomClient.joinRoom(code, {
+      name: nick,
+      pokeId: myForm.id,
+      isShiny: state.p1Shiny,
+    });
+  });
+
+  document.getElementById('btnCloseOnline').addEventListener('click', () => {
+    modals.online.classList.add('hidden');
+  });
+
+  document.getElementById('btnLeaveRoom').addEventListener('click', () => {
+    roomClient.leaveRoom();
+    modals.online.classList.add('hidden');
+  });
+
+  document.getElementById('btnJoinBlue').addEventListener('click', () => roomClient.setTeam(0));
+  document.getElementById('btnJoinRed').addEventListener('click', () => roomClient.setTeam(1));
+
+  document.getElementById('selLobbyTeamSize').addEventListener('change', (e) => {
+    roomClient.updateRoomConfig({ teamSize: Number(e.target.value) });
+  });
+  document.getElementById('selLobbyStage').addEventListener('change', (e) => {
+    roomClient.updateRoomConfig({ stageId: e.target.value });
+  });
+  document.getElementById('selLobbyTime').addEventListener('change', (e) => {
+    roomClient.updateRoomConfig({ timeLimit: Number(e.target.value) });
+  });
+
+  document.getElementById('btnCopyInviteLink').addEventListener('click', async () => {
+    if (!roomClient.room) return;
+    const url = `${location.origin}/?room=${roomClient.room.code}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      document.getElementById('lobbyHintMsg').textContent = `✅ Link copiado: ${url}`;
+    } catch {
+      document.getElementById('lobbyHintMsg').textContent = `🔗 Comparte este link: ${url}`;
+    }
+  });
+
+  document.getElementById('btnLobbyChangePoke').addEventListener('click', () => {
+    state.mode = 'online';
+    state.activePickSlot = 1;
+    refreshSelectionUI();
+    showScreen('select');
+  });
+
+  document.getElementById('btnLobbyStart').addEventListener('click', () => {
+    if (!roomClient.room || !roomClient.isHost()) return;
+    const lineup = buildOnlineLineup(roomClient.room);
+    roomClient.startMatch(lineup);
+  });
+
+  document.getElementById('btnHomeLogo').addEventListener('click', () => {
+    audio.play('uiSelect');
+    game.stop();
+    roomClient.leaveRoom();
+    showScreen('title');
+  });
+
+  document.getElementById('btnBackToTitle').addEventListener('click', () => {
+    audio.play('uiSelect');
+    if (roomClient.room) {
+      showScreen('title');
+      modals.online.classList.remove('hidden');
+      return;
+    }
+    showScreen('title');
+  });
+
+  document.getElementById('btnPickForP1').addEventListener('click', () => {
+    state.activePickSlot = 1;
+    refreshSelectionUI();
+  });
+
+  document.getElementById('btnPickForP2').addEventListener('click', () => {
+    if (state.mode !== 'arcade' && !roomClient.room) {
+      state.activePickSlot = 2;
+      refreshSelectionUI();
+    }
+  });
+
+  document.getElementById('slotCardP1').addEventListener('click', (e) => {
+    if (e.target.id === 'btnShinyP1') return;
+    state.activePickSlot = 1;
+    refreshSelectionUI();
+  });
+
+  document.getElementById('slotCardP2').addEventListener('click', (e) => {
+    if (e.target.id === 'btnShinyP2') return;
+    if (state.mode !== 'arcade' && !roomClient.room) {
+      state.activePickSlot = 2;
+      refreshSelectionUI();
+    }
+  });
+
+  document.getElementById('btnShinyP1').addEventListener('click', () => {
+    audio.play('uiSelect');
+    state.p1Shiny = !state.p1Shiny;
+    if (roomClient.room) {
+      roomClient.updateFighter({ pokeId: progression.getCurrentForm(state.p1Id).id, isShiny: state.p1Shiny });
+    }
+    refreshSelectionUI();
+  });
+
+  document.getElementById('btnShinyP2').addEventListener('click', () => {
+    audio.play('uiSelect');
+    state.p2Shiny = !state.p2Shiny;
+    refreshSelectionUI();
+  });
+
+  document.getElementById('btnRandomFighters').addEventListener('click', () => {
+    audio.play('uiSelect');
+    const unlockedIds = progression.getUnlockedIds();
+    const r1 = unlockedIds[Math.floor(Math.random() * unlockedIds.length)];
+    state.p1Id = r1;
+
+    if (roomClient.room) {
+      roomClient.updateFighter({ pokeId: progression.getCurrentForm(r1).id, isShiny: state.p1Shiny });
+    } else if (state.mode === 'pvp') {
+      const p2Pool = unlockedIds.length > 1 ? unlockedIds.filter((id) => id !== r1) : unlockedIds;
+      state.p2Id = p2Pool[Math.floor(Math.random() * p2Pool.length)];
+    } else if (state.mode !== 'arcade') {
+      const others = POKEMON_LINES.map((l) => l.lineId).filter((id) => id !== r1);
+      state.p2Id = others[Math.floor(Math.random() * others.length)];
+    }
+    refreshSelectionUI();
+  });
+
+  document.getElementById('btnRandomStage').addEventListener('click', () => {
+    audio.play('uiSelect');
+    state.stageId = STAGES[Math.floor(Math.random() * STAGES.length)].id;
+    refreshSelectionUI();
+  });
+
+  document.getElementById('btnStartFight').addEventListener('click', launchBattle);
+
+  const musicBtn = document.getElementById('btnToggleMusic');
+  musicBtn.addEventListener('click', () => {
+    const on = audio.toggleMusic();
+    musicBtn.textContent = on ? '🎵 Música: ON' : '🔇 Música: OFF';
+    musicBtn.classList.toggle('active', on);
+    if (on && state.screen !== 'battle') audio.stopMusic();
+  });
+
+  const sfxBtn = document.getElementById('btnToggleSfx');
+  sfxBtn.addEventListener('click', () => {
+    const on = audio.toggleSfx();
+    sfxBtn.textContent = on ? '🔊 Efectos: ON' : '🔈 Efectos: OFF';
+    sfxBtn.classList.toggle('active', on);
+  });
+
+  document.getElementById('btnOpenControls').addEventListener('click', openControlsModal);
+  document.getElementById('btnGamepadTop').addEventListener('click', openControlsModal);
+  document.getElementById('btnPauseControls').addEventListener('click', openControlsModal);
+  document.getElementById('btnCloseControls').addEventListener('click', closeControlsModal);
+
+  document.getElementById('btnResetControls').addEventListener('click', () => {
+    cancelWaitingRemap();
+    game.input.resetDefaults();
+    audio.play('uiSelect');
+    renderControlsRemapUI();
+    refreshDockKeyLabels();
+    if (state.screen === 'select') refreshSelectionUI();
+  });
+
+  const togglePauseModal = () => {
+    if (state.screen !== 'battle' || !modals.victory.classList.contains('hidden')) return;
+    if (state.isOnlineMatch) {
+      modals.pause.classList.toggle('hidden');
+      return;
+    }
+    const paused = game.togglePause();
+    document.getElementById('pauseStageLabel').textContent = `${game.stage.name} • Ronda ${game.roundNumber}`;
+    modals.pause.classList.toggle('hidden', !paused);
+  };
+  togglePauseModalFn = togglePauseModal;
+
+  document.getElementById('btnPauseBattle').addEventListener('click', togglePauseModal);
+
+  window.addEventListener('keydown', (e) => {
+    if (state.waitingRemap) return;
+    if (e.code === 'Escape') {
+      if (!modals.controls.classList.contains('hidden')) {
+        closeControlsModal();
+        return;
+      }
+      togglePauseModal();
+    }
+  });
+
+  document.getElementById('btnResume').addEventListener('click', togglePauseModal);
+
+  document.getElementById('btnRestartMatch').addEventListener('click', () => {
+    modals.pause.classList.add('hidden');
+    game.paused = false;
+    launchBattle();
+  });
+
+  document.getElementById('btnPauseToSelect').addEventListener('click', () => {
+    game.stop();
+    if (roomClient.room) {
+      showScreen('title');
+      modals.online.classList.remove('hidden');
+      return;
+    }
+    showScreen('select');
+  });
+
+  document.getElementById('btnPauseToTitle').addEventListener('click', () => {
+    game.stop();
+    roomClient.leaveRoom();
+    showScreen('title');
+  });
+
+  document.getElementById('btnRematch').addEventListener('click', () => {
+    modals.victory.classList.add('hidden');
+    launchBattle();
+  });
+
+  document.getElementById('btnVictoryToSelect').addEventListener('click', () => {
+    game.stop();
+    if (roomClient.room) {
+      if (roomClient.isHost()) roomClient.returnToLobby();
+      showScreen('title');
+      modals.online.classList.remove('hidden');
+      return;
+    }
+    showScreen('select');
+  });
+
+  document.getElementById('btnVictoryToTitle').addEventListener('click', () => {
+    game.stop();
+    roomClient.leaveRoom();
+    showScreen('title');
+  });
+}
+
+function init() {
+  window.__rumbleGame = game;
+  buildHeroShowcase();
+  buildRosterGrid();
+  buildStageGrid();
+  refreshPresetCardsUI();
+  refreshGamepadBadges();
+  refreshSelectionUI();
+  refreshDockKeyLabels();
+  syncTouchControlsVisibility();
+  bindEvents();
+
+  // Si abrió un link de invitación (?room=CODE), abrir directamente el modal de Sala Online
+  const params = new URLSearchParams(location.search);
+  const inviteCode = params.get('room');
+  if (inviteCode) {
+    modals.welcome.classList.add('hidden');
+    openOnlineModal(inviteCode);
+  }
+}
+
+init();

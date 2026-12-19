@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#060913" />
+    <title>Pokémon Rumble 2.5D — Combate Pixel-Art Frenético</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./node_modules/three/build/three.module.js"
+        }
+      }
+    </script>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Barra superior global -->
+      <header class="topbar">
+        <div class="brand-mini" id="btnHomeLogo" title="Volver al menú principal">
+          <span class="pokeball-dot"></span>
+          <span>POKÉMON <strong>RUMBLE 2.5D</strong></span>
+        </div>
+        <div class="topbar-actions">
+          <button id="btnTouchToggle" class="pill-btn" type="button" title="Mostrar controles táctiles para celular">
+            📱 Táctil: AUTO
+          </button>
+          <button id="btnGamepadTop" class="pill-btn gp-pill" type="button" title="Configurar botones del Joystick">
+            🎮 Joystick: Listo
+          </button>
+          <button id="btnToggleMusic" class="pill-btn active" type="button">🎵 Música: ON</button>
+          <button id="btnToggleSfx" class="pill-btn active" type="button">🔊 Efectos: ON</button>
+          <button id="btnOpenControls" class="pill-btn highlight-btn" type="button">⚙️ Controles</button>
+        </div>
+      </header>
+
+      <!-- PANTALLA 1: MENÚ PRINCIPAL -->
+      <section id="screenTitle" class="screen active">
+        <div class="hero-wrap">
+          <div class="hero-badge">⚡ SPRITES PIXEL-ART 2D + CÁMARA 2.5D MULTICAPA ⚡</div>
+          <h1 class="hero-title">
+            <span class="title-poke">POKÉMON</span>
+            <span class="title-rumble">RUMBLE ARENA 2.5D</span>
+          </h1>
+          <p class="hero-sub">
+            Combates tácticos en <strong>arenas 2.5D</strong> con <strong>16 Pokémon Pixel-Art GBA</strong>:
+            comienzas con <strong>1 Pokémon aleatorio</strong> y desbloqueas <strong>1 nuevo cada día</strong>. Juega con Teclado o <strong>Joystick mapeable</strong>.
+          </p>
+
+          <div class="hero-showcase-pixel" id="heroShowcase"></div>
+
+          <div class="mode-grid">
+            <button class="mode-card featured" data-mode="arcade" type="button">
+              <span class="mode-icon">🏆</span>
+              <span class="mode-name">MODO ARCADE</span>
+              <span class="mode-desc">Supera 5 estadios seguidos hasta el Jefe Final Mewtwo.</span>
+            </button>
+
+            <button class="mode-card online-card" data-mode="online" type="button">
+              <span class="mode-icon">🌐</span>
+              <span class="mode-name">SALA ONLINE (1v1 / 2v2 / 3v3)</span>
+              <span class="mode-desc">Crea una sala, invita con un link y pelea en equipos online.</span>
+            </button>
+
+            <button class="mode-card" data-mode="cpu" type="button">
+              <span class="mode-icon">⚔️</span>
+              <span class="mode-name">1J VS CPU</span>
+              <span class="mode-desc">Combate libre 1v1, 2v2 o 3v3 eligiendo Pokémon y estadio.</span>
+            </button>
+
+            <button class="mode-card" data-mode="pvp" type="button">
+              <span class="mode-icon">🎮</span>
+              <span class="mode-name">1J VS 2J LOCAL</span>
+              <span class="mode-desc">Dos jugadores en la misma PC con teclado o joysticks.</span>
+            </button>
+
+            <button class="mode-card" data-mode="spectate" type="button">
+              <span class="mode-icon">🍿</span>
+              <span class="mode-name">CPU VS CPU</span>
+              <span class="mode-desc">Batalla automática 1v1, 2v2 o 3v3 entre IAs.</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANTALLA 2: SELECCIÓN DE POKÉMON Y ESTADIO -->
+      <section id="screenSelect" class="screen">
+        <div class="select-layout">
+          <div class="select-header">
+            <button id="btnBackToTitle" class="ghost-btn" type="button">← Modos</button>
+            <div class="select-title-block">
+              <span id="selectModeBadge" class="mini-tag">1J VS CPU</span>
+              <h2>ELIGE POKÉMON Y ESTADIO</h2>
+            </div>
+            <div class="match-options">
+              <label class="opt-item" id="optTeamSizeWrap">
+                <span>Formato:</span>
+                <select id="selTeamSize">
+                  <option value="1" selected>1 vs 1</option>
+                  <option value="2">2 vs 2</option>
+                  <option value="3">3 vs 3</option>
+                </select>
+              </label>
+              <label class="opt-item" id="optDiffWrap">
+                <span>IA:</span>
+                <select id="selDifficulty">
+                  <option value="easy">Fácil</option>
+                  <option value="normal" selected>Normal</option>
+                  <option value="hard">Frenético</option>
+                </select>
+              </label>
+              <label class="opt-item" id="optRoundsWrap">
+                <span>Rondas:</span>
+                <select id="selRounds">
+                  <option value="1">1 Ronda</option>
+                  <option value="2" selected>Mejor de 3</option>
+                  <option value="3">Mejor de 5</option>
+                </select>
+              </label>
+              <label class="opt-item">
+                <span>Objetos:</span>
+                <select id="selItems">
+                  <option value="true" selected>Activados</option>
+                  <option value="false">Sin objetos</option>
+                </select>
+              </label>
+              <label class="opt-item">
+                <span>Tiempo:</span>
+                <select id="selTime">
+                  <option value="150" selected>150 seg</option>
+                  <option value="99">99 seg</option>
+                  <option value="999">Infinito</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="select-main">
+            <!-- Panel Jugador 1 -->
+            <aside class="fighter-preview-card p1-card active-slot" id="slotCardP1">
+              <div class="slot-header">
+                <span class="slot-pill p1">JUGADOR 1</span>
+                <button class="mega-toggle-btn" id="btnShinyP1" type="button">✨ Skin Shiny</button>
+              </div>
+              <div class="preview-art-wrap p1-art">
+                <img id="previewSpriteP1" class="preview-pixel-main" alt="Sprite J1" />
+              </div>
+              <div class="preview-info" id="previewInfoP1"></div>
+            </aside>
+
+            <!-- Centro: Roster Pixel-Art y Estadios -->
+            <div class="center-selector">
+              <div class="selector-bar">
+                <span class="picking-indicator" id="pickingLabel">Seleccionando para: <strong>JUGADOR 1</strong></span>
+                <div class="slot-switch-btns">
+                  <button id="btnPickForP1" class="slot-tab active" type="button">Elegir J1</button>
+                  <button id="btnPickForP2" class="slot-tab" type="button">Elegir J2 / Rival</button>
+                  <button id="btnRandomFighters" class="slot-tab rand" type="button">🎲 Azar</button>
+                </div>
+              </div>
+
+              <div class="daily-unlock-banner" id="dailyUnlockBanner">
+                <span id="dailyUnlockText">🎁 1/16 Pokémon desbloqueados • 1 nuevo cada día</span>
+              </div>
+
+              <div id="rosterGrid" class="roster-grid"></div>
+
+              <div class="stage-section" id="stageSection">
+                <div class="stage-header-bar">
+                  <h3>🏟️ SELECCIONA EL ESTADIO 2.5D</h3>
+                  <button id="btnRandomStage" class="slot-tab rand" type="button">🎲 Estadio al Azar</button>
+                </div>
+                <div id="stageGrid" class="stage-grid"></div>
+              </div>
+
+              <div class="launch-bar">
+                <button id="btnStartFight" class="start-fight-btn" type="button">
+                  ⚡ ¡INICIAR COMBATE! ⚡
+                </button>
+              </div>
+            </div>
+
+            <!-- Panel Jugador 2 / Rival -->
+            <aside class="fighter-preview-card p2-card" id="slotCardP2">
+              <div class="slot-header">
+                <span class="slot-pill p2" id="slotLabelP2">RIVAL CPU</span>
+                <button class="mega-toggle-btn" id="btnShinyP2" type="button">✨ Skin Shiny</button>
+              </div>
+              <div class="preview-art-wrap p2-art">
+                <img id="previewSpriteP2" class="preview-pixel-main flip-right" alt="Sprite J2" />
+              </div>
+              <div class="preview-info" id="previewInfoP2"></div>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANTALLA 3: ARENA DE COMBATE 2.5D LIMPIA -->
+      <section id="screenBattle" class="screen">
+        <div class="battle-stage-wrapper">
+          <!-- HUD Superior Simple: Barra de Vida (con marca de 1/4) + Barra de Ultimate -->
+          <div class="battle-hud">
+            <!-- Lado J1 -->
+            <div class="hud-fighter hud-p1">
+              <div class="hud-portrait-box" id="hudPortraitBoxP1">
+                <img id="hudPortraitImgP1" class="hud-portrait-img flip-right" alt="J1" />
+              </div>
+              <div class="hud-bars">
+                <div class="hud-name-row">
+                  <span class="hud-name" id="hudNameP1">Lucario</span>
+                  <div class="round-dots" id="hudWinsP1"></div>
+                  <span class="hud-hp-num" id="hudHpNumP1">1050 / 1050</span>
+                </div>
+                <div class="hp-track" title="A 50% se activa tu Pasiva • A 1/4 se activa tu Ultimate">
+                  <div class="hp-trail" id="hudHpTrailP1"></div>
+                  <div class="hp-fill p1" id="hudHpFillP1"></div>
+                  <div class="hp-half-mark" style="left: 50%"></div>
+                  <div class="hp-quarter-mark" style="left: 25%"></div>
+                </div>
+                <div class="ult-row">
+                  <div class="ult-track">
+                    <div class="ult-fill" id="hudUltFillP1"></div>
+                  </div>
+                  <span class="passive-pill hidden" id="hudPassiveP1"></span>
+                  <span class="ult-status" id="hudUltTextP1">ULTIMATE (a 1/4 HP)</span>
+                </div>
+                <div class="team-mini-strip hidden" id="teamStripP1"></div>
+              </div>
+            </div>
+
+            <!-- Reloj Central y Ronda -->
+            <div class="hud-center">
+              <div class="hud-round-tag" id="hudRoundTag">RONDA 1</div>
+              <div class="hud-timer" id="hudTimer">99</div>
+              <button id="btnPauseBattle" class="hud-pause-btn" type="button" title="Pausar (ESC)">
+                ⏸ PAUSA
+              </button>
+            </div>
+
+            <!-- Lado J2 / CPU -->
+            <div class="hud-fighter hud-p2">
+              <div class="hud-bars">
+                <div class="hud-name-row reverse">
+                  <span class="hud-name" id="hudNameP2">Charizard</span>
+                  <div class="round-dots" id="hudWinsP2"></div>
+                  <span class="hud-hp-num" id="hudHpNumP2">1160 / 1160</span>
+                </div>
+                <div class="hp-track reverse" title="A 50% se activa su Pasiva • A 1/4 se activa su Ultimate">
+                  <div class="hp-trail" id="hudHpTrailP2"></div>
+                  <div class="hp-fill p2" id="hudHpFillP2"></div>
+                  <div class="hp-half-mark" style="right: 50%"></div>
+                  <div class="hp-quarter-mark" style="right: 25%"></div>
+                </div>
+                <div class="ult-row reverse">
+                  <div class="ult-track">
+                    <div class="ult-fill" id="hudUltFillP2"></div>
+                  </div>
+                  <span class="passive-pill hidden" id="hudPassiveP2"></span>
+                  <span class="ult-status" id="hudUltTextP2">ULTIMATE (a 1/4 HP)</span>
+                </div>
+                <div class="team-mini-strip reverse hidden" id="teamStripP2"></div>
+              </div>
+              <div class="hud-portrait-box" id="hudPortraitBoxP2">
+                <img id="hudPortraitImgP2" class="hud-portrait-img" alt="J2" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Contador de golpes discreto -->
+          <div id="comboBadgeP1" class="combo-badge left hidden">3 HITS</div>
+          <div id="comboBadgeP2" class="combo-badge right hidden">3 HITS</div>
+
+          <!-- Escenario 2.5D Three.js + Capa 2D ligera -->
+          <canvas id="battleCanvas3D" width="1280" height="720"></canvas>
+          <canvas id="battleOverlay2D" width="1280" height="720"></canvas>
+
+          <!-- Barra inferior mínima con tus teclas configuradas -->
+          <div class="skills-dock" id="skillsDock">
+            <div class="skill-chip">
+              <kbd id="dockMoveKeys">← ↑ ↓ →</kbd>
+              <span>Mover / Saltar</span>
+            </div>
+            <div class="skill-chip">
+              <kbd id="dockPhysKey">X</kbd>
+              <span id="lblPhys">Físico</span>
+            </div>
+            <div class="skill-chip" id="chipSp">
+              <kbd id="dockSpecKey">Z</kbd>
+              <span id="lblSpec">Especial</span>
+            </div>
+            <div class="skill-chip">
+              <kbd id="dockGuardKey">C</kbd>
+              <span>Cubrirse</span>
+            </div>
+            <div class="skill-chip ult-chip" id="chipUlt">
+              <kbd id="dockUltKey">Espacio</kbd>
+              <span id="lblUlt">Ultimate (1/4 HP)</span>
+            </div>
+          </div>
+
+          <!-- Controles táctiles para celular / tablet -->
+          <div id="touchControls" class="touch-controls hidden">
+            <div class="touch-dpad">
+              <button class="touch-btn dpad-up" data-touch="up" type="button">▲</button>
+              <div class="touch-dpad-mid">
+                <button class="touch-btn dpad-left" data-touch="left" type="button">◀</button>
+                <button class="touch-btn dpad-down" data-touch="down" type="button">▼</button>
+                <button class="touch-btn dpad-right" data-touch="right" type="button">▶</button>
+              </div>
+            </div>
+            <div class="touch-actions">
+              <button class="touch-btn act-guard" data-touch="guard" type="button">🛡️<span>Cubrir</span></button>
+              <button class="touch-btn act-spec" data-touch="special" type="button">Z<span>Esp.</span></button>
+              <button class="touch-btn act-phys" data-touch="physical" type="button">X<span>Golpe</span></button>
+              <button class="touch-btn act-ult" data-touch="ultimate" type="button">★<span>Ulti</span></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODAL: PAUSA -->
+      <div id="modalPause" class="modal-backdrop hidden">
+        <div class="modal-card">
+          <h2>⏸ COMBATE EN PAUSA</h2>
+          <p class="modal-sub" id="pauseStageLabel">Estadio Liga Índigo</p>
+          <div class="modal-actions">
+            <button id="btnResume" class="primary-btn" type="button">▶ Continuar Combate</button>
+            <button id="btnPauseControls" class="secondary-btn" type="button">⚙️ Configurar Controles</button>
+            <button id="btnRestartMatch" class="secondary-btn" type="button">🔄 Reiniciar Combate</button>
+            <button id="btnPauseToSelect" class="secondary-btn" type="button">🎭 Cambiar Pokémon / Estadio</button>
+            <button id="btnPauseToTitle" class="ghost-btn" type="button">🏠 Menú Principal</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: VICTORIA -->
+      <div id="modalVictory" class="modal-backdrop hidden">
+        <div class="modal-card victory-card">
+          <div class="victory-tag" id="victoryTag">¡FIN DEL COMBATE!</div>
+          <h2 id="victoryTitle">¡LUCARIO ES EL GANADOR!</h2>
+          <p class="modal-sub" id="victoryScore">Marcador de Rondas: 2 - 0</p>
+          <div id="victoryEvoBanner" class="victory-evo-banner hidden"></div>
+          <div class="victory-art-box">
+            <img id="victorySpriteImg" class="victory-pixel-img" alt="Pokémon Campeón" />
+          </div>
+          <div class="modal-actions">
+            <button id="btnRematch" class="primary-btn" type="button">⚡ Revancha Inmediata</button>
+            <button id="btnVictoryToSelect" class="secondary-btn" type="button">🎭 Cambiar Pokémon / Estadio</button>
+            <button id="btnVictoryToTitle" class="ghost-btn" type="button">🏠 Menú Principal</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: TRANSICIÓN ARCADE -->
+      <div id="modalArcadeNext" class="modal-backdrop hidden">
+        <div class="modal-card">
+          <div class="victory-tag">🏆 MODO ARCADE</div>
+          <h2 id="arcadeNextTitle">¡VICTORIA! SIGUIENTE RIVAL...</h2>
+          <p class="modal-sub" id="arcadeNextDesc">Preparando siguiente estadio...</p>
+        </div>
+      </div>
+
+      <!-- MODAL: BIENVENIDA Y ELECCIÓN RÁPIDA DE CONTROLES -->
+      <div id="modalWelcome" class="modal-backdrop">
+        <div class="modal-card welcome-modal">
+          <div class="victory-tag">⚡ BIENVENIDO A POKÉMON RUMBLE 2.5D ⚡</div>
+          <h2>CONTROLES DEL COMBATE</h2>
+          <p class="modal-sub">
+            Elige cómo quieres jugar antes de empezar (puedes cambiarlo cuando quieras desde arriba):
+          </p>
+
+          <div class="preset-grid">
+            <button id="btnPresetArrows" class="preset-card active" type="button">
+              <span class="preset-title">🎯 Clásico con Flechas (Recomendado)</span>
+              <div class="preset-keys">
+                <span><kbd>← ↑ ↓ →</kbd> Mover y Saltar</span>
+                <span><kbd>X</kbd> Ataque Físico</span>
+                <span><kbd>Z</kbd> Ataque Especial (Empuja)</span>
+                <span><kbd>C</kbd> Cubrirse</span>
+                <span><kbd>Espacio</kbd> Ultimate (a 1/4 HP)</span>
+              </div>
+            </button>
+
+            <button id="btnPresetWasd" class="preset-card" type="button">
+              <span class="preset-title">⌨️ Estilo WASD + C, V, B, N</span>
+              <div class="preset-keys">
+                <span><kbd>W A S D</kbd> Mover y Saltar</span>
+                <span><kbd>C</kbd> Ataque Físico</span>
+                <span><kbd>V</kbd> Ataque Especial (Empuja)</span>
+                <span><kbd>B</kbd> Cubrirse</span>
+                <span><kbd>N</kbd> Ultimate (a 1/4 HP)</span>
+              </div>
+            </button>
+          </div>
+
+          <div class="joystick-welcome-note" id="welcomeGamepadNote">
+            🎮 <strong>Soporte completo de Joystick / Gamepad:</strong> Conecta cualquier mando USB o Bluetooth para jugar al instante y mapear cada botón o stick como quieras.
+          </div>
+
+          <div class="welcome-actions">
+            <button id="btnWelcomeCustom" class="secondary-btn" type="button">⚙️ Mapear Teclado / 🎮 Joystick</button>
+            <button id="btnWelcomePlay" class="primary-btn" type="button">▶ ¡Listo, a Jugar!</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: SALA ONLINE E INVITACIÓN (1v1 / 2v2 / 3v3) -->
+      <div id="modalOnline" class="modal-backdrop hidden">
+        <div class="modal-card online-modal">
+          <div class="victory-tag">🌐 MULTIJUGADOR ONLINE EN TIEMPO REAL</div>
+          <h2>SALAS DE COMBATE (1v1 • 2v2 • 3v3)</h2>
+
+          <div id="onlineConnectView" class="online-connect-view">
+            <div class="online-field-row">
+              <label for="inpOnlineNick">Tu nombre de entrenador:</label>
+              <input id="inpOnlineNick" type="text" maxlength="14" placeholder="Ej: Ash" />
+            </div>
+
+            <div class="online-split">
+              <div class="online-panel">
+                <h3>🏠 Crear Sala Nueva</h3>
+                <label class="online-sub-label">
+                  Formato de equipo:
+                  <select id="selOnlineTeamSize">
+                    <option value="1">1 vs 1</option>
+                    <option value="2" selected>2 vs 2</option>
+                    <option value="3">3 vs 3</option>
+                  </select>
+                </label>
+                <button id="btnCreateRoom" class="primary-btn" type="button">✨ Crear Sala e Invitar</button>
+              </div>
+
+              <div class="online-panel">
+                <h3>🔗 Unirse con Código</h3>
+                <input id="inpRoomCode" type="text" maxlength="6" placeholder="CÓDIGO (ej: K7P9M)" />
+                <button id="btnJoinRoom" class="secondary-btn" type="button">🚀 Entrar a la Sala</button>
+              </div>
+            </div>
+            <p id="onlineStatusMsg" class="online-status-msg"></p>
+            <button id="btnCloseOnline" class="ghost-btn" type="button">← Volver</button>
+          </div>
+
+          <div id="onlineLobbyView" class="online-lobby-view hidden">
+            <div class="room-code-bar">
+              <div>
+                <span>CÓDIGO DE SALA:</span>
+                <strong id="lblRoomCode" class="room-code-badge">-----</strong>
+              </div>
+              <button id="btnCopyInviteLink" class="slot-tab active" type="button">📋 Copiar Link de Invitación</button>
+            </div>
+
+            <div class="lobby-config-row" id="lobbyHostControls">
+              <label class="opt-item">
+                <span>Equipos:</span>
+                <select id="selLobbyTeamSize">
+                  <option value="1">1 vs 1</option>
+                  <option value="2">2 vs 2</option>
+                  <option value="3">3 vs 3</option>
+                </select>
+              </label>
+              <label class="opt-item">
+                <span>Estadio:</span>
+                <select id="selLobbyStage"></select>
+              </label>
+              <label class="opt-item">
+                <span>Tiempo:</span>
+                <select id="selLobbyTime">
+                  <option value="150" selected>150 seg</option>
+                  <option value="99">99 seg</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="lobby-teams-grid">
+              <div class="lobby-team-col blue">
+                <div class="lobby-team-head">
+                  <h4>🔵 EQUIPO AZUL</h4>
+                  <button id="btnJoinBlue" class="slot-tab" type="button">Unirme</button>
+                </div>
+                <div id="lobbyTeamBlue" class="lobby-slots-list"></div>
+              </div>
+              <div class="lobby-team-col red">
+                <div class="lobby-team-head">
+                  <h4>🔴 EQUIPO ROJO</h4>
+                  <button id="btnJoinRed" class="slot-tab" type="button">Unirme</button>
+                </div>
+                <div id="lobbyTeamRed" class="lobby-slots-list"></div>
+              </div>
+            </div>
+
+            <div class="lobby-picker-bar">
+              <span>Tu Pokémon en sala: <strong id="lobbyMyPokeName">---</strong></span>
+              <div class="lobby-picker-actions">
+                <button id="btnLobbyChangePoke" class="secondary-btn" type="button">🎭 Elegir otro Pokémon</button>
+                <button id="btnLobbyStart" class="primary-btn" type="button">⚡ ¡INICIAR COMBATE ONLINE!</button>
+                <button id="btnLeaveRoom" class="ghost-btn" type="button">Salir de Sala</button>
+              </div>
+            </div>
+            <p id="lobbyHintMsg" class="online-status-msg">Los espacios vacíos en 2v2 o 3v3 se completan automáticamente con CPU.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: CONFIGURADOR INTERACTIVO DE CONTROLES (TECLADO + JOYSTICK) -->
+      <div id="modalControls" class="modal-backdrop hidden">
+        <div class="modal-card controls-modal">
+          <h2>⚙️ CONFIGURAR TECLADO Y 🎮 JOYSTICK</h2>
+          <div class="preset-bar-inline">
+            <span>Presets Teclado J1:</span>
+            <button id="btnInlineArrows" class="slot-tab" type="button">Flechas + X, Z, C, Espacio</button>
+            <button id="btnInlineWasd" class="slot-tab" type="button">WASD + C, V, B, N</button>
+          </div>
+          <div class="gamepad-detect-bar" id="controlsGamepadBanner">
+            🎮 Conecta un Joystick USB/Bluetooth y pulsa un botón para detectarlo. Puedes mapear libremente botones, gatillos, cruceta o sticks.
+          </div>
+          <p class="remap-hint" id="remapStatusText">
+            Haz clic en una casilla de <strong>⌨️ Teclado</strong> o <strong>🎮 Joystick</strong> para reasignar esa acción. (Doble toque ← o → hace Dash).
+          </p>
+
+          <div class="controls-columns">
+            <div class="ctrl-box">
+              <div class="ctrl-box-head">
+                <h3>👤 Jugador 1</h3>
+                <div class="ctrl-col-tags"><span>⌨️ Tecla</span><span>🎮 Joystick 1</span></div>
+              </div>
+              <div id="remapListP1" class="remap-list"></div>
+            </div>
+
+            <div class="ctrl-box">
+              <div class="ctrl-box-head">
+                <h3>👥 Jugador 2 (Local)</h3>
+                <div class="ctrl-col-tags"><span>⌨️ Tecla</span><span>🎮 Joystick 2</span></div>
+              </div>
+              <div id="remapListP2" class="remap-list"></div>
+            </div>
+          </div>
+
+          <div class="controls-footer-btns">
+            <button id="btnResetControls" class="secondary-btn" type="button">↺ Restaurar Teclado y Joystick</button>
+            <button id="btnCloseControls" class="primary-btn" type="button">✔ Guardar y Cerrar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

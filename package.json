@@ -1,0 +1,16 @@
+{
+  "name": "pokemon-rumble-arena",
+  "version": "1.0.0",
+  "description": "Juego de combate frenético de Pokémon en arenas interactivas al estilo Digimon Rumble Arena",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "omggif": "^1.0.10",
+    "pngjs": "^7.0.0",
+    "three": "^0.187.0",
+    "ws": "^8.23.4"
+  }
+}

@@ -1,0 +1,1438 @@
+// Motor de juego 2.5D con soporte completo para:
+// - 1v1, 2v2 y 3v3 por Equipos (Equipo Azul vs Equipo Rojo, hasta 6 Pokémon simultáneos)
+// - Multijugador Online en Salas (Host autoritativo + interpolación suave en Clientes Invitados a 60 FPS)
+// - Evoluciones progresivas (44 formas GBA), Alma Fantasmita al caer y resurrección iluminada en el siguiente round.
+
+import { ARENA_WIDTH, ARENA_HEIGHT, CRUMBLE_SEGMENTS, ITEM_TYPES, getStageById } from '../data/stages.js';
+import {
+  getPokemonById,
+  POKEMON_LINES,
+  getLineById,
+  getPokemonByLineAndStage,
+} from '../data/pokemon.js';
+import { ThreeArenaRenderer } from '../render/threeArena.js';
+import { Fighter } from './fighter.js';
+import { AIController } from './ai.js';
+import { VFXManager } from './vfx.js';
+import { InputManager } from './input.js';
+import { audio } from './audio.js';
+
+export class RumbleGame {
+  constructor(webglCanvas, overlayCanvas, callbacks = {}) {
+    this.webglCanvas = webglCanvas;
+    this.overlayCanvas = overlayCanvas;
+    this.overlayCtx = overlayCanvas.getContext('2d');
+    this.overlayCanvas.width = ARENA_WIDTH;
+    this.overlayCanvas.height = ARENA_HEIGHT;
+
+    this.callbacks = callbacks;
+    this.input = new InputManager();
+    this.input.onPausePressed = () => {
+      if (this.callbacks.onPauseRequest) this.callbacks.onPauseRequest();
+    };
+    this.vfx = new VFXManager();
+    this.renderer3D = new ThreeArenaRenderer(webglCanvas);
+    this.vfx.attachRenderer3D(this.renderer3D);
+
+    this.running = false;
+    this.paused = false;
+    this.isDisposed = false;
+
+    this.mode = 'cpu';
+    this.teamSize = 1; // 1 = 1v1, 2 = 2v2, 3 = 3v3
+    this.netRole = 'offline'; // 'offline' | 'host' | 'guest'
+    this.localClientId = null;
+
+    this.difficulty = 'normal';
+    this.roundsToWin = 2;
+    this.itemsEnabled = true;
+    this.roundTimeLimit = 150;
+
+    this.arcadeStageIndex = 0;
+    this.arcadeOpponents = [];
+
+    this.fighters = [];
+    this.slotControls = []; // { type: 'local0'|'local1'|'remote'|'cpu', ai, clientId }
+    this.remoteInputs = new Map();
+    this.remoteDisconnected = new Set();
+    this.pendingNetVfx = [];
+    this.netTickAccum = 0;
+    this.guestInputAccum = 0;
+    this.lastSentInputSig = '';
+
+    this.projectiles = [];
+    this.items = [];
+    this.platforms = [];
+    this.hazardState = {};
+
+    this.hitstopTimer = 0;
+    this.timeScale = 1.0;
+    this.slowMoTimer = 0;
+    this.elapsedTime = 0;
+
+    this.phase = 'idle';
+    this.phaseTimer = 0;
+    this.statusNotice = '';
+    this.roundNumber = 1;
+    this.faintedLastRoundSlots = new Set();
+    this.wins = [0, 0]; // [Equipo Azul, Equipo Rojo]
+    this.timeLeft = 150;
+    this.crumbleMask = new Array(CRUMBLE_SEGMENTS).fill(false);
+    this.crumbleWarn = new Array(CRUMBLE_SEGMENTS).fill(false);
+    this.crumbleAnnounced = false;
+
+    this.lastFrameTs = 0;
+    this.rafId = null;
+  }
+
+  get canControl() {
+    return this.phase === 'fight';
+  }
+
+  getTeamSpawn(team, indexInTeam) {
+    const base = team === 0 ? this.stage.spawn1 : this.stage.spawn2;
+    const offsets = team === 0 ? [0, -64, 54] : [0, 64, -54];
+    const ox = offsets[indexInTeam % offsets.length] || 0;
+    const clampedX = Math.max(this.stage.wallLeft + 46, Math.min(this.stage.wallRight - 46, base.x + ox));
+    return { x: clampedX, y: base.y };
+  }
+
+  startMatch(config) {
+    this.mode = config.mode || 'cpu';
+    this.teamSize = Number(config.teamSize) || 1;
+    this.netRole = config.netRole || 'offline';
+    this.localClientId = config.localClientId || null;
+
+    this.difficulty = config.difficulty || 'normal';
+    this.roundsToWin = config.roundsToWin || 2;
+    this.itemsEnabled = config.itemsEnabled !== undefined ? config.itemsEnabled : true;
+    this.roundTimeLimit = config.timeLimit || 150;
+
+    this.p1Id = config.p1Id || 'charmander';
+    this.p1Shiny = Boolean(config.p1Shiny);
+    this.p2Id = config.p2Id || 'squirtle';
+    this.p2Shiny = Boolean(config.p2Shiny);
+
+    this.remoteInputs.clear();
+    this.remoteDisconnected.clear();
+    this.pendingNetVfx = [];
+    this.netTickAccum = 0;
+
+    this.vfx.onNetEvent =
+      this.netRole === 'host'
+        ? (ev) => {
+            if (this.pendingNetVfx.length < 40) this.pendingNetVfx.push(ev);
+          }
+        : null;
+
+    if (this.mode === 'arcade') {
+      this.teamSize = 1;
+      this.arcadeStageIndex = 0;
+      const p1Form = getPokemonById(this.p1Id);
+      const baseEvo = p1Form.evoStage || 0;
+      const pool = POKEMON_LINES.filter((l) => l.lineId !== p1Form.lineId && l.lineId !== 'mewtwo');
+      pool.sort(() => Math.random() - 0.5);
+
+      this.arcadeOpponents = [
+        { pokeId: getPokemonByLineAndStage(pool[0].lineId, Math.min(baseEvo, 0)).id, stageId: 'indigo', diff: 'easy', boss: false },
+        { pokeId: getPokemonByLineAndStage(pool[1].lineId, Math.max(0, baseEvo)).id, stageId: 'powerplant', diff: 'normal', boss: false },
+        { pokeId: getPokemonByLineAndStage(pool[2].lineId, Math.min(2, baseEvo + 1)).id, stageId: 'volcano', diff: 'normal', boss: false },
+        { pokeId: pool[3].finalForm.id, stageId: 'skypillar', diff: 'hard', boss: false },
+        { pokeId: 'mewtwo', stageId: 'distortion', diff: 'hard', boss: true },
+      ];
+      this.setupArcadeEncounter();
+    } else if (Array.isArray(config.lineup) && config.lineup.length >= 2) {
+      this.stage = getStageById(config.stageId || 'indigo');
+      this.initLineupEncounter(config.lineup, this.stage, this.difficulty);
+    } else {
+      this.stage = getStageById(config.stageId || 'indigo');
+      const lineup = this.buildOfflineLineup(this.p1Id, this.p2Id);
+      this.initLineupEncounter(lineup, this.stage, this.difficulty);
+    }
+
+    audio.startBattleMusic();
+    if (!this.running) {
+      this.running = true;
+      this.lastFrameTs = performance.now();
+      this.rafId = requestAnimationFrame((ts) => this.loop(ts));
+    }
+  }
+
+  buildOfflineLineup(p1Id, p2Id) {
+    const p1Form = getPokemonById(p1Id);
+    const p2Form = getPokemonById(p2Id);
+    const targetEvo = p1Form.evoStage || 0;
+
+    const usedLineIds = new Set([p1Form.lineId, p2Form.lineId]);
+    const extraLines = POKEMON_LINES.filter((l) => !usedLineIds.has(l.lineId) && l.lineId !== 'mewtwo');
+    extraLines.sort(() => Math.random() - 0.5);
+    let extraCursor = 0;
+    const nextBotPokeId = () => {
+      const line = extraLines[extraCursor++ % extraLines.length] || POKEMON_LINES[0];
+      return getPokemonByLineAndStage(line.lineId, targetEvo).id;
+    };
+
+    const lineup = [];
+    // Equipo 0 (Azul)
+    for (let i = 0; i < this.teamSize; i++) {
+      if (i === 0) {
+        lineup.push({
+          team: 0,
+          pokeId: p1Form.id,
+          isShiny: this.p1Shiny,
+          label: this.mode === 'spectate' ? 'CPU A1' : 'J1',
+          control: this.mode === 'spectate' ? 'cpu' : 'local0',
+          isLocalPlayer: this.mode !== 'spectate',
+        });
+      } else {
+        lineup.push({
+          team: 0,
+          pokeId: nextBotPokeId(),
+          isShiny: Math.random() < 0.08,
+          label: `ALIADO ${i + 1}`,
+          control: 'cpu',
+          isLocalPlayer: false,
+        });
+      }
+    }
+
+    // Equipo 1 (Rojo)
+    for (let i = 0; i < this.teamSize; i++) {
+      if (i === 0) {
+        lineup.push({
+          team: 1,
+          pokeId: p2Form.id,
+          isShiny: this.p2Shiny,
+          label: this.mode === 'pvp' ? 'J2' : this.mode === 'spectate' ? 'CPU R1' : 'CPU',
+          control: this.mode === 'pvp' ? 'local1' : 'cpu',
+          isLocalPlayer: false,
+        });
+      } else {
+        lineup.push({
+          team: 1,
+          pokeId: nextBotPokeId(),
+          isShiny: Math.random() < 0.08,
+          label: `RIVAL ${i + 1}`,
+          control: 'cpu',
+          isLocalPlayer: false,
+        });
+      }
+    }
+    return lineup;
+  }
+
+  setupArcadeEncounter() {
+    const step = this.arcadeOpponents[this.arcadeStageIndex];
+    this.p2Id = step.pokeId;
+    this.stage = getStageById(step.stageId);
+    this.roundsToWin = 2;
+    const lineup = [
+      {
+        team: 0,
+        pokeId: this.p1Id,
+        isShiny: this.p1Shiny,
+        label: 'J1',
+        control: 'local0',
+        isLocalPlayer: true,
+      },
+      {
+        team: 1,
+        pokeId: step.pokeId,
+        isShiny: step.boss ? true : this.p2Shiny,
+        isBoss: step.boss,
+        label: step.boss ? 'JEFE' : 'CPU',
+        control: 'cpu',
+        isLocalPlayer: false,
+      },
+    ];
+    this.initLineupEncounter(lineup, this.stage, step.diff);
+  }
+
+  initLineupEncounter(lineup, stage, aiDiff) {
+    this.stage = stage;
+    this.wins = [0, 0];
+    this.roundNumber = 1;
+    this.faintedLastRoundSlots.clear();
+
+    this.renderer3D.buildStage(stage);
+
+    this.fighters = [];
+    this.slotControls = [];
+    const teamCounts = [0, 0];
+
+    lineup.forEach((entry, slotIdx) => {
+      const team = entry.team === 1 ? 1 : 0;
+      const idxInTeam = teamCounts[team]++;
+      const spawn = this.getTeamSpawn(team, idxInTeam);
+      const facing = team === 0 ? 1 : -1;
+      const pData = getPokemonById(entry.pokeId);
+
+      const fighter = new Fighter(
+        pData,
+        slotIdx,
+        spawn,
+        facing,
+        Boolean(entry.isBoss),
+        Boolean(entry.isShiny),
+        {
+          team,
+          label: entry.label,
+          isLocalPlayer: Boolean(entry.isLocalPlayer),
+          clientId: entry.clientId || null,
+        }
+      );
+      fighter.isCpuTag = entry.control === 'cpu';
+      fighter.netTargetX = spawn.x;
+      fighter.netTargetY = spawn.y;
+
+      this.fighters.push(fighter);
+      this.slotControls.push({
+        type: entry.control || 'cpu',
+        clientId: entry.clientId || null,
+        ai: new AIController(aiDiff),
+      });
+    });
+
+    this.teamSize = Math.max(teamCounts[0], teamCounts[1], 1);
+    this.beginRound();
+  }
+
+  beginRound() {
+    this.vfx.clear();
+    this.projectiles = [];
+    this.items = [];
+    this.itemSpawnTimer = 6.5;
+    this.itemCounter = 0;
+    this.elapsedTime = 0;
+    this.hitstopTimer = 0;
+    this.timeScale = 1.0;
+    this.slowMoTimer = 0;
+    this.timeLeft = this.roundTimeLimit;
+
+    this.platforms = this.stage.platforms.map((p) => ({
+      ...p,
+      baseX: p.x,
+      baseY: p.y,
+      dx: 0,
+    }));
+
+    this.hazardState = {
+      timer: 5.0,
+      geysers: null,
+      teslaPhase: 'idle',
+      windActive: false,
+      windDir: 1,
+      rocks: null,
+      riftPhase: 'idle',
+    };
+    this.crumbleMask = new Array(CRUMBLE_SEGMENTS).fill(false);
+    this.crumbleWarn = new Array(CRUMBLE_SEGMENTS).fill(false);
+    this.crumbleAnnounced = false;
+
+    const teamCounts = [0, 0];
+    let anyReviving = false;
+
+    this.fighters.forEach((f, idx) => {
+      const idxInTeam = teamCounts[f.team]++;
+      const spawn = this.getTeamSpawn(f.team, idxInTeam);
+      const facing = f.team === 0 ? 1 : -1;
+      const shouldRevive = this.roundNumber > 1 && this.faintedLastRoundSlots.has(idx);
+      if (shouldRevive) anyReviving = true;
+
+      f.resetForRound(spawn, facing, shouldRevive);
+      f.netTargetX = spawn.x;
+      f.netTargetY = spawn.y;
+      if (shouldRevive && this.netRole !== 'guest') {
+        this.vfx.spawnSoulReturn(f, 0.92);
+      }
+    });
+
+    this.phase = 'countdown';
+    this.phaseTimer = anyReviving ? 1.55 : 1.2;
+    this.statusNotice = `RONDA ${this.roundNumber} • ¡LISTOS!`;
+    audio.play('countdown');
+
+    if (this.callbacks.onRoundStart) {
+      this.callbacks.onRoundStart(this.getHudSnapshot());
+    }
+  }
+
+  togglePause() {
+    if (!this.running || this.phase === 'matchEnd') return this.paused;
+    // En partidas online el tiempo corre en tiempo real sin congelar la sala
+    if (this.netRole !== 'offline') return false;
+    this.paused = !this.paused;
+    return this.paused;
+  }
+
+  stop() {
+    this.running = false;
+    this.paused = false;
+    this.vfx.onNetEvent = null;
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    audio.stopMusic();
+  }
+
+  triggerHitstop(duration = 0.02) {
+    this.hitstopTimer = Math.max(this.hitstopTimer, duration);
+  }
+
+  getEnemiesOf(fighter) {
+    return this.fighters.filter((f) => f.team !== fighter.team && !f.isFainted && f.hp > 0);
+  }
+
+  getOpponent(fighter) {
+    const enemies = this.getEnemiesOf(fighter);
+    if (enemies.length === 0) {
+      return this.fighters.find((f) => f.team !== fighter.team) || null;
+    }
+    let best = enemies[0];
+    let bestDist = Math.hypot(best.x - fighter.x, best.centerY - fighter.centerY);
+    for (let i = 1; i < enemies.length; i++) {
+      const d = Math.hypot(enemies[i].x - fighter.x, enemies[i].centerY - fighter.centerY);
+      if (d < bestDist) {
+        bestDist = d;
+        best = enemies[i];
+      }
+    }
+    return best;
+  }
+
+  // --- RED ONLINE (HOST <-> INVITADOS) ---
+
+  receiveRemoteGuestInput(clientId, pkt) {
+    let state = this.remoteInputs.get(clientId);
+    if (!state) {
+      state = {
+        left: false,
+        right: false,
+        up: false,
+        down: false,
+        guardDown: false,
+        downPressed: false,
+        jumpBuf: 0,
+        physBuf: 0,
+        specBuf: 0,
+        ultBuf: 0,
+        dashDir: 0,
+        dashBuf: 0,
+      };
+      this.remoteInputs.set(clientId, state);
+    }
+    state.left = Boolean(pkt.l);
+    state.right = Boolean(pkt.r);
+    state.up = Boolean(pkt.u);
+    state.down = Boolean(pkt.d);
+    state.guardDown = Boolean(pkt.g);
+    if (pkt.dp) state.downPressed = true;
+    if (pkt.j) state.jumpBuf = 0.16;
+    if (pkt.p) state.physBuf = 0.16;
+    if (pkt.s) state.specBuf = 0.16;
+    if (pkt.ul) state.ultBuf = 0.2;
+    if (pkt.dd) {
+      state.dashDir = pkt.dd;
+      state.dashBuf = 0.16;
+    }
+  }
+
+  markRemoteClientDisconnected(clientId) {
+    this.remoteDisconnected.add(clientId);
+  }
+
+  getRemoteInputForSlot(clientId, dt) {
+    const st = this.remoteInputs.get(clientId);
+    if (!st) {
+      return {
+        left: false,
+        right: false,
+        up: false,
+        down: false,
+        guardDown: false,
+        downPressed: false,
+        jumpBuffered: false,
+        physicalBuffered: false,
+        specialBuffered: false,
+        ultimateBuffered: false,
+        dashDir: 0,
+        consume: () => false,
+      };
+    }
+    if (st.jumpBuf > 0) st.jumpBuf = Math.max(0, st.jumpBuf - dt);
+    if (st.physBuf > 0) st.physBuf = Math.max(0, st.physBuf - dt);
+    if (st.specBuf > 0) st.specBuf = Math.max(0, st.specBuf - dt);
+    if (st.ultBuf > 0) st.ultBuf = Math.max(0, st.ultBuf - dt);
+    if (st.dashBuf > 0) st.dashBuf = Math.max(0, st.dashBuf - dt);
+
+    const dp = st.downPressed;
+    st.downPressed = false;
+
+    return {
+      left: st.left,
+      right: st.right,
+      up: st.up,
+      down: st.down,
+      guardDown: st.guardDown,
+      downPressed: dp,
+      jumpBuffered: st.jumpBuf > 0,
+      physicalBuffered: st.physBuf > 0,
+      specialBuffered: st.specBuf > 0,
+      ultimateBuffered: st.ultBuf > 0,
+      dashDir: st.dashBuf > 0 ? st.dashDir : 0,
+      consume: (key) => {
+        if (key === 'jump' && st.jumpBuf > 0) {
+          st.jumpBuf = 0;
+          return true;
+        }
+        if (key === 'physical' && st.physBuf > 0) {
+          st.physBuf = 0;
+          return true;
+        }
+        if (key === 'special' && st.specBuf > 0) {
+          st.specBuf = 0;
+          return true;
+        }
+        if (key === 'ultimate' && st.ultBuf > 0) {
+          st.ultBuf = 0;
+          return true;
+        }
+        return false;
+      },
+    };
+  }
+
+  buildNetStatePacket() {
+    const ev = this.pendingNetVfx.splice(0, this.pendingNetVfx.length);
+    return {
+      ph: this.phase,
+      rn: this.roundNumber,
+      tl: Math.round(this.timeLeft * 10) / 10,
+      w: this.wins,
+      sn: this.statusNotice,
+      cm: this.crumbleMask.map((v) => (v ? 1 : 0)),
+      cw: this.crumbleWarn.map((v) => (v ? 1 : 0)),
+      f: this.fighters.map((f) => ({
+        x: Math.round(f.x * 10) / 10,
+        y: Math.round(f.y * 10) / 10,
+        vx: Math.round(f.vx),
+        vy: Math.round(f.vy),
+        fc: f.facing,
+        hp: Math.ceil(f.hp),
+        uc: Math.round(f.ultimateCharge),
+        uu: f.ultimateUnlocked ? 1 : 0,
+        us: f.ultimateUsed ? 1 : 0,
+        pa: f.passiveActive ? 1 : 0,
+        gd: f.guarding ? 1 : 0,
+        fn: f.isFainted ? 1 : 0,
+        rv: Math.round(f.reviveGlowTimer * 100) / 100,
+        rd: Math.round(f.reviveDownTimer * 100) / 100,
+        hf: Math.round(f.hitFlash * 100) / 100,
+        an: f.actionAnim,
+        cd: Math.round(f.specialCooldown * 10) / 10,
+        cb: f.comboHitsDisplay,
+      })),
+      pr: this.projectiles.map((p) => ({
+        k: p.kind,
+        x: Math.round(p.x),
+        y: Math.round(p.y),
+        vx: Math.round(p.vx),
+        r: p.radius,
+        c: p.color,
+        cc: p.coreColor,
+        sh: p.shuriken ? 1 : 0,
+      })),
+      it: this.items.map((it) => ({
+        id: it.idNum,
+        x: Math.round(it.x),
+        y: Math.round(it.y),
+        tid: it.type.id,
+      })),
+      ev,
+    };
+  }
+
+  applyNetStatePacket(pkt) {
+    if (!pkt || this.netRole !== 'guest') return;
+    const prevPhase = this.phase;
+    this.phase = pkt.ph || this.phase;
+    this.roundNumber = pkt.rn || this.roundNumber;
+    this.timeLeft = pkt.tl ?? this.timeLeft;
+    if (Array.isArray(pkt.w)) this.wins = pkt.w;
+    this.statusNotice = pkt.sn || '';
+    if (Array.isArray(pkt.cm)) this.crumbleMask = pkt.cm.map(Boolean);
+    if (Array.isArray(pkt.cw)) this.crumbleWarn = pkt.cw.map(Boolean);
+
+    if (prevPhase !== 'fight' && this.phase === 'fight') {
+      audio.play('fightStart');
+    } else if (prevPhase === 'fight' && (this.phase === 'roundEnd' || this.phase === 'matchEnd')) {
+      audio.play('ko');
+    }
+
+    if (Array.isArray(pkt.f)) {
+      pkt.f.forEach((sf, idx) => {
+        const f = this.fighters[idx];
+        if (!f) return;
+        if (Math.hypot(sf.x - f.x, sf.y - f.y) > 180) {
+          f.x = sf.x;
+          f.y = sf.y;
+        }
+        f.netTargetX = sf.x;
+        f.netTargetY = sf.y;
+        f.vx = sf.vx;
+        f.vy = sf.vy;
+        f.facing = sf.fc;
+        f.hp = sf.hp;
+        f.ultimateCharge = sf.uc;
+        f.ultimateUnlocked = Boolean(sf.uu);
+        f.ultimateUsed = Boolean(sf.us);
+        f.passiveActive = Boolean(sf.pa);
+        f.guarding = Boolean(sf.gd);
+        f.isFainted = Boolean(sf.fn);
+        f.reviveGlowTimer = sf.rv || 0;
+        f.reviveDownTimer = sf.rd || 0;
+        f.hitFlash = sf.hf || 0;
+        f.specialCooldown = sf.cd || 0;
+        f.comboHitsDisplay = sf.cb || 0;
+        if (sf.an && f.actionAnim !== sf.an) {
+          f.setActionAnim(sf.an);
+        }
+      });
+    }
+
+    if (Array.isArray(pkt.pr)) {
+      this.projectiles = pkt.pr.map((p) => ({
+        kind: p.k,
+        x: p.x,
+        y: p.y,
+        vx: p.vx,
+        radius: p.r,
+        color: p.c,
+        coreColor: p.cc,
+        shuriken: Boolean(p.sh),
+      }));
+    }
+
+    if (Array.isArray(pkt.it)) {
+      this.items = pkt.it.map((raw) => ({
+        idNum: raw.id,
+        x: raw.x,
+        y: raw.y,
+        type: ITEM_TYPES.find((t) => t.id === raw.tid) || ITEM_TYPES[0],
+      }));
+    }
+
+    if (Array.isArray(pkt.ev)) {
+      for (const ev of pkt.ev) {
+        if (ev.t === 'slash') {
+          this.vfx.spawnSlash(ev.x, ev.y, ev.dir, ev.r, ev.col, ev.tilt, true);
+        } else if (ev.t === 'beam') {
+          this.vfx.spawnBeam(ev.x1, ev.y1, ev.x2, ev.y2, ev.w, ev.col, '#ffffff', ev.d, true);
+        } else if (ev.t === 'wave') {
+          this.vfx.spawnShockwave(ev.x, ev.y, ev.r, ev.col, 4, ev.d, true);
+        } else if (ev.t === 'burst') {
+          this.vfx.spawnBurst(ev.x, ev.y, ev.c, { color: ev.col }, true);
+        } else if (ev.t === 'txt') {
+          this.vfx.spawnText(ev.x, ev.y, ev.text, ev.color, ev.scale, true);
+        } else if (ev.t === 'soulOut' && this.fighters[ev.slot]) {
+          this.vfx.spawnSoulOut(this.fighters[ev.slot], true);
+        } else if (ev.t === 'soulIn' && this.fighters[ev.slot]) {
+          this.vfx.spawnSoulReturn(this.fighters[ev.slot], ev.d || 0.92, true);
+        }
+      }
+    }
+  }
+
+  loop(timestamp) {
+    if (!this.running) return;
+    const rawDt = Math.min(0.05, Math.max(0.001, (timestamp - this.lastFrameTs) / 1000));
+    this.lastFrameTs = timestamp;
+
+    if (!this.paused) {
+      this.input.tickBuffers(rawDt);
+      if (this.netRole === 'guest') {
+        this.updateGuest(rawDt);
+      } else {
+        this.update(rawDt);
+      }
+    }
+    this.render(this.paused ? 0 : rawDt);
+    this.input.endFrame();
+
+    this.rafId = requestAnimationFrame((ts) => this.loop(ts));
+  }
+
+  updateGuest(rawDt) {
+    this.elapsedTime += rawDt;
+    this.updatePlatforms();
+
+    // Enviar controles locales al Host a baja latencia
+    const inp = this.input.getPlayerInput(0);
+    const j = inp.jumpBuffered ? (inp.consume('jump'), 1) : 0;
+    const p = inp.physicalBuffered ? (inp.consume('physical'), 1) : 0;
+    const s = inp.specialBuffered ? (inp.consume('special'), 1) : 0;
+    const ul = inp.ultimateBuffered ? (inp.consume('ultimate'), 1) : 0;
+    const dd = inp.dashDir || 0;
+    if (dd) this.input.buffers[0].dashBuffer = 0;
+
+    const pkt = {
+      l: inp.left ? 1 : 0,
+      r: inp.right ? 1 : 0,
+      u: inp.up ? 1 : 0,
+      d: inp.down ? 1 : 0,
+      g: inp.guardDown ? 1 : 0,
+      dp: inp.downPressed ? 1 : 0,
+      j,
+      p,
+      s,
+      ul,
+      dd,
+    };
+    const sig = `${pkt.l}${pkt.r}${pkt.u}${pkt.d}${pkt.g}`;
+    this.guestInputAccum += rawDt;
+    const hasEdge = Boolean(j || p || s || ul || dd || pkt.dp);
+
+    if ((hasEdge || sig !== this.lastSentInputSig || this.guestInputAccum >= 0.05) && this.callbacks.onNetGuestInput) {
+      this.lastSentInputSig = sig;
+      this.guestInputAccum = 0;
+      this.callbacks.onNetGuestInput(pkt);
+    }
+
+    // Interpolación visual suave a 60 FPS
+    for (const f of this.fighters) {
+      if (f.netTargetX !== undefined) {
+        f.x += (f.netTargetX - f.x) * Math.min(1, rawDt * 20);
+        f.y += (f.netTargetY - f.y) * Math.min(1, rawDt * 20);
+      }
+      f.actionAnimTime += rawDt;
+      if (f.displayHp > f.hp) {
+        f.displayHp = Math.max(f.hp, f.displayHp - rawDt * 420);
+      } else {
+        f.displayHp = f.hp;
+      }
+    }
+
+    for (const pr of this.projectiles) {
+      pr.x += (pr.vx || 0) * rawDt * 0.5;
+    }
+
+    this.vfx.update(rawDt);
+    if (this.callbacks.onHudUpdate) {
+      this.callbacks.onHudUpdate(this.getHudSnapshot());
+    }
+  }
+
+  update(rawDt) {
+    if (this.slowMoTimer > 0) {
+      this.slowMoTimer -= rawDt;
+      this.timeScale = this.slowMoTimer > 0 ? 0.32 : 1.0;
+    } else {
+      this.timeScale = 1.0;
+    }
+
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer -= rawDt;
+      this.vfx.update(rawDt * 0.4);
+      return;
+    }
+
+    const dt = rawDt * this.timeScale;
+    this.elapsedTime += dt;
+
+    this.updatePlatforms();
+
+    if (this.phase === 'countdown') {
+      this.phaseTimer -= rawDt;
+      if (this.phaseTimer <= 0) {
+        this.phase = 'fight';
+        this.statusNotice = '¡PELEA!';
+        this.noticeFade = 0.55;
+        audio.play('fightStart');
+      }
+    } else if (this.phase === 'fight') {
+      if (this.noticeFade > 0) {
+        this.noticeFade = Math.max(0, this.noticeFade - rawDt);
+        if (this.noticeFade <= 0) this.statusNotice = '';
+      }
+
+      if (this.roundTimeLimit < 500) {
+        this.timeLeft = Math.max(0, this.timeLeft - dt);
+        this.updateCrumblingFloor();
+        if (this.timeLeft <= 0) {
+          this.handleRoundFinish(true);
+        }
+      }
+
+      this.updateHazards(dt);
+      this.updateItems(dt);
+    } else if (this.phase === 'roundEnd') {
+      this.phaseTimer -= rawDt;
+      if (this.phaseTimer <= 0) {
+        this.roundNumber++;
+        this.beginRound();
+        return;
+      }
+    }
+
+    audio.isIntense = this.fighters.some((f) => !f.isFainted && (f.ultimateUnlocked || f.hp / f.maxHp <= 0.25));
+
+    for (let i = 0; i < this.fighters.length; i++) {
+      const f = this.fighters[i];
+      const ctrl = this.slotControls[i];
+      const rival = this.getOpponent(f);
+
+      let playerInput;
+      if (ctrl.type === 'local0') {
+        playerInput = this.input.getPlayerInput(0);
+      } else if (ctrl.type === 'local1') {
+        playerInput = this.input.getPlayerInput(1);
+      } else if (ctrl.type === 'remote' && !this.remoteDisconnected.has(ctrl.clientId)) {
+        playerInput = this.getRemoteInputForSlot(ctrl.clientId, rawDt);
+      } else {
+        playerInput = ctrl.ai.computeInput(dt, f, rival, this);
+      }
+      f.update(dt, playerInput, this);
+    }
+
+    this.resolveFighterOverlap();
+    this.updateProjectiles(dt);
+
+    if (this.phase === 'fight') {
+      const team0Alive = this.fighters.some((f) => f.team === 0 && f.hp > 0 && !f.isFainted);
+      const team1Alive = this.fighters.some((f) => f.team === 1 && f.hp > 0 && !f.isFainted);
+      if (!team0Alive || !team1Alive) {
+        this.handleRoundFinish(false);
+      }
+    }
+
+    this.vfx.update(dt);
+
+    if (this.netRole === 'host' && this.callbacks.onNetHostTick) {
+      this.netTickAccum += rawDt;
+      if (this.netTickAccum >= 0.034 || this.pendingNetVfx.length > 0) {
+        this.netTickAccum = 0;
+        this.callbacks.onNetHostTick(this.buildNetStatePacket());
+      }
+    }
+
+    if (this.callbacks.onHudUpdate) {
+      this.callbacks.onHudUpdate(this.getHudSnapshot());
+    }
+  }
+
+  updatePlatforms() {
+    for (const p of this.platforms) {
+      const oldX = p.x;
+      if (p.moveAmpX) {
+        p.x = p.baseX + Math.sin(this.elapsedTime * p.moveSpeed + (p.phase || 0)) * p.moveAmpX;
+      }
+      if (p.moveAmpY) {
+        p.y = p.baseY + Math.sin(this.elapsedTime * p.moveSpeed + (p.phase || 0)) * p.moveAmpY;
+      }
+      p.dx = p.x - oldX;
+    }
+  }
+
+  getCrumbleSegmentIndex(x) {
+    const w = this.stage.wallRight - this.stage.wallLeft;
+    const rel = (x - this.stage.wallLeft) / w;
+    return Math.max(0, Math.min(CRUMBLE_SEGMENTS - 1, Math.floor(rel * CRUMBLE_SEGMENTS)));
+  }
+
+  isGroundBrokenAt(x) {
+    const idx = this.getCrumbleSegmentIndex(x);
+    return Boolean(this.crumbleMask[idx]);
+  }
+
+  updateCrumblingFloor() {
+    if (this.timeLeft > 15 || this.roundTimeLimit >= 500) return;
+
+    if (!this.crumbleAnnounced) {
+      this.crumbleAnnounced = true;
+      this.statusNotice = '⚠️ ¡15s: EL SUELO SE DESMORONA!';
+      this.noticeFade = 1.6;
+      audio.play('countdown');
+      this.vfx.addShake(9, 0.25);
+    }
+
+    // Cada ~2.8 segundos cae un par de bloques exteriores hacia el centro (0&9, 1&8, 2&7, 3&6)
+    const elapsed15 = Math.max(0, 15 - this.timeLeft);
+    const pairs = [
+      [0, 9],
+      [1, 8],
+      [2, 7],
+      [3, 6],
+    ];
+    pairs.forEach(([a, b], stepIdx) => {
+      const warnAt = stepIdx * 2.8;
+      const breakAt = warnAt + 1.1;
+      if (elapsed15 >= breakAt) {
+        if (!this.crumbleMask[a]) {
+          this.crumbleMask[a] = true;
+          this.crumbleMask[b] = true;
+          this.crumbleWarn[a] = false;
+          this.crumbleWarn[b] = false;
+          this.vfx.addShake(6, 0.16);
+          audio.play('wallBounce');
+        }
+      } else if (elapsed15 >= warnAt) {
+        this.crumbleWarn[a] = true;
+        this.crumbleWarn[b] = true;
+      }
+    });
+  }
+
+  updateHazards(dt) {
+    const type = this.stage.hazardType;
+    if (!type || type === 'portals') return;
+
+    this.hazardState.timer -= dt;
+
+    if (type === 'geysers') {
+      if (!this.hazardState.geysers && this.hazardState.timer <= 0) {
+        this.hazardState.geysers = [
+          { x: 350 + Math.random() * 190, phase: 'warn' },
+          { x: 740 + Math.random() * 190, phase: 'warn' },
+        ];
+        this.hazardState.subTimer = 1.35;
+      } else if (this.hazardState.geysers) {
+        this.hazardState.subTimer -= dt;
+        const currentPhase = this.hazardState.geysers[0].phase;
+        if (currentPhase === 'warn' && this.hazardState.subTimer <= 0) {
+          this.hazardState.geysers.forEach((g) => (g.phase = 'active'));
+          this.hazardState.subTimer = 1.05;
+          audio.play('fire');
+          this.vfx.addShake(8, 0.2);
+        } else if (currentPhase === 'active') {
+          for (const g of this.hazardState.geysers) {
+            for (const f of this.fighters) {
+              if (!f.isFainted && Math.abs(f.x - g.x) < 46 && f.y > this.stage.groundY - 270) {
+                f.vy = -620;
+                f.takeEnvironmentalDamage(50, '¡GÉISER!', '#f97316', this);
+              }
+            }
+          }
+          if (this.hazardState.subTimer <= 0) {
+            this.hazardState.geysers = null;
+            this.hazardState.timer = 6.5;
+          }
+        }
+      }
+    } else if (type === 'rockfall') {
+      if (!this.hazardState.rocks && this.hazardState.timer <= 0) {
+        this.hazardState.rocks = [
+          { x: 260 + Math.random() * 300, y: -120, vy: 520, phase: 'warn' },
+          { x: 720 + Math.random() * 300, y: -180, vy: 520, phase: 'warn' },
+        ];
+        this.hazardState.subTimer = 1.05;
+      } else if (this.hazardState.rocks) {
+        this.hazardState.subTimer -= dt;
+        if (this.hazardState.subTimer <= 0) {
+          let allDone = true;
+          for (const rk of this.hazardState.rocks) {
+            rk.phase = 'fall';
+            rk.y += rk.vy * dt;
+            if (rk.y < this.stage.groundY + 10) {
+              allDone = false;
+            }
+            for (const f of this.fighters) {
+              if (!f.isFainted && Math.hypot(f.x - rk.x, f.centerY - rk.y) < 48) {
+                f.vy = -380;
+                f.takeEnvironmentalDamage(48, '¡ROCA!', '#f59e0b', this);
+              }
+            }
+          }
+          if (allDone) {
+            audio.play('wallBounce');
+            this.vfx.addShake(6, 0.14);
+            this.hazardState.rocks = null;
+            this.hazardState.timer = 5.4;
+          }
+        }
+      }
+    } else if (type === 'tesla') {
+      if (this.hazardState.teslaPhase === 'idle' && this.hazardState.timer <= 0) {
+        this.hazardState.teslaPhase = 'warn';
+        this.hazardState.timer = 1.4;
+      } else if (this.hazardState.teslaPhase === 'warn' && this.hazardState.timer <= 0) {
+        this.hazardState.teslaPhase = 'active';
+        this.hazardState.timer = 1.1;
+        audio.play('electric');
+        this.vfx.spawnBeam(180, 445, 440, 445, 24, '#fde047', '#ffffff', 1.05);
+        this.vfx.spawnBeam(840, 445, 1100, 445, 24, '#fde047', '#ffffff', 1.05);
+      } else if (this.hazardState.teslaPhase === 'active') {
+        for (const f of this.fighters) {
+          if (f.isFainted) continue;
+          const inLeftArc = f.x >= 175 && f.x <= 440 && Math.abs(f.centerY - 445) < 44;
+          const inRightArc = f.x >= 840 && f.x <= 1105 && Math.abs(f.centerY - 445) < 44;
+          if (inLeftArc || inRightArc) {
+            f.vy = -400;
+            f.takeEnvironmentalDamage(44, '¡TESLA!', '#facc15', this);
+          }
+        }
+        if (this.hazardState.timer <= 0) {
+          this.hazardState.teslaPhase = 'idle';
+          this.hazardState.timer = 7.0;
+        }
+      }
+    } else if (type === 'wind') {
+      if (!this.hazardState.windActive && this.hazardState.timer <= 0) {
+        this.hazardState.windActive = true;
+        this.hazardState.windDir = Math.random() < 0.5 ? -1 : 1;
+        this.hazardState.timer = 3.2;
+        this.vfx.spawnText(640, 220, '🌪️ ¡VENDAVAL!', '#6ee7b7', 0.95);
+      } else if (this.hazardState.windActive && this.hazardState.timer <= 0) {
+        this.hazardState.windActive = false;
+        this.hazardState.timer = 7.0;
+      }
+    } else if (type === 'rift') {
+      if (this.hazardState.timer <= 0) {
+        this.hazardState.timer = 6.2;
+        const rx = 320 + Math.random() * 640;
+        const ry = 420;
+        audio.play('psychic');
+        this.vfx.spawnShockwave(rx, ry, 145, '#d946ef', 6, 0.35);
+        for (const f of this.fighters) {
+          if (!f.isFainted && Math.hypot(f.x - rx, f.centerY - ry) < 135) {
+            f.vy = -340;
+            f.takeEnvironmentalDamage(40, '¡GRIETA!', '#e879f9', this);
+          }
+        }
+      }
+    }
+  }
+
+  updateItems(dt) {
+    if (!this.itemsEnabled) return;
+
+    this.itemSpawnTimer -= dt;
+    if (this.itemSpawnTimer <= 0 && this.items.length < 2) {
+      this.itemSpawnTimer = 9.0 + Math.random() * 4;
+      const type = ITEM_TYPES[Math.floor(Math.random() * ITEM_TYPES.length)];
+      const spawnPoints = [
+        { x: 640, y: 295 },
+        { x: 320, y: 425 },
+        { x: 960, y: 425 },
+        { x: 640, y: 575 },
+      ];
+      const pt = spawnPoints[Math.floor(Math.random() * spawnPoints.length)];
+      this.items.push({
+        idNum: ++this.itemCounter,
+        x: pt.x,
+        y: pt.y,
+        type,
+        life: 14,
+      });
+      this.vfx.spawnShockwave(pt.x, pt.y, 44, type.color, 3, 0.22);
+    }
+
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      const it = this.items[i];
+      it.life -= dt;
+      if (it.life <= 0) {
+        this.items.splice(i, 1);
+        continue;
+      }
+
+      for (const f of this.fighters) {
+        if (!f.isFainted && f.hp > 0 && Math.hypot(f.x - it.x, f.centerY - it.y) < 46) {
+          this.applyItemPickup(f, it);
+          this.items.splice(i, 1);
+          break;
+        }
+      }
+    }
+  }
+
+  applyItemPickup(fighter, item) {
+    audio.play('pickup');
+    this.vfx.spawnBurst(item.x, item.y, 14, { color: item.type.color });
+    this.vfx.spawnText(fighter.x, fighter.y - fighter.height - 14, item.type.label, item.type.color, 1.0);
+
+    if (item.type.id === 'sitrus') {
+      fighter.hp = Math.min(fighter.maxHp, fighter.hp + 180);
+    } else if (item.type.id === 'xattack') {
+      fighter.attackBuffTimer = 8.0;
+    } else if (item.type.id === 'pokeball') {
+      const rival = this.getOpponent(fighter);
+      const dir = rival && rival.x < fighter.x ? -1 : 1;
+      this.spawnProjectile(fighter, {
+        x: item.x,
+        y: item.y - 10,
+        vx: dir * 600,
+        vy: -130,
+        gravity: 340,
+        radius: 22,
+        damage: 115,
+        color: '#ef4444',
+        coreColor: '#ffffff',
+        knockX: dir * 560,
+        knockY: -340,
+        explodeRadius: 115,
+        homing: 1.5,
+        life: 2.2,
+      });
+    }
+  }
+
+  resolveFighterOverlap() {
+    for (let i = 0; i < this.fighters.length; i++) {
+      const a = this.fighters[i];
+      if (a.isFainted || a.hp <= 0) continue;
+      for (let j = i + 1; j < this.fighters.length; j++) {
+        const b = this.fighters[j];
+        if (b.isFainted || b.hp <= 0) continue;
+
+        const sameTeam = a.team === b.team;
+        const minDist = (a.width + b.width) * (sameTeam ? 0.34 : 0.56);
+        const dx = b.x - a.x;
+        const dy = Math.abs(b.centerY - a.centerY);
+
+        if (Math.abs(dx) < minDist && dy < 48) {
+          const overlap = (minDist - Math.abs(dx)) * (sameTeam ? 0.45 : 1.0);
+          const sign = dx >= 0 ? 1 : -1;
+
+          const wA = a.data.weight || 1.0;
+          const wB = b.data.weight || 1.0;
+          const totalW = wA + wB;
+          const ratioA = wB / totalW;
+          const ratioB = wA / totalW;
+
+          a.x -= sign * overlap * ratioA;
+          b.x += sign * overlap * ratioB;
+
+          if (!sameTeam) {
+            a.pushResistance = 0.08;
+            b.pushResistance = 0.08;
+            if ((a.vx > 0 && sign > 0) || (a.vx < 0 && sign < 0)) a.vx *= 0.45;
+            if ((b.vx < 0 && sign > 0) || (b.vx > 0 && sign < 0)) b.vx *= 0.45;
+          }
+        }
+      }
+    }
+  }
+
+  checkMeleeHitbox(attacker, hitbox) {
+    const enemies = this.getEnemiesOf(attacker);
+    let hitAny = false;
+    for (const enemy of enemies) {
+      const dist = Math.hypot(enemy.x - hitbox.x, enemy.centerY - hitbox.y);
+      if (dist <= hitbox.radius + enemy.width * 0.54) {
+        if (this.applyAttackHit(attacker, enemy, hitbox)) {
+          hitAny = true;
+        }
+      }
+    }
+    return hitAny;
+  }
+
+  applyAttackHit(attacker, defender, attackInfo) {
+    return defender.receiveHit(attacker, attackInfo, this);
+  }
+
+  spawnProjectile(owner, proj) {
+    this.projectiles.push({
+      owner,
+      kind: proj.kind || 'energy',
+      category: proj.category || 'special',
+      x: proj.x,
+      y: proj.y,
+      vx: proj.vx,
+      vy: proj.vy || 0,
+      gravity: proj.gravity || 0,
+      radius: proj.radius || 16,
+      damage: proj.damage || 60,
+      color: proj.color || '#38bdf8',
+      coreColor: proj.coreColor || '#ffffff',
+      knockX: proj.knockX || 260,
+      knockY: proj.knockY || -130,
+      hitstun: proj.hitstun || 0.2,
+      burn: proj.burn || 0,
+      slow: proj.slow || 0,
+      homing: proj.homing || 0,
+      shuriken: Boolean(proj.shuriken),
+      waveSign: proj.waveSign || 0,
+      explodeRadius: proj.explodeRadius || 0,
+      age: 0,
+      life: proj.life || 1.5,
+    });
+  }
+
+  updateProjectiles(dt) {
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+      p.age += dt;
+      p.life -= dt;
+      if (p.life <= 0) {
+        this.projectiles.splice(i, 1);
+        continue;
+      }
+
+      if (p.gravity) p.vy += p.gravity * dt;
+      if (p.waveSign) p.y += Math.cos(p.age * 16) * p.waveSign * 210 * dt;
+
+      if (p.homing) {
+        const target = this.getOpponent(p.owner);
+        if (target) {
+          const desiredY = target.centerY - p.y;
+          p.vy += Math.sign(desiredY) * p.homing * 250 * dt;
+          p.vy = Math.max(-300, Math.min(300, p.vy));
+        }
+      }
+
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+
+      if (this.stage.hasPortals && p.y > 470 && !p.teleported) {
+        if (p.x < this.stage.wallLeft + 25) {
+          p.x = this.stage.wallRight - 35;
+          p.teleported = true;
+        } else if (p.x > this.stage.wallRight - 25) {
+          p.x = this.stage.wallLeft + 35;
+          p.teleported = true;
+        }
+      }
+
+      if (p.x < this.stage.wallLeft - 30 || p.x > this.stage.wallRight + 30 || p.y > this.stage.groundY + 10) {
+        if (p.explodeRadius) this.detonateProjectile(p);
+        this.projectiles.splice(i, 1);
+        continue;
+      }
+
+      const enemies = this.getEnemiesOf(p.owner);
+      let hitTarget = null;
+      for (const enemy of enemies) {
+        if (Math.hypot(enemy.x - p.x, enemy.centerY - p.y) <= p.radius + enemy.width * 0.5) {
+          hitTarget = enemy;
+          break;
+        }
+      }
+
+      if (hitTarget) {
+        if (p.explodeRadius) {
+          this.detonateProjectile(p);
+        } else {
+          this.applyAttackHit(p.owner, hitTarget, {
+            damage: p.damage,
+            category: p.category,
+            knockX: p.knockX,
+            knockY: p.knockY,
+            hitstun: p.hitstun,
+            heavy: p.damage >= 80,
+            burn: p.burn,
+            slow: p.slow,
+            type: p.owner.data.type,
+          });
+        }
+        this.projectiles.splice(i, 1);
+      }
+    }
+  }
+
+  detonateProjectile(p) {
+    this.vfx.spawnShockwave(p.x, p.y, p.explodeRadius, p.color, 5, 0.26);
+    this.vfx.spawnBurst(p.x, p.y, 18, { color: p.color });
+    const enemies = this.getEnemiesOf(p.owner);
+    for (const target of enemies) {
+      if (Math.hypot(target.x - p.x, target.centerY - p.y) <= p.explodeRadius) {
+        const dir = target.x >= p.x ? 1 : -1;
+        this.applyAttackHit(p.owner, target, {
+          damage: p.damage,
+          category: p.category,
+          knockX: dir * Math.abs(p.knockX),
+          knockY: p.knockY,
+          hitstun: 0.34,
+          heavy: true,
+          burn: p.burn,
+          slow: p.slow,
+          type: p.owner.data.type,
+        });
+      }
+    }
+  }
+
+  handleRoundFinish(byTimeout = false) {
+    const team0 = this.fighters.filter((f) => f.team === 0);
+    const team1 = this.fighters.filter((f) => f.team === 1);
+
+    const sumRatio = (arr) => arr.reduce((acc, f) => acc + Math.max(0, f.hp) / f.maxHp, 0) / Math.max(1, arr.length);
+    const t0Ratio = sumRatio(team0);
+    const t1Ratio = sumRatio(team1);
+
+    let winnerTeam = -1;
+    if (t0Ratio > t1Ratio) winnerTeam = 0;
+    else if (t1Ratio > t0Ratio) winnerTeam = 1;
+
+    audio.play('ko');
+    this.slowMoTimer = 0.65;
+    this.vfx.addShake(14, 0.32);
+
+    this.faintedLastRoundSlots.clear();
+    this.fighters.forEach((f, idx) => {
+      if (f.isFainted || f.hp <= 0) {
+        f.triggerFaint(this);
+        this.faintedLastRoundSlots.add(idx);
+      }
+    });
+
+    if (winnerTeam >= 0) {
+      this.wins[winnerTeam]++;
+      const losingTeam = winnerTeam === 0 ? team1 : team0;
+      for (const loser of losingTeam) {
+        if (!byTimeout || loser.hp <= 0) {
+          loser.triggerFaint(this);
+          this.faintedLastRoundSlots.add(loser.slot);
+        }
+        this.vfx.spawnBurst(loser.x, loser.centerY, 22, { color: '#fde047', speedMax: 380 });
+        this.vfx.spawnShockwave(loser.x, loser.centerY, 165, '#fde047', 7, 0.42);
+      }
+    }
+
+    const prefix = byTimeout ? '¡TIEMPO!' : '¡K.O.!';
+    if (winnerTeam === -1) {
+      this.statusNotice = `${prefix} EMPATE`;
+    } else if (this.teamSize > 1) {
+      this.statusNotice = `${prefix} GANA ${winnerTeam === 0 ? 'EQUIPO AZUL' : 'EQUIPO ROJO'}`;
+    } else {
+      const champ = (winnerTeam === 0 ? team0[0] : team1[0]) || this.fighters[0];
+      this.statusNotice = `${prefix} GANA ${champ.name.toUpperCase()}`;
+    }
+
+    if (this.wins[0] >= this.roundsToWin || this.wins[1] >= this.roundsToWin) {
+      const matchWinnerTeam = this.wins[0] >= this.roundsToWin ? 0 : 1;
+      this.phase = 'matchEnd';
+
+      setTimeout(() => {
+        if (!this.running) return;
+        audio.play('victory');
+
+        if (this.mode === 'arcade' && matchWinnerTeam === 0 && this.arcadeStageIndex < this.arcadeOpponents.length - 1) {
+          this.arcadeStageIndex++;
+          if (this.callbacks.onArcadeAdvance) {
+            this.callbacks.onArcadeAdvance({
+              nextFight: this.arcadeStageIndex + 1,
+              totalFights: this.arcadeOpponents.length,
+              nextOpponent: getPokemonById(this.arcadeOpponents[this.arcadeStageIndex].pokeId),
+              isBoss: this.arcadeOpponents[this.arcadeStageIndex].boss,
+            });
+          }
+          setTimeout(() => {
+            if (this.running) this.setupArcadeEncounter();
+          }, 1900);
+          return;
+        }
+
+        const winTeamFighters = this.fighters.filter((f) => f.team === matchWinnerTeam);
+        const loseTeamFighters = this.fighters.filter((f) => f.team !== matchWinnerTeam);
+        const localF = this.fighters.find((f) => f.isLocalPlayer) || this.fighters[0];
+        const mvp =
+          winTeamFighters.slice().sort((a, b) => b.koCount - a.koCount || b.hp - a.hp)[0] ||
+          this.fighters[0];
+
+        const payload = {
+          winnerTeam: matchWinnerTeam,
+          winnerSlot: matchWinnerTeam,
+          teamSize: this.teamSize,
+          winnerFighter: mvp,
+          loserFighter: loseTeamFighters[0] || this.fighters[1],
+          localFighter: localF,
+          localWon: localF ? localF.team === matchWinnerTeam : matchWinnerTeam === 0,
+          localRoundsWon: localF ? this.wins[localF.team] : this.wins[0],
+          localKos: localF ? localF.koCount || 0 : 0,
+          wins: [...this.wins],
+          isArcadeChampion: this.mode === 'arcade' && matchWinnerTeam === 0,
+          mode: this.mode,
+        };
+
+        if (this.netRole === 'host' && this.callbacks.onNetMatchEnd) {
+          this.callbacks.onNetMatchEnd({
+            winnerTeam: matchWinnerTeam,
+            teamSize: this.teamSize,
+            mvpPokeId: mvp.data.id,
+            mvpName: mvp.name,
+            mvpShiny: mvp.isShiny,
+            mvpLabel: mvp.tagLabel,
+            wins: [...this.wins],
+          });
+        }
+
+        if (this.callbacks.onMatchEnd) {
+          this.callbacks.onMatchEnd(payload);
+        }
+      }, 2050);
+    } else {
+      this.phase = 'roundEnd';
+      this.phaseTimer = 2.4;
+    }
+  }
+
+  serializeFighterHud(f) {
+    return {
+      slot: f.slot,
+      team: f.team,
+      label: f.tagLabel,
+      isLocalPlayer: f.isLocalPlayer,
+      id: f.data.id,
+      lineId: f.data.lineId,
+      name: f.name,
+      isShiny: f.isShiny,
+      hp: Math.ceil(f.hp),
+      displayHp: f.displayHp,
+      maxHp: f.maxHp,
+      isFainted: f.isFainted,
+      ultCharge: f.ultimateCharge,
+      ultReady: f.ultimateUnlocked && !f.ultimateUsed && !f.isFainted,
+      ultUsed: f.ultimateUsed,
+      passiveActive: f.passiveActive,
+      passiveBadge: f.data.passive?.badge || '',
+      spCd: f.specialCooldown,
+      physName: f.data.moves.physical.name,
+      spName: f.data.moves.special.name,
+      ultName: f.data.moves.ultimate.name,
+      combo: f.comboHitsDisplay,
+    };
+  }
+
+  getHudSnapshot() {
+    if (this.fighters.length < 2) return null;
+    const team0 = this.fighters.filter((f) => f.team === 0).map((f) => this.serializeFighterHud(f));
+    const team1 = this.fighters.filter((f) => f.team === 1).map((f) => this.serializeFighterHud(f));
+    const localRaw = this.fighters.find((f) => f.isLocalPlayer) || this.fighters[0];
+    const local = this.serializeFighterHud(localRaw);
+
+    return {
+      timeLeft: this.roundTimeLimit >= 500 ? '∞' : Math.ceil(this.timeLeft),
+      roundNumber: this.roundNumber,
+      roundsToWin: this.roundsToWin,
+      wins: this.wins,
+      stageName: this.stage.name,
+      mode: this.mode,
+      teamSize: this.teamSize,
+      team0,
+      team1,
+      local,
+      p1: team0[0],
+      p2: team1[0],
+    };
+  }
+
+  render(dt) {
+    this.renderer3D.updateAndRender(dt, this);
+
+    const ctx = this.overlayCtx;
+    this.vfx.renderOverlay2D(ctx, ARENA_WIDTH, ARENA_HEIGHT, this.fighters, this.renderer3D.fighterNodes, this.projectiles);
+
+    if (this.statusNotice) {
+      ctx.save();
+      ctx.font = 'italic 900 28px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#050811';
+      ctx.strokeText(this.statusNotice, ARENA_WIDTH / 2, 132);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(this.statusNotice, ARENA_WIDTH / 2, 132);
+      ctx.restore();
+    }
+  }
+}
