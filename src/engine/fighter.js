@@ -498,10 +498,10 @@ export class Fighter {
     this.comboResetTimer = 0.78;
     const isFinisher = this.comboStep === 3;
 
-    const cdBoost = this.passiveActive && this.data.passive?.kind === 'boost' ? 0.76 : 1.0;
-    const baseInterval = this.data.physInterval || 0.16;
-    this.physicalCooldown = (isFinisher ? baseInterval * 1.85 : baseInterval) * cdBoost;
-    this.attackAnimTimer = (isFinisher ? 0.34 : 0.23) / Math.max(0.8, this.getAttackSpeedMultiplier() * 0.9);
+    const cdBoost = this.passiveActive && this.data.passive?.kind === 'boost' ? 0.8 : 1.0;
+    const baseInterval = this.data.physInterval || 0.32;
+    this.physicalCooldown = (isFinisher ? baseInterval * 1.95 : baseInterval) * cdBoost;
+    this.attackAnimTimer = (isFinisher ? 0.36 : 0.25) / Math.max(0.8, this.getAttackSpeedMultiplier() * 0.9);
     this.state = isFinisher ? 'attack2' : 'attack1';
     this.actionAnim = '';
     this.setActionAnim(this.state);
@@ -566,7 +566,7 @@ export class Fighter {
       isCloseMelee: true,
       knockX,
       knockY,
-      hitstun: (isFinisher ? 0.27 : 0.15) + chargeRatio * 0.1,
+      hitstun: (isFinisher ? 0.26 : 0.12) + chargeRatio * 0.1,
       heavy: isFinisher || isCharged,
       type: this.data.type,
     });
