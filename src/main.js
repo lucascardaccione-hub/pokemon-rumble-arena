@@ -18,20 +18,31 @@ import { RumbleGame } from './engine/game.js';
 import { RoomClient } from './net/roomClient.js';
 import { audio } from './engine/audio.js';
 
-function pickInitialCpuRival(excludeLineId) {
-  const pool = POKEMON_LINES.map((l) => l.lineId).filter((id) => id !== excludeLineId && id !== 'mewtwo');
-  return pool[Math.floor(Math.random() * pool.length)] || excludeLineId;
+function pickRandomCpuRival(excludeLineId, playerStage = 0) {
+  const maxAllowed = Math.min(2, playerStage + 1);
+  const pool = POKEMON_LINES.filter((l) => l.lineId !== excludeLineId && l.lineId !== 'mewtwo');
+  const line = pool[Math.floor(Math.random() * pool.length)] || POKEMON_LINES[0];
+  const minSt = Math.max(0, playerStage - 1);
+  const maxSt = Math.min(line.stages.length - 1, maxAllowed);
+  const stageIdx = minSt + Math.floor(Math.random() * (maxSt - minSt + 1));
+  return {
+    lineId: line.lineId,
+    form: getPokemonByLineAndStage(line.lineId, stageIdx),
+  };
 }
 
 const starterLineId = getLineById(progression.getFirstUnlockedId()).lineId;
 const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+const initialCpuPick = pickRandomCpuRival(starterLineId, 0);
 
 const state = {
   screen: 'title',
   mode: 'cpu', // 'arcade' | 'cpu' | 'pvp' | 'spectate' | 'online'
   activePickSlot: 1,
   p1Id: starterLineId, // lineId
-  p2Id: pickInitialCpuRival(starterLineId), // lineId
+  p2Id: initialCpuPick.lineId, // lineId
+  p2FormOverride: initialCpuPick.form,
+  cpuRandomRival: true,
   p1Shiny: false,
   p2Shiny: false,
   stageId: 'indigo',
@@ -164,13 +175,28 @@ function showVictoryModal(result) {
       kos: result.localKos || 0,
     });
     evoBanner.classList.remove('hidden');
+    const parts = [];
     if (xpRes.evolved) {
-      evoBanner.innerHTML = `✨ <strong>¡EVOLUCIÓN DESBLOQUEADA!</strong> ${xpRes.fromForm.name} evolucionó a <strong>${xpRes.toForm.name}</strong> (+${xpRes.xpGained} XP)`;
+      parts.push(
+        `✨ <strong>¡EVOLUCIÓN!</strong> ${xpRes.fromForm.name} evolucionó a <strong>${xpRes.toForm.name}</strong> (+${xpRes.xpGained} XP)`
+      );
     } else if (xpRes.status.isMaxStage) {
-      evoBanner.textContent = `⭐ ${xpRes.status.currentForm.name} ganó +${xpRes.xpGained} XP (Fase máxima alcanzada)`;
+      parts.push(`⭐ ${xpRes.status.currentForm.name} ganó +${xpRes.xpGained} XP (Fase máxima)`);
     } else {
-      evoBanner.textContent = `📈 ${xpRes.status.currentForm.name} ganó +${xpRes.xpGained} XP (${xpRes.status.xpCurrentTier}/${xpRes.status.xpTargetTier} para ${xpRes.status.nextForm.name})`;
+      parts.push(
+        `📈 ${xpRes.status.currentForm.name} ganó +${xpRes.xpGained} XP (${xpRes.status.xpCurrentTier}/${xpRes.status.xpTargetTier} para ${xpRes.status.nextForm.name})`
+      );
     }
+
+    if (xpRes.unlockedNewPokemon) {
+      parts.push(
+        `🎉 <strong>¡NUEVO POKÉMON DESBLOQUEADO!</strong> Conseguiste a <strong>${xpRes.unlockedNewPokemon.name}</strong> (${xpRes.unlockedToday}/${xpRes.dailyLimit} de hoy)`
+      );
+    } else if (progression.getRemainingToday() > 0) {
+      parts.push(`🎁 Te quedan ${progression.getRemainingToday()} desbloqueos por jugar hoy.`);
+    }
+
+    evoBanner.innerHTML = parts.join('<br/>');
     buildRosterGrid();
     refreshSelectionUI();
   } else {
@@ -251,15 +277,8 @@ function updateDailyBannerDefault() {
   const txt = document.getElementById('dailyUnlockText');
   if (!banner || !txt) return;
 
-  banner.classList.remove('warn-lock');
-  if (progression.newlyUnlockedIds.length > 0) {
-    const names = progression.newlyUnlockedIds.map((id) => progression.getCurrentForm(id).name).join(', ');
-    banner.classList.add('new-unlock');
-    txt.textContent = `🎉 ¡Nuevo Pokémon de hoy: ${names}! • ${progression.getNextUnlockCountdownText()}`;
-  } else {
-    banner.classList.remove('new-unlock');
-    txt.textContent = progression.getNextUnlockCountdownText();
-  }
+  banner.classList.remove('warn-lock', 'new-unlock');
+  txt.textContent = progression.getNextUnlockCountdownText();
 }
 
 function flashLockedNotice(form) {
@@ -267,16 +286,22 @@ function flashLockedNotice(form) {
   const txt = document.getElementById('dailyUnlockText');
   if (!banner || !txt) return;
 
+  const remToday = progression.getRemainingToday();
   const daysLeft = progression.getDaysUntilUnlock(form.lineId);
-  const whenTxt = daysLeft <= 1 ? 'mañana (en 1 día)' : `en ${daysLeft} días`;
+  const whenTxt =
+    remToday > 0
+      ? `¡Juega combates hoy para desbloquear nuevos Pokémon! (te quedan ${remToday} hoy)`
+      : daysLeft <= 1
+        ? 'Cupo de 3/3 de hoy completo — Vuelve mañana'
+        : `Disponible en ${daysLeft} días (3 por día jugando)`;
   banner.classList.remove('new-unlock');
   banner.classList.add('warn-lock');
-  txt.textContent = `🔒 ${form.name} está bloqueado — Se desbloquea ${whenTxt} (1 Pokémon nuevo cada día).`;
+  txt.textContent = `🔒 ${form.name} bloqueado — ${whenTxt}`;
 
   if (state.lockNoticeTimer) clearTimeout(state.lockNoticeTimer);
   state.lockNoticeTimer = setTimeout(() => {
     updateDailyBannerDefault();
-  }, 2900);
+  }, 3100);
 }
 
 function buildRosterGrid() {
@@ -330,6 +355,11 @@ function buildRosterGrid() {
         }
       } else {
         state.p2Id = line.lineId;
+        state.cpuRandomRival = false;
+        const p1Stage = progression.getCurrentForm(state.p1Id).evoStage || 0;
+        const lineP2 = getLineById(line.lineId);
+        const clamped = Math.min(lineP2.stages.length - 1, p1Stage + 1);
+        state.p2FormOverride = getPokemonByLineAndStage(line.lineId, Math.min(progression.getCurrentForm(line.lineId).evoStage || 0, clamped));
       }
       refreshSelectionUI();
     });
@@ -513,6 +543,7 @@ function refreshSelectionUI() {
   document.getElementById('slotCardP1').classList.toggle('active-slot', state.activePickSlot === 1);
   document.getElementById('slotCardP2').classList.toggle('active-slot', state.activePickSlot === 2);
 
+  const remToday = progression.getRemainingToday();
   document.querySelectorAll('.poke-card').forEach((card) => {
     const lineId = card.dataset.id;
     const form = progression.getCurrentForm(lineId);
@@ -528,6 +559,7 @@ function refreshSelectionUI() {
     const thumbEl = document.getElementById(`thumb-${lineId}`);
     if (thumbEl) thumbEl.src = getGbaPortraitUrl(form.id);
 
+    const lockPillTxt = remToday > 0 ? '🔒 Juega' : `🔒 +${daysLeft}d`;
     const metaWrap = document.getElementById(`meta-${lineId}`);
     if (metaWrap) {
       metaWrap.innerHTML = unlocked
@@ -537,7 +569,7 @@ function refreshSelectionUI() {
           <span class="poke-type">${form.typeLabel}</span>
         `
         : `
-          <span class="poke-dex">🔒 Día +${daysLeft}</span>
+          <span class="poke-dex">${lockPillTxt}</span>
           <span class="poke-name">${form.name}</span>
           <span class="poke-type">Bloqueado</span>
         `;
@@ -545,7 +577,7 @@ function refreshSelectionUI() {
 
     const badgeWrap = document.getElementById(`badges-${lineId}`);
     badgeWrap.innerHTML =
-      (!unlocked && !isP2 ? `<span class="lock-day-pill">🔒 +${daysLeft}d</span>` : '') +
+      (!unlocked && !isP2 ? `<span class="lock-day-pill">${lockPillTxt}</span>` : '') +
       (isP1 ? '<span class="sel-badge p1">J1</span>' : '') +
       (isP2 ? `<span class="sel-badge p2">${isPvp ? 'J2' : 'CPU'}</span>` : '');
   });
@@ -559,13 +591,19 @@ function refreshSelectionUI() {
   document.getElementById('btnShinyP2').classList.toggle('hidden', isArcade);
 
   const p1Form = progression.getCurrentForm(state.p1Id);
-  const p2Form = isArcade ? getPokemonById('mewtwo') : progression.getCurrentForm(state.p2Id);
+  let p2Form = isArcade ? getPokemonById('mewtwo') : state.p2FormOverride || progression.getCurrentForm(state.p2Id);
+  if (!isArcade && !isPvp) {
+    const maxStage = Math.min(getLineById(state.p2Id).stages.length - 1, (p1Form.evoStage || 0) + 1);
+    if ((p2Form.evoStage || 0) > maxStage) {
+      p2Form = getPokemonByLineAndStage(state.p2Id, maxStage);
+    }
+  }
 
   document.getElementById('previewSpriteP1').src = getGbaIdleUrl(p1Form.id, state.p1Shiny);
   document.getElementById('previewSpriteP2').src = getGbaIdleUrl(p2Form.id, isArcade ? true : state.p2Shiny);
 
   renderFighterInfoPanel('previewInfoP1', state.p1Id, 'p1', state.p1Shiny, true);
-  renderFighterInfoPanel('previewInfoP2', state.p2Id, isPvp ? 'p2' : 'p1', isArcade ? true : state.p2Shiny, !isArcade);
+  renderFighterInfoPanel('previewInfoP2', p2Form.id, isPvp ? 'p2' : 'p1', isArcade ? true : state.p2Shiny, isPvp);
 }
 
 // --- SALA ONLINE (LOBBY + INVITACIONES) ---
@@ -653,7 +691,10 @@ function buildOnlineLineup(room) {
   let cursor = 0;
   const nextBot = () => {
     const line = extraLines[cursor++ % extraLines.length] || POKEMON_LINES[0];
-    return getPokemonByLineAndStage(line.lineId, targetEvo).id;
+    const maxStage = Math.min(line.stages.length - 1, targetEvo + 1);
+    const minStage = Math.max(0, targetEvo - 1);
+    const stIdx = minStage + Math.floor(Math.random() * (maxStage - minStage + 1));
+    return getPokemonByLineAndStage(line.lineId, stIdx).id;
   };
 
   const lineup = [];
@@ -785,7 +826,27 @@ function launchBattle() {
   showScreen('battle');
 
   const p1Form = progression.getCurrentForm(state.p1Id);
-  const p2Form = state.mode === 'arcade' ? getPokemonById('mewtwo') : progression.getCurrentForm(state.p2Id);
+  let p2Form;
+  if (state.mode === 'arcade') {
+    p2Form = getPokemonById('mewtwo');
+  } else if (state.mode === 'cpu' || state.mode === 'spectate') {
+    // Contra CPU: rival aleatorio con fase máxima +1 sobre el jugador (nunca Básico vs Stage 2)
+    if (state.cpuRandomRival || state.mode === 'spectate') {
+      const randPick = pickRandomCpuRival(state.p1Id, p1Form.evoStage || 0);
+      state.p2Id = randPick.lineId;
+      state.p2FormOverride = randPick.form;
+      state.p2Shiny = Math.random() < 0.1;
+      p2Form = randPick.form;
+    } else {
+      p2Form = state.p2FormOverride || progression.getCurrentForm(state.p2Id);
+      const maxSt = Math.min(getLineById(state.p2Id).stages.length - 1, (p1Form.evoStage || 0) + 1);
+      if ((p2Form.evoStage || 0) > maxSt) {
+        p2Form = getPokemonByLineAndStage(state.p2Id, maxSt);
+      }
+    }
+  } else {
+    p2Form = progression.getCurrentForm(state.p2Id);
+  }
 
   game.startMatch({
     mode: state.mode,
@@ -1139,8 +1200,12 @@ function bindEvents() {
       roomClient.leaveRoom();
       state.mode = m;
       state.activePickSlot = 1;
-      if (state.mode === 'cpu' && state.p2Id === state.p1Id) {
-        state.p2Id = pickInitialCpuRival(state.p1Id);
+      state.cpuRandomRival = m === 'cpu' || m === 'spectate';
+      if (state.cpuRandomRival) {
+        const p1Stage = progression.getCurrentForm(state.p1Id).evoStage || 0;
+        const randPick = pickRandomCpuRival(state.p1Id, p1Stage);
+        state.p2Id = randPick.lineId;
+        state.p2FormOverride = randPick.form;
       }
       refreshSelectionUI();
       showScreen('select');

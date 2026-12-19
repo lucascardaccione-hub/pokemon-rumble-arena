@@ -130,15 +130,25 @@ export class RumbleGame {
       this.arcadeStageIndex = 0;
       const p1Form = getPokemonById(this.p1Id);
       const baseEvo = p1Form.evoStage || 0;
+      const maxAllowedEvo = Math.min(2, baseEvo + 1); // Nunca Básico (0) contra Fase 2 (2)
       const pool = POKEMON_LINES.filter((l) => l.lineId !== p1Form.lineId && l.lineId !== 'mewtwo');
       pool.sort(() => Math.random() - 0.5);
 
+      const pickStage = (line, desired) =>
+        getPokemonByLineAndStage(line.lineId, Math.min(line.stages.length - 1, maxAllowedEvo, desired)).id;
+
       this.arcadeOpponents = [
-        { pokeId: getPokemonByLineAndStage(pool[0].lineId, Math.min(baseEvo, 0)).id, stageId: 'indigo', diff: 'easy', boss: false },
-        { pokeId: getPokemonByLineAndStage(pool[1].lineId, Math.max(0, baseEvo)).id, stageId: 'powerplant', diff: 'normal', boss: false },
-        { pokeId: getPokemonByLineAndStage(pool[2].lineId, Math.min(2, baseEvo + 1)).id, stageId: 'volcano', diff: 'normal', boss: false },
-        { pokeId: pool[3].finalForm.id, stageId: 'skypillar', diff: 'hard', boss: false },
-        { pokeId: 'mewtwo', stageId: 'distortion', diff: 'hard', boss: true },
+        { pokeId: pickStage(pool[0], baseEvo), stageId: 'indigo', diff: 'easy', boss: false },
+        { pokeId: pickStage(pool[1], baseEvo), stageId: 'powerplant', diff: 'normal', boss: false },
+        { pokeId: pickStage(pool[2], baseEvo + 1), stageId: 'volcano', diff: 'normal', boss: false },
+        { pokeId: pickStage(pool[3], baseEvo + 1), stageId: 'skypillar', diff: 'hard', boss: false },
+        {
+          pokeId: 'mewtwo',
+          stageId: 'distortion',
+          diff: 'hard',
+          boss: true,
+          bossPowerScale: baseEvo === 0 ? 0.78 : baseEvo === 1 ? 0.9 : 1.0,
+        },
       ];
       this.setupArcadeEncounter();
     } else if (Array.isArray(config.lineup) && config.lineup.length >= 2) {
@@ -160,8 +170,16 @@ export class RumbleGame {
 
   buildOfflineLineup(p1Id, p2Id) {
     const p1Form = getPokemonById(p1Id);
-    const p2Form = getPokemonById(p2Id);
-    const targetEvo = p1Form.evoStage || 0;
+    const p2RawForm = getPokemonById(p2Id);
+    const baseEvo = p1Form.evoStage || 0;
+    const maxAllowedEvo = Math.min(2, baseEvo + 1); // Máximo +1 fase sobre el jugador (nunca Básico vs Fase 2)
+
+    // Si es CPU, garantizar que p2Form tampoco supere baseEvo + 1
+    const p2ClampedStage =
+      this.mode === 'pvp'
+        ? p2RawForm.evoStage
+        : Math.min(p2RawForm.evoStage || 0, maxAllowedEvo);
+    const p2Form = getPokemonByLineAndStage(p2RawForm.lineId, p2ClampedStage);
 
     const usedLineIds = new Set([p1Form.lineId, p2Form.lineId]);
     const extraLines = POKEMON_LINES.filter((l) => !usedLineIds.has(l.lineId) && l.lineId !== 'mewtwo');
@@ -169,7 +187,11 @@ export class RumbleGame {
     let extraCursor = 0;
     const nextBotPokeId = () => {
       const line = extraLines[extraCursor++ % extraLines.length] || POKEMON_LINES[0];
-      return getPokemonByLineAndStage(line.lineId, targetEvo).id;
+      const maxLineStage = Math.min(line.stages.length - 1, maxAllowedEvo);
+      const minLineStage = Math.max(0, baseEvo - 1);
+      const stageRoll =
+        minLineStage + Math.floor(Math.random() * (maxLineStage - minLineStage + 1));
+      return getPokemonByLineAndStage(line.lineId, stageRoll).id;
     };
 
     const lineup = [];
@@ -240,6 +262,7 @@ export class RumbleGame {
         pokeId: step.pokeId,
         isShiny: step.boss ? true : this.p2Shiny,
         isBoss: step.boss,
+        bossPowerScale: step.bossPowerScale || 1.0,
         label: step.boss ? 'JEFE' : 'CPU',
         control: 'cpu',
         isLocalPlayer: false,
@@ -279,6 +302,7 @@ export class RumbleGame {
           label: entry.label,
           isLocalPlayer: Boolean(entry.isLocalPlayer),
           clientId: entry.clientId || null,
+          bossPowerScale: entry.bossPowerScale || 1.0,
         }
       );
       fighter.isCpuTag = entry.control === 'cpu';

@@ -1,31 +1,21 @@
 // Sistema de Progresión Diaria + Evolución Progresiva por Uso:
-// 1. Comienzas el Día 1 con 1 línea Pokémon aleatoria desbloqueada y se desbloquea 1 nueva cada día.
-// 2. Cada línea comienza en su Fase Básica (ej. Charmander, Bulbasaur, Squirtle, Pichu, Riolu, Froakie...)
-//    y al usarla en combates suma Experiencia (XP) hasta evolucionar a su Fase Media y Fase Final.
+// 1. Comienzas con 1 línea Pokémon aleatoria desbloqueada.
+// 2. Puedes desbloquear hasta 3 Pokémon nuevos por día progresivamente jugando combates (1 por cada combate jugado, máx. 3 por día).
+// 3. Cada línea comienza en su Fase Básica y al usarla suma XP hasta evolucionar a Fase Media y Final.
 
 import { POKEMON_LINES, getLineById, getPokemonByLineAndStage } from '../data/pokemon.js';
 
-const UNLOCK_STORAGE_KEY = 'pokemon_rumble_daily_unlocks_v1';
+const UNLOCK_STORAGE_KEY = 'pokemon_rumble_daily_unlocks_v2';
 const EVO_STORAGE_KEY = 'pokemon_rumble_evo_progress_v1';
 const NICK_STORAGE_KEY = 'pokemon_rumble_player_nick_v1';
+
+export const DAILY_UNLOCK_LIMIT = 3;
 
 function getLocalDayString(date = new Date()) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
-}
-
-function parseLocalDay(dayStr) {
-  const [y, m, d] = dayStr.split('-').map(Number);
-  return new Date(y, (m || 1) - 1, d || 1, 0, 0, 0, 0);
-}
-
-function diffCalendarDays(startDayStr, currentDayStr) {
-  const a = parseLocalDay(startDayStr);
-  const b = parseLocalDay(currentDayStr);
-  const msPerDay = 24 * 60 * 60 * 1000;
-  return Math.max(0, Math.round((b.getTime() - a.getTime()) / msPerDay));
 }
 
 function shuffleArray(arr) {
@@ -41,7 +31,6 @@ class DailyAndEvolutionProgression {
   constructor() {
     this.state = this.loadOrInitUnlocks();
     this.evoMap = this.loadEvoProgress();
-    this.newlyUnlockedIds = [];
     this.syncWithToday();
   }
 
@@ -67,16 +56,22 @@ class DailyAndEvolutionProgression {
       const raw = localStorage.getItem(UNLOCK_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed.order) && parsed.startDay) {
-          const normalizedOrder = parsed.order
+        if (Array.isArray(parsed.order) && Array.isArray(parsed.unlockedIds)) {
+          const validOrder = parsed.order
             .map((id) => getLineById(id)?.lineId)
             .filter((id, idx, arr) => id && allLineIds.includes(id) && arr.indexOf(id) === idx);
-          const missing = shuffleArray(allLineIds.filter((id) => !normalizedOrder.includes(id)));
-          const fullOrder = [...normalizedOrder, ...missing];
+          const missing = shuffleArray(allLineIds.filter((id) => !validOrder.includes(id)));
+          const fullOrder = [...validOrder, ...missing];
+          const unlockedIds = parsed.unlockedIds
+            .map((id) => getLineById(id)?.lineId)
+            .filter((id, idx, arr) => id && allLineIds.includes(id) && arr.indexOf(id) === idx);
+          if (unlockedIds.length === 0) unlockedIds.push(fullOrder[0]);
           return {
-            startDay: parsed.startDay,
             order: fullOrder,
-            lastNotifiedCount: parsed.lastNotifiedCount || 1,
+            unlockedIds,
+            lastPlayDay: parsed.lastPlayDay || getLocalDayString(),
+            unlockedToday: Number(parsed.unlockedToday) || 0,
+            matchesToday: Number(parsed.matchesToday) || 0,
           };
         }
       }
@@ -84,15 +79,16 @@ class DailyAndEvolutionProgression {
       // crear nuevo perfil
     }
 
-    // Elegir 1 línea inicial aleatoria con evolución (evitando Mewtwo como primer starter)
     const starterPool = shuffleArray(allLineIds.filter((id) => id !== 'mewtwo'));
     const starter = starterPool[0];
     const rest = shuffleArray(allLineIds.filter((id) => id !== starter));
 
     const fresh = {
-      startDay: getLocalDayString(),
       order: [starter, ...rest],
-      lastNotifiedCount: 1,
+      unlockedIds: [starter],
+      lastPlayDay: getLocalDayString(),
+      unlockedToday: 0,
+      matchesToday: 0,
     };
     this.saveUnlocks(fresh);
     return fresh;
@@ -129,15 +125,13 @@ class DailyAndEvolutionProgression {
 
   syncWithToday() {
     const today = getLocalDayString();
-    const daysElapsed = diffCalendarDays(this.state.startDay, today);
-    this.unlockedCount = Math.min(this.state.order.length, 1 + daysElapsed);
-    this.unlockedSet = new Set(this.state.order.slice(0, this.unlockedCount));
-
-    if (this.unlockedCount > this.state.lastNotifiedCount) {
-      this.newlyUnlockedIds = this.state.order.slice(this.state.lastNotifiedCount, this.unlockedCount);
-      this.state.lastNotifiedCount = this.unlockedCount;
+    if (this.state.lastPlayDay !== today) {
+      this.state.lastPlayDay = today;
+      this.state.unlockedToday = 0;
+      this.state.matchesToday = 0;
       this.saveUnlocks();
     }
+    this.unlockedSet = new Set(this.state.unlockedIds);
   }
 
   isUnlocked(lineOrFormId) {
@@ -148,25 +142,40 @@ class DailyAndEvolutionProgression {
 
   getUnlockedIds() {
     this.syncWithToday();
-    return this.state.order.slice(0, this.unlockedCount);
+    return [...this.state.unlockedIds];
   }
 
   getFirstUnlockedId() {
-    return this.state.order[0];
+    return this.state.unlockedIds[0] || this.state.order[0];
+  }
+
+  getRemainingToday() {
+    this.syncWithToday();
+    const lockedCount = this.state.order.length - this.state.unlockedIds.length;
+    return Math.min(lockedCount, Math.max(0, DAILY_UNLOCK_LIMIT - this.state.unlockedToday));
   }
 
   getDaysUntilUnlock(lineOrFormId) {
-    const line = getLineById(lineOrFormId);
-    const idx = this.state.order.indexOf(line.lineId);
-    if (idx < 0) return 0;
-    const neededCount = idx + 1;
-    return Math.max(0, neededCount - this.unlockedCount);
+    this.syncWithToday();
+    if (this.isUnlocked(lineOrFormId)) return 0;
+    const lockedOrder = this.state.order.filter((id) => !this.unlockedSet.has(id));
+    const idxInLocked = lockedOrder.indexOf(getLineById(lineOrFormId).lineId);
+    if (idxInLocked < 0) return 1;
+    const remToday = this.getRemainingToday();
+    if (idxInLocked < remToday) return 0; // se puede desbloquear hoy mismo jugando!
+    return 1 + Math.floor((idxInLocked - remToday) / DAILY_UNLOCK_LIMIT);
   }
 
   getNextUnlockCountdownText() {
     this.syncWithToday();
-    if (this.unlockedCount >= this.state.order.length) {
-      return '🏆 ¡16/16 líneas Pokémon desbloqueadas!';
+    const total = this.state.order.length;
+    const cur = this.state.unlockedIds.length;
+    if (cur >= total) {
+      return `🏆 ¡${total}/${total} Pokémon desbloqueados!`;
+    }
+    const remToday = this.getRemainingToday();
+    if (remToday > 0) {
+      return `🎁 ${cur}/${total} desbloqueados • ¡Juega combates para desbloquear ${remToday} más hoy! (${this.state.unlockedToday}/${DAILY_UNLOCK_LIMIT} hoy)`;
     }
     const now = new Date();
     const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
@@ -174,7 +183,25 @@ class DailyAndEvolutionProgression {
     const totalMins = Math.ceil(diffMs / 60000);
     const hours = Math.floor(totalMins / 60);
     const mins = totalMins % 60;
-    return `🎁 ${this.unlockedCount}/${this.state.order.length} desbloqueados • Próximo Pokémon en ${hours}h ${String(mins).padStart(2, '0')}m`;
+    return `🎁 ${cur}/${total} desbloqueados • Cupo de hoy completo (${DAILY_UNLOCK_LIMIT}/${DAILY_UNLOCK_LIMIT}). Nuevos en ${hours}h ${String(mins).padStart(2, '0')}m`;
+  }
+
+  // Desbloquea 1 nuevo Pokémon aleatorio de los pendientes al jugar un combate (hasta 3 por día)
+  tryUnlockFromBattle() {
+    this.syncWithToday();
+    if (this.state.unlockedToday >= DAILY_UNLOCK_LIMIT) return null;
+    const locked = this.state.order.filter((id) => !this.unlockedSet.has(id));
+    if (locked.length === 0) return null;
+
+    // Elegir aleatoriamente entre los bloqueados (dejando Mewtwo para cuando ya tengas al menos 4)
+    const pool = locked.length > 3 ? locked.filter((id) => id !== 'mewtwo') : locked;
+    const pickedId = pool[Math.floor(Math.random() * pool.length)];
+
+    this.state.unlockedIds.push(pickedId);
+    this.state.unlockedToday += 1;
+    this.saveUnlocks();
+    this.syncWithToday();
+    return getPokemonByLineAndStage(pickedId, 0);
   }
 
   // --- EVOLUCIÓN PROGRESIVA POR USO ---
@@ -266,7 +293,6 @@ class DailyAndEvolutionProgression {
     };
   }
 
-  // Registra experiencia al terminar un combate (local u online) y dispara evolución si cruza el umbral
   recordBattleExperience(lineOrFormId, { won = false, roundsWon = 0, kos = 0 } = {}) {
     const line = getLineById(lineOrFormId);
     const entry = this.ensureEvoEntry(line.lineId);
@@ -284,6 +310,11 @@ class DailyAndEvolutionProgression {
 
     this.saveEvoProgress();
 
+    this.syncWithToday();
+    this.state.matchesToday += 1;
+    this.saveUnlocks();
+    const unlockedNewPokemon = this.tryUnlockFromBattle();
+
     return {
       lineId: line.lineId,
       xpGained,
@@ -292,6 +323,9 @@ class DailyAndEvolutionProgression {
       evolved,
       fromForm: line.stages[prevMaxStage],
       toForm: line.stages[newMaxStage],
+      unlockedNewPokemon,
+      unlockedToday: this.state.unlockedToday,
+      dailyLimit: DAILY_UNLOCK_LIMIT,
       status: this.getEvolutionStatus(line.lineId),
     };
   }

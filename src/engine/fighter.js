@@ -19,12 +19,13 @@ export class Fighter {
     this.isLocalPlayer = Boolean(extra.isLocalPlayer);
     this.clientId = extra.clientId || null;
     this.isBoss = isBoss;
+    this.bossPowerScale = extra.bossPowerScale || 1.0;
     this.isShiny = isShiny;
     this.koCount = 0;
 
     this.width = pokemonData.width;
     this.height = pokemonData.height;
-    this.maxHp = Math.round(pokemonData.hp * (isBoss ? 1.18 : 1));
+    this.maxHp = Math.round(pokemonData.hp * (isBoss ? 1.12 * this.bossPowerScale : 1));
     this.resetForRound(spawn, facing, false);
   }
 
@@ -155,7 +156,7 @@ export class Fighter {
 
   getDamageMultiplier() {
     let mult = 1.0;
-    if (this.isBoss) mult *= 1.08;
+    if (this.isBoss) mult *= 1.06 * (this.bossPowerScale || 1.0);
     if (this.attackBuffTimer > 0) mult *= 1.25;
     if (this.passiveActive) {
       const kind = this.data.passive?.kind;
