@@ -32,9 +32,16 @@ class ArcadeAudio {
     this.sfxGain.gain.value = 0.85;
     this.sfxGain.connect(this.masterGain);
 
+    // Filtro cálido para la música (elimina el zumbido estridente 8-bit y suena orquestal/DS)
+    this.musicFilter = this.ctx.createBiquadFilter();
+    this.musicFilter.type = 'lowpass';
+    this.musicFilter.frequency.value = 2500;
+    this.musicFilter.Q.value = 0.7;
+
     this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = 0.24;
-    this.musicGain.connect(this.masterGain);
+    this.musicGain.gain.value = 0.1; // Volumen de fondo suave para no tapar los efectos ni molestar
+    this.musicGain.connect(this.musicFilter);
+    this.musicFilter.connect(this.masterGain);
   }
 
   toggleMusic() {
@@ -211,50 +218,100 @@ class ArcadeAudio {
     }
   }
 
+  playMusicVoice(freq, duration, type = 'triangle', vol = 0.16, attack = 0.015, detuneCents = 0) {
+    if (!this.ctx || !this.musicGain) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(25, freq), now);
+    if (detuneCents) osc.detune.setValueAtTime(detuneCents, now);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(this.musicGain);
+
+    osc.start(now);
+    osc.stop(now + duration + 0.03);
+  }
+
   startBattleMusic() {
     this.init();
     this.stopMusic();
     if (!this.musicEnabled || !this.ctx) return;
 
-    // Secuencia energética estilo Rumble Arena / Pokémon Battle (154 BPM, semicorcheas)
-    const stepMs = 97;
-    const bassPattern = [
-      110, 110, 220, 110, 130.8, 130.8, 261.6, 130.8,
-      146.8, 146.8, 293.6, 146.8, 164.8, 146.8, 130.8, 98.0,
+    // Tema épico estilo Combate Pokémon Clásico (DS / Orquestal cálido en Mi menor, 142 BPM)
+    // 64 pasos (4 compases completos) con melodía heroica, acordes de cuerdas/metales y bajo firme
+    const stepMs = 105;
+
+    // Progresión clásica de batalla Pokémon: Em -> C -> D -> B7/Em
+    const barRoots = [82.41, 65.41, 73.42, 61.74]; // E2, C2, D2, B1
+    const barChords = [
+      [164.81, 196.0, 246.94], // Em
+      [130.81, 164.81, 196.0], // C
+      [146.83, 185.0, 220.0], // D
+      [123.47, 155.56, 185.0], // B
     ];
-    const leadPatternA = [
-      440, 0, 523.25, 587.33, 659.25, 0, 587.33, 523.25,
-      587.33, 0, 659.25, 783.99, 659.25, 587.33, 523.25, 392.0,
-    ];
-    const leadPatternB = [
-      659.25, 0, 783.99, 880, 987.77, 880, 783.99, 659.25,
-      587.33, 659.25, 783.99, 0, 880, 783.99, 659.25, 587.33,
+
+    // Melodía de 64 semicorcheas (estilo duelo de Entrenador / Campeón)
+    const melody64 = [
+      // Compás 1 (Em)
+      329.63, 0, 392.0, 493.88, 659.25, 0, 587.33, 493.88,
+      440.0, 493.88, 523.25, 0, 493.88, 440.0, 392.0, 329.63,
+      // Compás 2 (C)
+      261.63, 0, 329.63, 392.0, 523.25, 0, 493.88, 440.0,
+      392.0, 440.0, 493.88, 0, 440.0, 392.0, 329.63, 293.66,
+      // Compás 3 (D)
+      293.66, 0, 369.99, 440.0, 587.33, 0, 523.25, 493.88,
+      440.0, 493.88, 587.33, 659.25, 587.33, 523.25, 493.88, 440.0,
+      // Compás 4 (B7 -> resolución épica)
+      493.88, 0, 440.0, 392.0, 369.99, 0, 440.0, 493.88,
+      587.33, 0, 659.25, 0, 739.99, 659.25, 587.33, 493.88,
     ];
 
     this.musicStep = 0;
     this.musicTimer = setInterval(() => {
       if (!this.musicEnabled || !this.ctx || this.ctx.state !== 'running') return;
 
-      const s = this.musicStep % 16;
-      const bar = Math.floor(this.musicStep / 16) % 4;
-      const shift = this.isIntense ? 1.12246 : 1; // sube un tono cuando el combate está al límite
+      const idx64 = this.musicStep % 64;
+      const s = idx64 % 16;
+      const bar = Math.floor(idx64 / 16);
+      const shift = this.isIntense ? 1.05946 : 1.0; // Sube medio tono en momentos críticos
 
-      // Bajo rítmico
-      const bassNote = bassPattern[s] * shift;
-      this.playTone(bassNote, bassNote * 0.98, 0.085, 'sawtooth', 0.36, 0, this.musicGain);
-
-      // Melodía principal
-      const leadArr = bar >= 2 ? leadPatternB : leadPatternA;
-      const leadNote = leadArr[s];
-      if (leadNote > 0) {
-        this.playTone(leadNote * shift, leadNote * shift, 0.11, 'square', 0.25, 0, this.musicGain);
+      // 1. Pad armónico de cuerdas/metales al inicio y mitad de cada compás
+      if (s === 0 || s === 8) {
+        const chord = barChords[bar];
+        chord.forEach((n) => {
+          this.playMusicVoice(n * shift, 0.78, 'triangle', 0.085, 0.06, -4);
+          this.playMusicVoice(n * shift, 0.78, 'sine', 0.065, 0.06, 4);
+        });
       }
 
-      // Percusión chiptune (bombo en pares, caja en 4 y 12)
-      if (s % 4 === 0) {
-        this.playTone(135, 42, 0.07, 'sine', 0.5, 0, this.musicGain);
-      } else if (s % 4 === 2) {
-        this.playTone(880, 320, 0.03, 'triangle', 0.14, 0, this.musicGain);
+      // 2. Bajo orquestal cálido (octavas suaves sin estridencia)
+      const root = barRoots[bar] * shift;
+      if (s % 2 === 0) {
+        const bassNote = s % 4 === 2 ? root * 2 : root;
+        this.playMusicVoice(bassNote, 0.17, 'triangle', 0.24, 0.01);
+        this.playMusicVoice(bassNote * 0.5, 0.17, 'sine', 0.16, 0.01);
+      }
+
+      // 3. Melodía principal (sintetizador cálido DS con armónico de flauta/metal)
+      const mel = melody64[idx64];
+      if (mel > 0) {
+        const dur = s % 4 === 0 ? 0.24 : 0.16;
+        this.playMusicVoice(mel * shift, dur, 'triangle', 0.2, 0.015, 0);
+        this.playMusicVoice(mel * shift * 2, dur * 0.85, 'sine', 0.055, 0.02, 5);
+      }
+
+      // 4. Percusión suave (bombo profundo y platillo sutil)
+      if (s === 0 || s === 6 || s === 8) {
+        this.playTone(115, 42, 0.09, 'sine', 0.26, 0, this.musicGain);
+      } else if (s === 4 || s === 12) {
+        this.playTone(190, 95, 0.05, 'triangle', 0.12, 0, this.musicGain);
       }
 
       this.musicStep++;
