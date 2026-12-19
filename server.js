@@ -314,5 +314,14 @@ setInterval(() => {
 }, 25000);
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`⚡ Pokémon Rumble Arena 2.5D (HTTP + WebSocket) corriendo en http://localhost:${PORT}`);
+  console.log(`⚡ Poke-BattleArena (HTTP + WebSocket) corriendo en http://localhost:${PORT}`);
+
+  const externalUrl = process.env.RENDER_EXTERNAL_URL;
+  if (externalUrl) {
+    const healthUrl = `${externalUrl.replace(/\/$/, '')}/api/health`;
+    const timer = setInterval(() => {
+      fetch(healthUrl).catch(() => {});
+    }, 9 * 60 * 1000);
+    if (timer.unref) timer.unref();
+  }
 });
