@@ -97,6 +97,40 @@ export class Fighter {
     this.chargeKind = null;
     this.chargeTime = 0;
     this.chargeRatio = 0;
+
+    // Tolerancia de golpes (Poise / Super-armadura): tanquea hasta 3 golpes normales sin ser empujado ni cortar carga
+    this.poiseHits = 0;
+    this.poiseResetTimer = 0;
+    this.poiseFlash = 0;
+    this.ultAwakeningShown = false;
+
+    // Agarre y Revoleo direccional (V) + liberación moviendo Izquierda-Derecha-Izquierda-Derecha
+    this.releaseAllGrabs();
+    this.grabbingTarget = null;
+    this.grabbedBy = null;
+    this.grabHoldTimer = 0;
+    this.grabCooldown = 0;
+    this.grabAimX = 0;
+    this.grabAimY = 0;
+    this.prevGrabDown = false;
+    this.escapeLastDir = 0;
+    this.escapeWiggleCount = 0;
+  }
+
+  releaseAllGrabs() {
+    if (this.grabbingTarget) {
+      if (this.grabbingTarget.grabbedBy === this) {
+        this.grabbingTarget.grabbedBy = null;
+      }
+      this.grabbingTarget = null;
+    }
+    if (this.grabbedBy) {
+      if (this.grabbedBy.grabbingTarget === this) {
+        this.grabbedBy.grabbingTarget = null;
+      }
+      this.grabbedBy = null;
+    }
+    this.grabHoldTimer = 0;
   }
 
   setActionAnim(nextAnim) {
@@ -108,6 +142,7 @@ export class Fighter {
 
   triggerFaint(match = null) {
     if (this.isFainted) return;
+    this.releaseAllGrabs();
     this.isFainted = true;
     this.chargeKind = null;
     this.chargeTime = 0;
@@ -133,7 +168,6 @@ export class Fighter {
     if (this.ultimateUnlocked || this.hp <= this.maxHp * 0.25) {
       if (!this.ultimateUnlocked && this.hp > 0) {
         this.ultimateUnlocked = true;
-        audio.play('mega');
       }
       this.ultimateCharge = 100;
       return;
@@ -142,13 +176,32 @@ export class Fighter {
     this.ultimateCharge = Math.max(0, Math.min(99, lostFraction * 100));
   }
 
+  checkUltimateAwakening(match) {
+    if (
+      this.ultimateUnlocked &&
+      !this.ultimateUsed &&
+      !this.ultAwakeningShown &&
+      this.hp > 0 &&
+      !this.isFainted
+    ) {
+      if (match && !match.activeCutscene && match.phase === 'fight') {
+        this.ultAwakeningShown = true;
+        if (match.triggerUltReadyCutscene) {
+          match.triggerUltReadyCutscene(this);
+        } else {
+          audio.play('ultReadySurge');
+        }
+      }
+    }
+  }
+
   checkPassiveActivation(match) {
     if (!this.passiveActive && this.hp > 0 && this.hp <= this.maxHp * 0.5) {
       this.passiveActive = true;
-      audio.play('pickup');
+      audio.play('passiveAwaken');
       if (match) {
-        match.vfx.spawnShockwave(this.x, this.centerY, 85, this.data.color, 5, 0.28);
-        match.vfx.spawnBurst(this.x, this.centerY, 16, { color: this.data.color, speedMax: 260 });
+        match.vfx.spawnShockwave(this.x, this.centerY, 105, this.data.color, 6, 0.34);
+        match.vfx.spawnBurst(this.x, this.centerY, 22, { color: this.data.color, speedMax: 290 });
         match.vfx.spawnText(
           this.x,
           this.y - this.height - 20,
@@ -238,13 +291,20 @@ export class Fighter {
 
     this.syncUltimateBar();
     this.checkPassiveActivation(match);
+    this.checkUltimateAwakening(match);
 
     if (this.physicalCooldown > 0) this.physicalCooldown = Math.max(0, this.physicalCooldown - dt);
     if (this.specialCooldown > 0) this.specialCooldown = Math.max(0, this.specialCooldown - dt);
+    if (this.grabCooldown > 0) this.grabCooldown = Math.max(0, this.grabCooldown - dt);
     if (this.dashTimer > 0) this.dashTimer = Math.max(0, this.dashTimer - dt);
     if (this.dropThroughTimer > 0) this.dropThroughTimer = Math.max(0, this.dropThroughTimer - dt);
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt * 5.5);
+    if (this.poiseFlash > 0) this.poiseFlash = Math.max(0, this.poiseFlash - dt * 4.5);
+    if (this.poiseResetTimer > 0) {
+      this.poiseResetTimer -= dt;
+      if (this.poiseResetTimer <= 0) this.poiseHits = 0;
+    }
     if (this.pushResistance > 0) this.pushResistance = Math.max(0, this.pushResistance - dt);
     if (this.immuneNoticeCd > 0) this.immuneNoticeCd = Math.max(0, this.immuneNoticeCd - dt);
 
@@ -283,7 +343,66 @@ export class Fighter {
       }
     }
 
+    // Si este Pokémon está agarrado por un rival, puede liberarse moviendo Izquierda-Derecha-Izquierda-Derecha (4 alternancias)
+    if (this.grabbedBy) {
+      const g = this.grabbedBy;
+      if (g.isFainted || g.hp <= 0 || g.grabbingTarget !== this || !match.canControl) {
+        this.grabbedBy = null;
+      } else {
+        this.chargeKind = null;
+        this.chargeTime = 0;
+        this.chargeRatio = 0;
+        this.guarding = false;
+        this.dashTimer = 0;
+
+        const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+        let wiggleOffset = 0;
+        if (dir !== 0 && dir !== this.escapeLastDir) {
+          this.escapeLastDir = dir;
+          this.escapeWiggleCount += 1;
+          wiggleOffset = dir * 7;
+          audio.play('uiHover');
+          match.vfx.spawnBurst(this.x, this.centerY, 3, { color: '#fde047', speedMax: 120 });
+
+          if (this.escapeWiggleCount >= 4) {
+            const pushDir = g.facing || 1;
+            g.grabbingTarget = null;
+            g.grabHoldTimer = 0;
+            g.grabCooldown = 0.7;
+            g.vx = -pushDir * 210;
+
+            this.grabbedBy = null;
+            this.escapeWiggleCount = 0;
+            this.escapeLastDir = 0;
+            this.vx = pushDir * 255;
+            this.vy = -210;
+            this.onGround = false;
+            this.invulnTimer = 0.28;
+            audio.play('grabBreak');
+            match.vfx.spawnShockwave(this.x, this.centerY, 72, '#fde047', 5, 0.24);
+            match.vfx.spawnText(this.x, this.y - this.height - 14, '¡LIBRE!', '#fde047', 0.95);
+            this.prevGrabDown = Boolean(input.grabDown);
+            return;
+          }
+        }
+
+        this.x = Math.max(
+          match.stage.wallLeft + 22,
+          Math.min(match.stage.wallRight - 22, g.x + g.facing * (g.width * 0.62) + wiggleOffset)
+        );
+        this.y = g.y - 4;
+        this.vx = 0;
+        this.vy = 0;
+        this.facing = -g.facing;
+        this.state = 'hurt';
+        this.setActionAnim('hurt');
+        this.prevGrabDown = Boolean(input.grabDown);
+        return;
+      }
+    }
+
     if (this.hitstunTimer > 0) {
+      this.releaseAllGrabs();
       this.hitstunTimer = Math.max(0, this.hitstunTimer - dt);
       this.chargeKind = null;
       this.chargeTime = 0;
@@ -303,6 +422,7 @@ export class Fighter {
     if (match.canControl) {
       this.handleActions(dt, input, match);
     } else {
+      this.releaseAllGrabs();
       this.chargeKind = null;
       this.chargeTime = 0;
       this.chargeRatio = 0;
@@ -311,6 +431,7 @@ export class Fighter {
       this.guarding = false;
     }
 
+    this.prevGrabDown = Boolean(input.grabDown);
     this.applyPhysics(dt, match);
     this.updateAnimationState();
   }
@@ -318,7 +439,28 @@ export class Fighter {
   handleActions(dt, input, match) {
     const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
 
-    // 0. Mantener X o Z para cargar poder y liberar al soltar con mayor potencia
+    // 0a. Manteniendo un Agarre (B): apuntar con flechas y soltar B para revolear al rival
+    if (this.grabbingTarget) {
+      const target = this.grabbingTarget;
+      if (target.isFainted || target.hp <= 0 || target.grabbedBy !== this) {
+        this.grabbingTarget = null;
+        this.grabHoldTimer = 0;
+      } else {
+        this.grabHoldTimer += dt;
+        this.vx *= Math.pow(0.03, dt);
+        const aimY = (input.down ? 1 : 0) - (input.up ? 1 : 0);
+        this.grabAimX = moveDir;
+        this.grabAimY = aimY;
+        if (moveDir !== 0) this.facing = moveDir;
+
+        if (!input.grabDown || this.grabHoldTimer >= 2.15) {
+          this.executeGrabThrow(match);
+        }
+        return;
+      }
+    }
+
+    // 0b. Mantener X o Z para cargar poder y liberar al soltar con mayor potencia
     if (this.chargeKind) {
       const stillHolding = this.chargeKind === 'physical' ? input.physicalDown : input.specialDown;
       if (moveDir !== 0) this.facing = moveDir;
@@ -450,6 +592,15 @@ export class Fighter {
       }
     }
 
+    // 5b. Agarre con B (rompe escudo y tolerancia de golpes; mantener B + flecha y soltar para revolear)
+    const grabTriggered = input.grabBuffered || (input.grabDown && !this.prevGrabDown);
+    if (grabTriggered && this.grabCooldown <= 0 && this.attackAnimTimer <= 0) {
+      input.consume('grab');
+      if (this.tryStartGrab(match)) {
+        return;
+      }
+    }
+
     // 6. Ataque Especial a distancia (Z) — mantener para cargar o toque rápido
     if (input.specialDown && this.specialCooldown <= 0) {
       input.consume('special');
@@ -475,6 +626,142 @@ export class Fighter {
     if (input.physicalBuffered && this.physicalCooldown <= 0) {
       input.consume('physical');
       this.performPhysical(match, input.up, input.down, 0);
+    }
+  }
+
+  tryStartGrab(match) {
+    const enemies = match.getEnemiesOf ? match.getEnemiesOf(this) : [];
+    let best = null;
+    let bestDist = Infinity;
+
+    for (const enemy of enemies) {
+      if (enemy.grabbedBy || enemy.invulnTimer > 0) continue;
+      const reachX = this.x + this.facing * 24;
+      const dx = Math.abs(enemy.x - reachX);
+      const dy = Math.abs(enemy.centerY - this.centerY);
+      const rawDist = Math.hypot(enemy.x - this.x, dy);
+      if ((dx <= 56 && dy <= 54) || rawDist <= 62) {
+        if (rawDist < bestDist) {
+          bestDist = rawDist;
+          best = enemy;
+        }
+      }
+    }
+
+    if (best) {
+      if (best.grabbingTarget) best.releaseAllGrabs();
+      this.facing = best.x >= this.x ? 1 : -1;
+      this.grabbingTarget = best;
+      this.grabHoldTimer = 0;
+      this.grabAimX = this.facing;
+      this.grabAimY = 0;
+      this.vx *= 0.25;
+
+      best.grabbedBy = this;
+      best.escapeLastDir = 0;
+      best.escapeWiggleCount = 0;
+      best.chargeKind = null;
+      best.chargeTime = 0;
+      best.chargeRatio = 0;
+      best.guarding = false;
+      best.poiseHits = 0;
+      best.hitstunTimer = 0;
+
+      audio.play('grab');
+      match.vfx.spawnShockwave(best.x, best.centerY, 54, '#fde047', 4, 0.2);
+      match.vfx.spawnBurst(best.x, best.centerY, 10, { color: '#fde047', speedMax: 180 });
+      return true;
+    }
+
+    // Agarre fallido al aire (breve recuperación)
+    this.grabCooldown = 0.45;
+    this.attackAnimTimer = 0.18;
+    this.state = 'attack1';
+    this.actionAnim = '';
+    this.setActionAnim('attack1');
+    this.vx += this.facing * 90;
+    audio.play('dash');
+    return false;
+  }
+
+  executeGrabThrow(match) {
+    const target = this.grabbingTarget;
+    if (!target) return;
+    this.grabbingTarget = null;
+    target.grabbedBy = null;
+    target.escapeWiggleCount = 0;
+    target.escapeLastDir = 0;
+
+    this.grabHoldTimer = 0;
+    this.grabCooldown = 0.52;
+    this.attackAnimTimer = 0.28;
+    this.state = 'attack2';
+    this.actionAnim = '';
+    this.setActionAnim('attack2');
+
+    let dirX = this.grabAimX;
+    let dirY = this.grabAimY;
+    if (dirX === 0 && dirY === 0) {
+      dirX = this.facing;
+      dirY = -0.42;
+    }
+    if (dirX !== 0) this.facing = Math.sign(dirX);
+
+    const weightDiv = target.data.weight || 1.0;
+    let throwVx = 0;
+    let throwVy = 0;
+
+    if (dirY < 0) {
+      // Revoleo hacia ARRIBA (o diagonal arriba)
+      throwVx = (dirX * 440) / weightDiv;
+      throwVy = -790 / weightDiv;
+    } else if (dirY > 0) {
+      // Revoleo contra el SUELO / ABISMO
+      const overAbyss = match.isGroundBrokenAt && match.isGroundBrokenAt(target.x);
+      if (!target.onGround || overAbyss) {
+        throwVx = ((dirX || this.facing * 0.45) * 380) / weightDiv;
+        throwVy = 670;
+      } else {
+        // Rebote violento contra el piso
+        throwVx = ((dirX || this.facing) * 470) / weightDiv;
+        throwVy = -470 / weightDiv;
+        match.vfx.spawnShockwave(target.x, match.stage.groundY, 92, this.data.color, 6, 0.26);
+      }
+    } else {
+      // Revoleo lateral potente (Izquierda o Derecha)
+      throwVx = (Math.sign(dirX) * 770) / weightDiv;
+      throwVy = -255 / weightDiv;
+    }
+
+    const rawThrowDmg =
+      54 * GLOBAL_RESILIENCE * (this.data.baseStats.atk / 90) * this.getDamageMultiplier();
+    const finalDmg = Math.max(22, Math.round(rawThrowDmg));
+
+    target.hp = Math.max(0, target.hp - finalDmg);
+    target.syncUltimateBar();
+    target.poiseHits = 0;
+    target.poiseResetTimer = 0;
+    target.hitFlash = 1.0;
+    target.vx = throwVx;
+    target.vy = throwVy;
+    target.onGround = false;
+    target.hitstunTimer = 0.38;
+
+    this.comboHitsDisplay++;
+    this.comboDisplayTimer = 1.8;
+
+    audio.play('throwHurl');
+    match.triggerHitstop(0.024);
+    match.vfx.addShake(9, 0.18);
+    if (match.vfx.spawnHitSpark) {
+      match.vfx.spawnHitSpark(target.x, target.centerY, this.data.color, true, Math.sign(throwVx) || this.facing, 0);
+    }
+    match.vfx.spawnBurst(target.x, target.centerY, 16, { color: this.data.color, speedMax: 320 });
+    match.vfx.spawnText(target.x, target.y - target.height - 14, `¡REVOLEO! -${finalDmg}`, '#fde047', 1.04);
+
+    if (target.hp <= 0) {
+      this.koCount = (this.koCount || 0) + 1;
+      target.triggerFaint(match);
     }
   }
 
@@ -557,6 +844,9 @@ export class Fighter {
       match.vfx.spawnBurst(hitX, hitY, isFinisher ? 7 : 3, { color: this.data.color, speedMax: 130 });
     }
 
+    // Un ataque cargado (>= 45%) rompe de inmediato la tolerancia de 3 golpes; golpes rápidos suman 1 punto
+    const poiseDamage = chargeRatio >= 0.45 ? 4 : 1;
+
     match.checkMeleeHitbox(this, {
       x: hitX,
       y: hitY,
@@ -568,6 +858,7 @@ export class Fighter {
       knockY,
       hitstun: (isFinisher ? 0.26 : 0.12) + chargeRatio * 0.1,
       heavy: isFinisher || isCharged,
+      poiseDamage,
       type: this.data.type,
     });
   }
@@ -602,6 +893,7 @@ export class Fighter {
       match.vfx.spawnBurst(ox, oy, 8, { color: '#fde047', speedMax: 180 });
     }
 
+    const poiseDamage = chargeRatio >= 0.45 ? 4 : 1;
     const origSpawn = match.spawnProjectile.bind(match);
     const spawnScaled = (owner, proj) =>
       origSpawn(owner, {
@@ -611,6 +903,7 @@ export class Fighter {
         knockX: Math.round((proj.knockX || dir * 340) * knockMult),
         knockY: Math.round((proj.knockY || -110) * (1 + chargeRatio * 0.2)),
         hitstun: (proj.hitstun || 0.22) + chargeRatio * 0.08,
+        poiseDamage,
       });
     const prevSpawn = match.spawnProjectile;
     match.spawnProjectile = spawnScaled;
@@ -936,179 +1229,139 @@ export class Fighter {
     match.spawnProjectile = prevSpawn;
   }
 
-  // Ultimate equilibrada con breve carga (0.24s) para que el rival pueda cubrirse o esquivarla
+  // Ultimate con disparo o golpe de rango normal: SOLO al embocar / acertar activa la animación en primer plano
   performUltimate(match) {
     this.ultimateUsed = true;
     this.ultimateCharge = 0;
-    this.invulnTimer = 0.42;
-    this.attackAnimTimer = 0.52;
-    this.state = 'shoot';
-    this.actionAnim = '';
-    this.setActionAnim('shoot');
 
     const move = this.data.moves.ultimate;
     const ultCat = move.category || 'special';
     const rival = match.getOpponent(this);
     const id = this.data.lineId || this.data.id;
-    const dir = rival ? (rival.x >= this.x ? 1 : -1) : this.facing;
-    this.facing = dir;
+    const isMelee =
+      move.style === 'melee' || id === 'machamp' || id === 'blaziken' || id === 'scizor' || id === 'garchomp';
 
+    if (rival && Math.abs(rival.x - this.x) < (isMelee ? 78 : 115)) {
+      this.facing = rival.x >= this.x ? 1 : -1;
+    }
+    const dir = this.facing;
+
+    this.invulnTimer = 0.24;
+    this.attackAnimTimer = 0.36;
     audio.play('ultimate');
-    match.vfx.spawnShockwave(this.x, this.centerY, 115, this.data.color, 6, 0.28);
-    match.vfx.spawnBurst(this.x, this.centerY, 16, { color: this.data.color, speedMax: 280 });
-    match.vfx.spawnText(this.x, this.y - this.height - 20, `★ ${move.name} ★`, '#fde047', 1.02);
 
-    // Breve anticipación (240ms) para que no sea golpe instantáneo imposible de bloquear
-    setTimeout(() => {
-      if (match.isDisposed || this.isFainted || this.hp <= 0) return;
-      match.vfx.addShake(10, 0.25);
+    if (isMelee) {
+      // Ultimate DE CERCA: exactamente el mismo rango que un golpe físico normal para embocarla
+      this.state = 'attack2';
+      this.actionAnim = '';
+      this.setActionAnim('attack2');
+      this.vx += dir * 82;
 
-      if (move.style === 'melee' || id === 'machamp' || id === 'blaziken' || id === 'scizor' || id === 'garchomp') {
-        // Ultimate MELEE personalizada: embestida veloz + ráfaga de golpes cuerpo a cuerpo / impacto sísmico
-        const targetDist = rival ? Math.min(260, Math.abs(rival.x - this.x) - 24) : 140;
-        this.x = Math.max(
-          match.stage.wallLeft + 42,
-          Math.min(match.stage.wallRight - 42, this.x + dir * Math.max(55, targetDist))
-        );
-        if (rival) this.y = Math.min(this.y, rival.y);
-        this.state = 'attack2';
-        this.actionAnim = '';
-        this.setActionAnim('attack2');
+      const hitX = this.x + dir * 42;
+      const hitY = this.centerY;
+      const normalPunchRadius = 52;
 
-        [0, 1, 2].forEach((hitIdx) => {
-          setTimeout(() => {
-            if (match.isDisposed || this.isFainted || this.hp <= 0) return;
-            const isLast = hitIdx === 2;
-            audio.play(isLast ? 'hitHeavy' : 'hitLight');
-            match.vfx.spawnSlash(
-              this.x + dir * 34,
-              this.centerY + (hitIdx - 1) * 14,
-              dir,
-              isLast ? 76 : 54,
-              this.data.color,
-              (hitIdx - 1) * 0.45
-            );
-            if (isLast) {
-              match.vfx.spawnShockwave(this.x + dir * 38, this.centerY, 130, this.data.color, 6, 0.32);
-            }
-            match.checkMeleeHitbox(this, {
-              x: this.x + dir * 42,
-              y: this.centerY,
-              radius: isLast ? 115 : 88,
-              damage: move.power * (isLast ? 0.5 : 0.25),
-              category: ultCat,
-              isCloseMelee: true,
-              knockX: dir * (isLast ? 510 : 120),
-              knockY: isLast ? -310 : -90,
-              hitstun: isLast ? 0.38 : 0.22,
-              heavy: isLast,
-              burn: id === 'blaziken' && isLast ? 2.5 : 0,
-              type: this.data.type,
-            });
-          }, hitIdx * 95);
-        });
-      } else if (id === 'pikachu' || id === 'dragonite') {
-        const col = id === 'pikachu' ? '#facc15' : '#fb923c';
-        const targetsX = rival ? [this.x + dir * 125, rival.x] : [this.x + dir * 190];
-        targetsX.forEach((tx, idx) => {
-          setTimeout(() => {
-            if (match.isDisposed) return;
-            audio.play(id === 'pikachu' ? 'electric' : 'fire');
-            match.vfx.spawnBeam(tx, 35, tx, match.stage.groundY, 48, col, '#ffffff', 0.38);
-            match.checkMeleeHitbox(this, {
-              x: tx,
-              y: match.stage.groundY - 110,
-              radius: 105,
-              damage: move.power * (idx === 1 ? 0.62 : 0.38),
-              category: ultCat,
-              knockX: dir * 440,
-              knockY: -280,
-              hitstun: 0.34,
-              heavy: true,
-              type: this.data.type,
-            });
-          }, idx * 105);
-        });
-      } else if (id === 'charizard') {
-        audio.play('fire');
-        for (let i = 0; i <= 2; i++) {
-          const pillarX = this.x + dir * (85 + i * 95);
-          match.vfx.spawnBeam(pillarX, match.stage.groundY, pillarX, 175, 44, this.data.color, '#fef08a', 0.4);
+      match.vfx.spawnSlash(this.x + dir * 26, hitY, dir, 56, '#fde047', -0.18);
+      match.vfx.spawnShockwave(hitX, hitY, 64, this.data.color, 5, 0.2);
+
+      const ultPayload = {
+        damage: move.power,
+        category: ultCat,
+        isCloseMelee: true,
+        knockX: dir * 520,
+        knockY: -310,
+        hitstun: 0.4,
+        heavy: true,
+        poiseDamage: 4,
+        burn: id === 'blaziken' ? 3.0 : 0,
+        type: this.data.type,
+      };
+
+      const enemies = match.getEnemiesOf ? match.getEnemiesOf(this) : [];
+      let hitTarget = null;
+      let bestDist = Infinity;
+      for (const enemy of enemies) {
+        if (enemy.invulnTimer > 0) continue;
+        const dist = Math.hypot(enemy.x - hitX, enemy.centerY - hitY);
+        if (dist <= normalPunchRadius + enemy.width * 0.54 && dist < bestDist) {
+          bestDist = dist;
+          hitTarget = enemy;
         }
-        match.checkMeleeHitbox(this, {
-          x: this.x + dir * 165,
-          y: this.centerY - 15,
-          radius: 185,
-          damage: move.power,
-          category: ultCat,
-          knockX: dir * 470,
-          knockY: -300,
-          hitstun: 0.36,
-          heavy: true,
-          burn: 3.0,
-          type: this.data.type,
-        });
-      } else if (id === 'lucario' || id === 'venusaur' || id === 'blastoise' || id === 'sceptile') {
-        audio.play('aura');
-        const endX = dir > 0 ? match.stage.wallRight : match.stage.wallLeft;
-        match.vfx.spawnBeam(this.x + dir * 30, this.centerY, endX, this.centerY, 58, this.data.color, '#ffffff', 0.44);
-        const enemies = match.getEnemiesOf ? match.getEnemiesOf(this) : rival ? [rival] : [];
-        for (const enemy of enemies) {
-          const inFront = dir > 0 ? enemy.x >= this.x - 15 : enemy.x <= this.x + 15;
-          if (inFront && Math.abs(enemy.centerY - this.centerY) < 95) {
-            match.applyAttackHit(this, enemy, {
-              damage: move.power,
-              category: ultCat,
-              knockX: dir * 490,
-              knockY: -250,
-              hitstun: 0.35,
-              heavy: true,
-              type: this.data.type,
-            });
-          }
-        }
-      } else if (id === 'greninja') {
-        audio.play('water');
-        const targetY = rival ? rival.centerY - this.centerY + 20 : 60;
-        const dist = rival ? Math.max(180, Math.abs(rival.x - this.x)) : 380;
-        match.spawnProjectile(this, {
-          kind: 'shuriken',
-          category: ultCat,
-          x: this.x + dir * 32,
-          y: this.centerY - 14,
-          vx: dir * 780,
-          vy: (targetY / dist) * 780 * 0.42,
-          radius: 36,
-          damage: move.power,
-          color: '#38bdf8',
-          coreColor: '#fde047',
-          knockX: dir * 470,
-          knockY: -280,
-          shuriken: true,
-          explodeRadius: 115,
-          life: 1.8,
-        });
-      } else {
-        // Gengar, Gardevoir, Mewtwo, Alakazam
-        audio.play('psychic');
-        const cx = rival ? rival.x : this.x + dir * 210;
-        const cy = rival ? rival.centerY : this.centerY;
-        match.vfx.spawnShockwave(cx, cy, 165, this.data.color, 7, 0.38);
-        match.vfx.spawnBurst(cx, cy, 20, { color: this.data.color, speedMax: 340 });
-        match.checkMeleeHitbox(this, {
-          x: cx,
-          y: cy,
-          radius: 165,
-          damage: move.power,
-          category: ultCat,
-          knockX: dir * 460,
-          knockY: -290,
-          hitstun: 0.36,
-          heavy: true,
-          type: this.data.type,
-        });
       }
-    }, 240);
+
+      if (hitTarget) {
+        if (hitTarget.guarding) {
+          match.applyAttackHit(this, hitTarget, ultPayload);
+        } else if (match.triggerUltHitCutscene) {
+          match.triggerUltHitCutscene(this, hitTarget, ultPayload);
+        } else {
+          match.applyAttackHit(this, hitTarget, ultPayload);
+        }
+      } else {
+        match.vfx.spawnText(this.x, this.y - this.height - 16, '¡FALLÓ!', '#94a3b8', 0.88);
+      }
+    } else {
+      // Ultimate DE LEJOS: lanza un Poder energético y si acierta el disparo se dispara la animación en primer plano
+      this.state = 'shoot';
+      this.actionAnim = '';
+      this.setActionAnim('shoot');
+
+      const ox = this.x + dir * (this.width * 0.66);
+      const oy = this.y - (this.data.muzzleY || this.height * 0.58);
+      match.vfx.spawnShockwave(ox, oy, 72, '#fde047', 5, 0.22);
+      match.vfx.spawnBurst(ox, oy, 14, { color: this.data.color, speedMax: 230 });
+
+      const kindByLine = {
+        pikachu: 'electric',
+        charizard: 'fireball',
+        dragonite: 'fireball',
+        venusaur: 'leaf',
+        sceptile: 'leaf',
+        greninja: 'shuriken',
+        gengar: 'shadow',
+        alakazam: 'psychic',
+        mewtwo: 'psychic',
+        gardevoir: 'psychic',
+        blastoise: 'aura',
+        lucario: 'aura',
+      };
+      const ultProjKind = kindByLine[id] || 'aura';
+
+      const ultPayload = {
+        damage: move.power,
+        category: ultCat,
+        knockX: dir * 510,
+        knockY: -295,
+        hitstun: 0.38,
+        heavy: true,
+        poiseDamage: 4,
+        burn: this.data.type === 'fire' ? 3.0 : 0,
+        type: this.data.type,
+      };
+
+      match.spawnProjectile(this, {
+        kind: ultProjKind,
+        isUltimateShot: true,
+        category: ultCat,
+        x: ox,
+        y: oy,
+        vx: dir * 775,
+        vy: 0,
+        homing: 0.5,
+        radius: 25,
+        damage: move.power,
+        color: this.data.color,
+        coreColor: '#fde047',
+        knockX: ultPayload.knockX,
+        knockY: ultPayload.knockY,
+        hitstun: ultPayload.hitstun,
+        poiseDamage: 4,
+        burn: ultPayload.burn,
+        shuriken: ultProjKind === 'shuriken' || ultProjKind === 'leaf',
+        life: 1.75,
+        ultPayload,
+      });
+    }
   }
 
   applyPhysics(dt, match) {
@@ -1262,6 +1515,9 @@ export class Fighter {
       this.setActionAnim('hurt');
     } else if (this.attackAnimTimer > 0) {
       this.setActionAnim(this.state);
+    } else if (this.grabbingTarget) {
+      this.state = 'attack1';
+      this.setActionAnim('attack1');
     } else if (this.chargeKind) {
       this.state = 'guard';
       this.setActionAnim('guard');
@@ -1357,13 +1613,6 @@ export class Fighter {
       match.vfx.spawnText(attacker.x, attacker.y - attacker.height - 10, '-18 PIEL TOSCA', '#fb7185', 0.82);
     }
 
-    const weightDiv = this.data.weight || 1.0;
-    this.vx = (attackInfo.knockX || 0) / weightDiv;
-    this.vy = (attackInfo.knockY || -100) / weightDiv;
-    if (this.vy < -50) this.onGround = false;
-
-    this.hitstunTimer = attackInfo.hitstun || 0.2;
-
     if (attackInfo.burn) this.burnTimer = Math.max(this.burnTimer, attackInfo.burn);
     if (attackInfo.slow) this.slowTimer = Math.max(this.slowTimer, attackInfo.slow);
 
@@ -1372,18 +1621,61 @@ export class Fighter {
       attacker.comboDisplayTimer = 1.8;
     }
 
-    audio.play(attackInfo.heavy || finalDmg >= 85 ? 'hitHeavy' : 'hitLight');
-    if (attackInfo.heavy || finalDmg >= 90) {
-      match.triggerHitstop(0.02);
-      match.vfx.addShake(8, 0.15);
-    } else {
-      match.vfx.addShake(4, 0.08);
-    }
+    // Sistema de Tolerancia de 3 Golpes (Poise):
+    // El Pokémon puede tanquear hasta 3 golpes normales sin ser empujado ni cortar su carga (X/Z).
+    // El 4.º golpe seguido, un ataque cargado (>=45%) o una Ultimate rompe la tolerancia y lo empuja.
+    const incomingPoise =
+      attackInfo.poiseDamage ||
+      (attacker && attacker.isExecutingUltHit ? 4 : attackInfo.damage >= 110 ? 4 : 1);
+    this.poiseHits += incomingPoise;
+    this.poiseResetTimer = 2.4;
 
-    match.vfx.spawnBurst(this.x, this.centerY, attackInfo.heavy ? 14 : 8, {
-      color: attacker ? attacker.data.color : '#fde047',
-      speedMax: attackInfo.heavy ? 280 : 190,
-    });
+    const hitDir = Math.sign(attackInfo.knockX || (attacker && attacker.x < this.x ? 1 : -1)) || 1;
+    const tankedByPoise = this.poiseHits <= 3 && this.hp > 0;
+
+    if (tankedByPoise) {
+      // Aguanta firme sin salir empujado ni perder la carga de su ataque
+      this.poiseFlash = 1.0;
+      this.vx *= 0.75;
+      audio.play('poiseTank');
+      match.vfx.addShake(3, 0.06);
+      if (match.vfx.spawnHitSpark) {
+        match.vfx.spawnHitSpark(this.x, this.centerY, '#94a3b8', false, hitDir, this.poiseHits);
+      } else {
+        match.vfx.spawnBurst(this.x, this.centerY, 5, { color: '#cbd5e1', speedMax: 140 });
+      }
+    } else {
+      // Se rompe la tolerancia: recibe todo el empuje y el hitstun
+      this.releaseAllGrabs();
+      this.poiseHits = 0;
+      this.poiseResetTimer = 0;
+      const weightDiv = this.data.weight || 1.0;
+      this.vx = (attackInfo.knockX || 0) / weightDiv;
+      this.vy = (attackInfo.knockY || -100) / weightDiv;
+      if (this.vy < -50) this.onGround = false;
+
+      this.hitstunTimer = attackInfo.hitstun || 0.22;
+
+      const isBig = attackInfo.heavy || finalDmg >= 85 || incomingPoise >= 4;
+      audio.play(isBig ? 'hitHeavy' : 'poiseBreak');
+      match.triggerHitstop(isBig ? 0.026 : 0.016);
+      match.vfx.addShake(isBig ? 9 : 6, isBig ? 0.16 : 0.11);
+
+      if (match.vfx.spawnHitSpark) {
+        match.vfx.spawnHitSpark(
+          this.x,
+          this.centerY,
+          attacker ? attacker.data.color : '#fde047',
+          true,
+          hitDir,
+          0
+        );
+      }
+      match.vfx.spawnBurst(this.x, this.centerY, isBig ? 16 : 10, {
+        color: attacker ? attacker.data.color : '#fde047',
+        speedMax: isBig ? 310 : 210,
+      });
+    }
 
     const dmgColor =
       typeMult > 1.05

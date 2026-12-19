@@ -1,6 +1,6 @@
-// Interfaz Pokémon Rumble 2.5D:
-// - 16 Líneas Evolutivas (44 formas GBA): comienzas en Fase Básica y evolucionas jugando
-// - 6 Estadios Pokémon con peligros por Tipo e inmunidad elemental + desmoronamiento a los 15s
+// Interfaz Poke-BattleArena:
+// - 16 Líneas Evolutivas (44 formas GBA): comienzas con un Pokémon aleatorio en Fase Básica y evolucionas jugando
+// - 6 Estadios Pokémon dinámicos por Tipo + desmoronamiento a los 15s
 // - Salas Online en tiempo real (1v1, 2v2, 3v3) con link de invitación
 // - Soporte completo para PC (Teclado/Joystick) y Celular (controles táctiles).
 
@@ -31,7 +31,8 @@ function pickRandomCpuRival(excludeLineId, playerStage = 0) {
   };
 }
 
-const starterLineId = getLineById(progression.getFirstUnlockedId()).lineId;
+const WELCOME_SEEN_KEY = 'poke_battlearena_welcomed_v1';
+const starterLineId = getLineById(progression.getRandomUnlockedId()).lineId;
 const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 const initialCpuPick = pickRandomCpuRival(starterLineId, 0);
 
@@ -242,10 +243,10 @@ function syncTouchControlsVisibility() {
   el.classList.toggle('hidden', !show);
   btn.textContent =
     state.touchMode === 'on'
-      ? '📱 Táctil: ON'
+      ? '📱 Táctil ON'
       : state.touchMode === 'off'
-        ? '📱 Táctil: OFF'
-        : '📱 Táctil: AUTO';
+        ? '📱 Táctil OFF'
+        : '📱 Táctil';
   btn.classList.toggle('active', state.touchMode === 'on' || (state.touchMode === 'auto' && isTouchDevice));
 }
 
@@ -253,7 +254,7 @@ function buildHeroShowcase() {
   const wrap = document.getElementById('heroShowcase');
   wrap.innerHTML = '';
 
-  const unlockedFirst = getLineById(progression.getFirstUnlockedId()).lineId;
+  const unlockedFirst = getLineById(progression.getRandomUnlockedId()).lineId;
   const ordered = [
     getLineById(unlockedFirst),
     ...POKEMON_LINES.filter((l) => l.lineId !== unlockedFirst),
@@ -409,12 +410,12 @@ function renderFighterInfoPanel(containerId, lineOrFormId, playerKey = 'p1', isS
   const spaPct = Math.min(100, Math.round((bs.spa / 154) * 100));
   const spePct = Math.min(100, Math.round((bs.spe / 130) * 100));
 
-  const cadenceLabel = bs.spe >= 110 ? 'Muy Rápida' : bs.spe >= 95 ? 'Rápida' : 'Pesada';
-  const ultStyleTag = poke.moves.ultimate.style === 'melee' ? 'Cuerpo a Cuerpo' : 'A Distancia';
+  const cadenceLabel = bs.spe >= 110 ? 'Veloz' : bs.spe >= 95 ? 'Ágil' : 'Firme';
+  const ultStyleTag = poke.moves.ultimate.style === 'melee' ? 'Cerca' : 'Disparo';
 
   const keyLabel = (act) =>
     hasGp
-      ? `${formatKeyCode(cfg[act])} / 🎮 ${formatGamepadBinding(gpCfg[act])}`
+      ? `${formatKeyCode(cfg[act])}/🎮${formatGamepadBinding(gpCfg[act])}`
       : formatKeyCode(cfg[act]);
 
   const evoChipsHtml = allowEvoPick
@@ -428,15 +429,14 @@ function renderFighterInfoPanel(containerId, lineOrFormId, playerKey = 'p1', isS
     : '';
 
   const evoXpText = evoStatus.isMaxStage
-    ? `⭐ Fase Final alcanzada (${evoStatus.xp} XP)`
-    : `XP: ${evoStatus.xpCurrentTier}/${evoStatus.xpTargetTier} para evolucionar a ${evoStatus.nextForm.name}`;
+    ? `⭐ Fase Final (${evoStatus.xp} XP)`
+    : `XP ${evoStatus.xpCurrentTier}/${evoStatus.xpTargetTier} → ${evoStatus.nextForm.name}`;
 
   el.innerHTML = `
     <h3>
       <span>${poke.name}${isShiny ? ' ✨' : ''}</span>
       <span class="mini-tag">${poke.typeLabel}</span>
     </h3>
-    <div class="preview-role">${poke.role}</div>
     ${
       allowEvoPick
         ? `<div class="evo-box">
@@ -444,20 +444,20 @@ function renderFighterInfoPanel(containerId, lineOrFormId, playerKey = 'p1', isS
              <div class="evo-xp-label">${evoXpText}</div>
              <div class="evo-xp-track"><div class="evo-xp-fill" style="width:${evoStatus.progressPct}%"></div></div>
            </div>`
-        : ''
+        : `<div class="preview-role">${poke.role}</div>`
     }
     <div class="stat-bars">
-      <div class="stat-row"><span>HP (${poke.hp})</span><div class="stat-meter"><div style="width:${hpPct}%"></div></div></div>
-      <div class="stat-row"><span>ATQ FÍS (${bs.atk})</span><div class="stat-meter"><div class="bar-phys" style="width:${atkPct}%"></div></div></div>
-      <div class="stat-row"><span>ATQ ESP (${bs.spa})</span><div class="stat-meter"><div class="bar-spec" style="width:${spaPct}%"></div></div></div>
-      <div class="stat-row"><span>VEL (${bs.spe}•${cadenceLabel})</span><div class="stat-meter"><div class="bar-spd" style="width:${spePct}%"></div></div></div>
+      <div class="stat-row"><span>HP ${poke.hp}</span><div class="stat-meter"><div style="width:${hpPct}%"></div></div></div>
+      <div class="stat-row"><span>FÍS ${bs.atk}</span><div class="stat-meter"><div class="bar-phys" style="width:${atkPct}%"></div></div></div>
+      <div class="stat-row"><span>ESP ${bs.spa}</span><div class="stat-meter"><div class="bar-spec" style="width:${spaPct}%"></div></div></div>
+      <div class="stat-row"><span>VEL ${bs.spe} (${cadenceLabel})</span><div class="stat-meter"><div class="bar-spd" style="width:${spePct}%"></div></div></div>
     </div>
-    <div class="passive-box"><strong>Pasiva (50% HP) — ${poke.passive.name}:</strong> ${poke.passive.desc}</div>
+    <div class="passive-box" title="${poke.passive.desc}"><strong>✦ Pasiva 50%:</strong> ${poke.passive.name}</div>
     <div class="moves-list">
-      <div class="move-row"><strong>[${keyLabel('physical')}] Físico: ${poke.moves.physical.name}</strong> <span class="move-power-tag">~${poke.estPhysDmg} DMG</span><br/>${poke.moves.physical.desc}</div>
-      <div class="move-row"><strong>[${keyLabel('special')}] Especial: ${poke.moves.special.name}</strong> <span class="move-power-tag">~${poke.estSpecDmg} DMG</span><br/>${poke.moves.special.desc}</div>
-      <div class="move-row"><strong>[${keyLabel('guard')}] Cubrirse</strong> — Bloquea 80% del daño (Def ${bs.def} / Def.Esp ${bs.spd}).</div>
-      <div class="move-row ult"><strong>[${keyLabel('ultimate')}] Ultimate (${ultStyleTag}): ${poke.moves.ultimate.name}</strong><br/>${poke.moves.ultimate.desc}</div>
+      <div class="move-row"><strong>[${keyLabel('physical')}]</strong> ${poke.moves.physical.name} <span class="move-power-tag">~${poke.estPhysDmg}</span></div>
+      <div class="move-row"><strong>[${keyLabel('special')}]</strong> ${poke.moves.special.name} <span class="move-power-tag">~${poke.estSpecDmg}</span></div>
+      <div class="move-row"><strong>[${keyLabel('grab')}]</strong> Agarrar/Revolear • <strong>[${keyLabel('guard')}]</strong> Escudo</div>
+      <div class="move-row ult" title="${poke.moves.ultimate.desc}"><strong>[${keyLabel('ultimate')}]</strong> ★ ${poke.moves.ultimate.name} <span class="move-power-tag">${ultStyleTag}</span></div>
     </div>
   `;
 
@@ -482,7 +482,7 @@ function ensureValidUnlockedSelections() {
   state.p1Id = getLineById(state.p1Id).lineId;
   state.p2Id = getLineById(state.p2Id).lineId;
   if (!progression.isUnlocked(state.p1Id)) {
-    state.p1Id = getLineById(progression.getFirstUnlockedId()).lineId;
+    state.p1Id = getLineById(progression.getRandomUnlockedId()).lineId;
   }
   if (state.mode === 'pvp' && !progression.isUnlocked(state.p2Id)) {
     const unlocked = progression.getUnlockedIds();
@@ -531,12 +531,12 @@ function refreshSelectionUI() {
 
   document.getElementById('pickingLabel').innerHTML =
     state.activePickSlot === 1
-      ? 'Seleccionando para: <strong>JUGADOR 1</strong>'
-      : `Seleccionando para: <strong>${isPvp ? 'JUGADOR 2' : 'RIVAL CPU'}</strong>`;
+      ? 'Turno: <strong>J1</strong>'
+      : `Turno: <strong>${isPvp ? 'J2' : 'RIVAL'}</strong>`;
 
   document.getElementById('btnStartFight').textContent = isOnlinePick
-    ? '✔ CONFIRMAR POKÉMON Y VOLVER A LA SALA'
-    : '⚡ ¡INICIAR COMBATE! ⚡';
+    ? '✔ CONFIRMAR POKÉMON'
+    : '⚡ ¡PELEAR! ⚡';
 
   document.getElementById('btnPickForP1').classList.toggle('active', state.activePickSlot === 1);
   document.getElementById('btnPickForP2').classList.toggle('active', state.activePickSlot === 2);
@@ -767,19 +767,19 @@ function refreshGamepadBadges() {
 
   if (pads.length > 0) {
     const names = pads.map((p) => p.shortName).join(' • ');
-    topBtn.textContent = `🎮 Joystick (${pads.length})`;
+    topBtn.textContent = `🎮 Mando (${pads.length})`;
     topBtn.classList.add('connected');
     modalBanner.textContent = `🎮 Joystick activo (${pads.length}): ${names} — Haz clic en cualquier botón morado [🎮] para mapearlo.`;
     modalBanner.classList.add('connected');
-    welcomeNote.innerHTML = `🎮 <strong>Joystick detectado (${names}):</strong> Juega directo o mapea cada botón a tu gusto.`;
+    welcomeNote.innerHTML = `🎮 <strong>Mando detectado (${names}):</strong> Listo para jugar o mapear.`;
   } else {
-    topBtn.textContent = '🎮 Joystick: Listo';
+    topBtn.textContent = '🎮 Mando';
     topBtn.classList.remove('connected');
     modalBanner.textContent =
       '🎮 Conecta un Joystick USB/Bluetooth y pulsa un botón para detectarlo. Mapea botones, gatillos, cruceta o sticks.';
     modalBanner.classList.remove('connected');
     welcomeNote.innerHTML =
-      '🎮 <strong>PC, Celular y Joystick:</strong> Juega en computadora, teléfono táctil o conecta un Joystick USB/Bluetooth.';
+      '🎮 Compatible con PC, Celular táctil y cualquier Joystick USB/Bluetooth.';
   }
 
   refreshDockKeyLabels();
@@ -799,6 +799,12 @@ function refreshDockKeyLabels() {
   document.getElementById('dockSpecKey').textContent = hasGp
     ? `${formatKeyCode(c1.special)} / 🎮 ${formatGamepadBinding(g1.special)}`
     : formatKeyCode(c1.special);
+  const grabEl = document.getElementById('dockGrabKey');
+  if (grabEl) {
+    grabEl.textContent = hasGp
+      ? `${formatKeyCode(c1.grab)} / 🎮 ${formatGamepadBinding(g1.grab)}`
+      : formatKeyCode(c1.grab);
+  }
   document.getElementById('dockGuardKey').textContent = hasGp
     ? `${formatKeyCode(c1.guard)} / 🎮 ${formatGamepadBinding(g1.guard)}`
     : formatKeyCode(c1.guard);
@@ -1180,10 +1186,20 @@ function bindEvents() {
 
   document.getElementById('btnWelcomePlay').addEventListener('click', () => {
     audio.play('uiSelect');
+    try {
+      localStorage.setItem(WELCOME_SEEN_KEY, '1');
+    } catch {
+      // ignorar
+    }
     modals.welcome.classList.add('hidden');
   });
 
   document.getElementById('btnWelcomeCustom').addEventListener('click', () => {
+    try {
+      localStorage.setItem(WELCOME_SEEN_KEY, '1');
+    } catch {
+      // ignorar
+    }
     modals.welcome.classList.add('hidden');
     openControlsModal();
   });
@@ -1375,7 +1391,7 @@ function bindEvents() {
   const musicBtn = document.getElementById('btnToggleMusic');
   musicBtn.addEventListener('click', () => {
     const on = audio.toggleMusic();
-    musicBtn.textContent = on ? '🎵 Música: ON' : '🔇 Música: OFF';
+    musicBtn.textContent = on ? '🎵' : '🔇';
     musicBtn.classList.toggle('active', on);
     if (on && state.screen !== 'battle') audio.stopMusic();
   });
@@ -1383,7 +1399,7 @@ function bindEvents() {
   const sfxBtn = document.getElementById('btnToggleSfx');
   sfxBtn.addEventListener('click', () => {
     const on = audio.toggleSfx();
-    sfxBtn.textContent = on ? '🔊 Efectos: ON' : '🔈 Efectos: OFF';
+    sfxBtn.textContent = on ? '🔊' : '🔈';
     sfxBtn.classList.toggle('active', on);
   });
 
@@ -1491,6 +1507,14 @@ function init() {
   if (inviteCode) {
     modals.welcome.classList.add('hidden');
     openOnlineModal(inviteCode);
+  } else {
+    let seenWelcome = false;
+    try {
+      seenWelcome = Boolean(localStorage.getItem(WELCOME_SEEN_KEY));
+    } catch {
+      seenWelcome = false;
+    }
+    modals.welcome.classList.toggle('hidden', seenWelcome);
   }
 }
 

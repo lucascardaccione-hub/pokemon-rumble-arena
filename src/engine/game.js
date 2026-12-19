@@ -329,6 +329,7 @@ export class RumbleGame {
     this.itemCounter = 0;
     this.elapsedTime = 0;
     this.hitstopTimer = 0;
+    this.activeCutscene = null;
     this.timeScale = 1.0;
     this.slowMoTimer = 0;
     this.timeLeft = this.roundTimeLimit;
@@ -404,6 +405,89 @@ export class RumbleGame {
     this.hitstopTimer = Math.max(this.hitstopTimer, duration);
   }
 
+  triggerUltReadyCutscene(fighter, fromNet = false) {
+    if (!fighter || (this.activeCutscene && this.activeCutscene.kind === 'ultHit')) return;
+    audio.play('ultReadySurge');
+    this.vfx.spawnShockwave(fighter.x, fighter.centerY, 105, fighter.data.color, 6, 0.42, true);
+    this.vfx.spawnBurst(fighter.x, fighter.centerY, 18, { color: fighter.data.color, speedMax: 240 }, true);
+    this.activeCutscene = {
+      kind: 'ultReady',
+      fighter,
+      timer: 0.42,
+      maxTimer: 0.42,
+    };
+    if (!fromNet && this.netRole === 'host') {
+      this.pendingNetVfx.push({ t: 'csReady', slot: fighter.slot });
+    }
+  }
+
+  triggerUltHitCutscene(attacker, defender, attackInfo = null, fromNet = false) {
+    if (!attacker || !defender) return;
+    audio.play('ultCinematicHit');
+    this.activeCutscene = {
+      kind: 'ultHit',
+      attacker,
+      defender,
+      attackInfo,
+      timer: 0.78,
+      maxTimer: 0.78,
+      impactApplied: false,
+    };
+    if (!fromNet && this.netRole === 'host') {
+      this.pendingNetVfx.push({ t: 'csUlt', a: attacker.slot, d: defender.slot });
+    }
+  }
+
+  tickActiveCutscene(rawDt) {
+    if (!this.activeCutscene) return false;
+    const cs = this.activeCutscene;
+    cs.timer -= rawDt;
+
+    if (cs.fighter) cs.fighter.actionAnimTime += rawDt * 1.15;
+    if (cs.attacker) cs.attacker.actionAnimTime += rawDt * 1.4;
+    if (cs.defender) cs.defender.actionAnimTime += rawDt;
+
+    this.vfx.update(rawDt * 0.4);
+
+    if (cs.kind === 'ultHit' && !cs.impactApplied && cs.timer <= 0.14) {
+      cs.impactApplied = true;
+      if (this.netRole !== 'guest' && cs.defender && cs.attackInfo) {
+        cs.attacker.isExecutingUltHit = true;
+        this.applyAttackHit(cs.attacker, cs.defender, cs.attackInfo);
+        cs.attacker.isExecutingUltHit = false;
+        this.vfx.spawnShockwave(cs.defender.x, cs.defender.centerY, 155, cs.attacker.data.color, 7, 0.36);
+        this.vfx.spawnBurst(cs.defender.x, cs.defender.centerY, 24, {
+          color: cs.attacker.data.color,
+          speedMax: 360,
+        });
+        this.vfx.addShake(13, 0.24);
+      } else {
+        this.vfx.addShake(12, 0.22);
+      }
+    }
+
+    if (this.netRole === 'host' && this.callbacks.onNetHostTick && this.pendingNetVfx.length > 0) {
+      this.netTickAccum = 0;
+      this.callbacks.onNetHostTick(this.buildNetStatePacket());
+    }
+
+    if (cs.timer <= 0) {
+      this.activeCutscene = null;
+      if (this.netRole !== 'guest' && this.phase === 'fight') {
+        const team0Alive = this.fighters.some((f) => f.team === 0 && f.hp > 0 && !f.isFainted);
+        const team1Alive = this.fighters.some((f) => f.team === 1 && f.hp > 0 && !f.isFainted);
+        if (!team0Alive || !team1Alive) {
+          this.handleRoundFinish(false);
+        }
+      }
+    }
+
+    if (this.callbacks.onHudUpdate) {
+      this.callbacks.onHudUpdate(this.getHudSnapshot());
+    }
+    return true;
+  }
+
   getEnemiesOf(fighter) {
     return this.fighters.filter((f) => f.team !== fighter.team && !f.isFainted && f.hp > 0);
   }
@@ -438,10 +522,12 @@ export class RumbleGame {
         guardDown: false,
         physicalDown: false,
         specialDown: false,
+        grabDown: false,
         downPressed: false,
         jumpBuf: 0,
         physBuf: 0,
         specBuf: 0,
+        grabBuf: 0,
         ultBuf: 0,
         dashDir: 0,
         dashBuf: 0,
@@ -455,10 +541,12 @@ export class RumbleGame {
     state.guardDown = Boolean(pkt.g);
     state.physicalDown = Boolean(pkt.pd);
     state.specialDown = Boolean(pkt.sd);
+    state.grabDown = Boolean(pkt.bd);
     if (pkt.dp) state.downPressed = true;
     if (pkt.j) state.jumpBuf = 0.16;
     if (pkt.p) state.physBuf = 0.16;
     if (pkt.s) state.specBuf = 0.16;
+    if (pkt.gb) state.grabBuf = 0.16;
     if (pkt.ul) state.ultBuf = 0.2;
     if (pkt.dd) {
       state.dashDir = pkt.dd;
@@ -493,6 +581,7 @@ export class RumbleGame {
     if (st.jumpBuf > 0) st.jumpBuf = Math.max(0, st.jumpBuf - dt);
     if (st.physBuf > 0) st.physBuf = Math.max(0, st.physBuf - dt);
     if (st.specBuf > 0) st.specBuf = Math.max(0, st.specBuf - dt);
+    if (st.grabBuf > 0) st.grabBuf = Math.max(0, st.grabBuf - dt);
     if (st.ultBuf > 0) st.ultBuf = Math.max(0, st.ultBuf - dt);
     if (st.dashBuf > 0) st.dashBuf = Math.max(0, st.dashBuf - dt);
 
@@ -507,10 +596,12 @@ export class RumbleGame {
       guardDown: st.guardDown,
       physicalDown: st.physicalDown,
       specialDown: st.specialDown,
+      grabDown: st.grabDown,
       downPressed: dp,
       jumpBuffered: st.jumpBuf > 0,
       physicalBuffered: st.physBuf > 0,
       specialBuffered: st.specBuf > 0,
+      grabBuffered: st.grabBuf > 0,
       ultimateBuffered: st.ultBuf > 0,
       dashDir: st.dashBuf > 0 ? st.dashDir : 0,
       consume: (key) => {
@@ -524,6 +615,10 @@ export class RumbleGame {
         }
         if (key === 'special' && st.specBuf > 0) {
           st.specBuf = 0;
+          return true;
+        }
+        if (key === 'grab' && st.grabBuf > 0) {
+          st.grabBuf = 0;
           return true;
         }
         if (key === 'ultimate' && st.ultBuf > 0) {
@@ -566,6 +661,11 @@ export class RumbleGame {
         cb: f.comboHitsDisplay,
         cg: f.chargeKind === 'physical' ? 1 : f.chargeKind === 'special' ? 2 : 0,
         cr: Math.round((f.chargeRatio || 0) * 100) / 100,
+        ps: f.poiseHits || 0,
+        gt: f.grabbingTarget ? f.grabbingTarget.slot : -1,
+        gx: f.grabAimX || 0,
+        gy: f.grabAimY || 0,
+        ew: f.escapeWiggleCount || 0,
       })),
       pr: this.projectiles.map((p) => ({
         k: p.kind,
@@ -576,6 +676,7 @@ export class RumbleGame {
         c: p.color,
         cc: p.coreColor,
         sh: p.shuriken ? 1 : 0,
+        us: p.isUltimateShot ? 1 : 0,
       })),
       it: this.items.map((it) => ({
         id: it.idNum,
@@ -631,6 +732,11 @@ export class RumbleGame {
         f.comboHitsDisplay = sf.cb || 0;
         f.chargeKind = sf.cg === 1 ? 'physical' : sf.cg === 2 ? 'special' : null;
         f.chargeRatio = sf.cr || 0;
+        f.poiseHits = sf.ps || 0;
+        f.grabbingTarget = sf.gt >= 0 ? this.fighters[sf.gt] || null : null;
+        f.grabAimX = sf.gx || 0;
+        f.grabAimY = sf.gy || 0;
+        f.escapeWiggleCount = sf.ew || 0;
         if (sf.an && f.actionAnim !== sf.an) {
           f.setActionAnim(sf.an);
         }
@@ -647,6 +753,7 @@ export class RumbleGame {
         color: p.c,
         coreColor: p.cc,
         shuriken: Boolean(p.sh),
+        isUltimateShot: Boolean(p.us),
       }));
     }
 
@@ -667,6 +774,8 @@ export class RumbleGame {
           this.vfx.spawnBeam(ev.x1, ev.y1, ev.x2, ev.y2, ev.w, ev.col, '#ffffff', ev.d, true);
         } else if (ev.t === 'wave') {
           this.vfx.spawnShockwave(ev.x, ev.y, ev.r, ev.col, 4, ev.d, true);
+        } else if (ev.t === 'spark') {
+          this.vfx.spawnHitSpark(ev.x, ev.y, ev.col, Boolean(ev.b), ev.dir, ev.ph || 0, true);
         } else if (ev.t === 'burst') {
           this.vfx.spawnBurst(ev.x, ev.y, ev.c, { color: ev.col }, true);
         } else if (ev.t === 'txt') {
@@ -675,6 +784,10 @@ export class RumbleGame {
           this.vfx.spawnSoulOut(this.fighters[ev.slot], true);
         } else if (ev.t === 'soulIn' && this.fighters[ev.slot]) {
           this.vfx.spawnSoulReturn(this.fighters[ev.slot], ev.d || 0.92, true);
+        } else if (ev.t === 'csReady' && this.fighters[ev.slot]) {
+          this.triggerUltReadyCutscene(this.fighters[ev.slot], true);
+        } else if (ev.t === 'csUlt' && this.fighters[ev.a] && this.fighters[ev.d]) {
+          this.triggerUltHitCutscene(this.fighters[ev.a], this.fighters[ev.d], null, true);
         }
       }
     }
@@ -700,6 +813,7 @@ export class RumbleGame {
   }
 
   updateGuest(rawDt) {
+    if (this.tickActiveCutscene(rawDt)) return;
     this.elapsedTime += rawDt;
     this.updatePlatforms();
 
@@ -708,6 +822,7 @@ export class RumbleGame {
     const j = inp.jumpBuffered ? (inp.consume('jump'), 1) : 0;
     const p = inp.physicalBuffered ? (inp.consume('physical'), 1) : 0;
     const s = inp.specialBuffered ? (inp.consume('special'), 1) : 0;
+    const gb = inp.grabBuffered ? (inp.consume('grab'), 1) : 0;
     const ul = inp.ultimateBuffered ? (inp.consume('ultimate'), 1) : 0;
     const dd = inp.dashDir || 0;
     if (dd) this.input.buffers[0].dashBuffer = 0;
@@ -720,16 +835,18 @@ export class RumbleGame {
       g: inp.guardDown ? 1 : 0,
       pd: inp.physicalDown ? 1 : 0,
       sd: inp.specialDown ? 1 : 0,
+      bd: inp.grabDown ? 1 : 0,
       dp: inp.downPressed ? 1 : 0,
       j,
       p,
       s,
+      gb,
       ul,
       dd,
     };
-    const sig = `${pkt.l}${pkt.r}${pkt.u}${pkt.d}${pkt.g}${pkt.pd}${pkt.sd}`;
+    const sig = `${pkt.l}${pkt.r}${pkt.u}${pkt.d}${pkt.g}${pkt.pd}${pkt.sd}${pkt.bd}`;
     this.guestInputAccum += rawDt;
-    const hasEdge = Boolean(j || p || s || ul || dd || pkt.dp);
+    const hasEdge = Boolean(j || p || s || gb || ul || dd || pkt.dp);
 
     if ((hasEdge || sig !== this.lastSentInputSig || this.guestInputAccum >= 0.05) && this.callbacks.onNetGuestInput) {
       this.lastSentInputSig = sig;
@@ -755,13 +872,30 @@ export class RumbleGame {
       pr.x += (pr.vx || 0) * rawDt * 0.5;
     }
 
+    this.syncBattleMusicIntensity();
     this.vfx.update(rawDt);
     if (this.callbacks.onHudUpdate) {
       this.callbacks.onHudUpdate(this.getHudSnapshot());
     }
   }
 
+  syncBattleMusicIntensity() {
+    const anyUlt =
+      (this.roundTimeLimit < 500 && this.timeLeft <= 15) ||
+      this.fighters.some((f) => !f.isFainted && (f.ultimateUnlocked || f.hp / f.maxHp <= 0.25));
+    const anyPassive = this.fighters.some((f) => !f.isFainted && (f.passiveActive || f.hp / f.maxHp <= 0.5));
+    const level = anyUlt ? 2 : anyPassive ? 1 : 0;
+    if (audio.setBattleIntensity) {
+      audio.setBattleIntensity(level);
+    }
+    audio.isIntense = level >= 1;
+  }
+
   update(rawDt) {
+    if (this.tickActiveCutscene(rawDt)) {
+      return;
+    }
+
     if (this.slowMoTimer > 0) {
       this.slowMoTimer -= rawDt;
       this.timeScale = this.slowMoTimer > 0 ? 0.32 : 1.0;
@@ -813,7 +947,7 @@ export class RumbleGame {
       }
     }
 
-    audio.isIntense = this.fighters.some((f) => !f.isFainted && (f.ultimateUnlocked || f.hp / f.maxHp <= 0.25));
+    this.syncBattleMusicIntensity();
 
     for (let i = 0; i < this.fighters.length; i++) {
       const f = this.fighters[i];
@@ -1186,12 +1320,16 @@ export class RumbleGame {
       knockX: proj.knockX || 260,
       knockY: proj.knockY || -130,
       hitstun: proj.hitstun || 0.2,
+      poiseDamage: proj.poiseDamage || 1,
       burn: proj.burn || 0,
       slow: proj.slow || 0,
       homing: proj.homing || 0,
       shuriken: Boolean(proj.shuriken),
+      isUltimateShot: Boolean(proj.isUltimateShot),
+      ultPayload: proj.ultPayload || null,
       waveSign: proj.waveSign || 0,
       explodeRadius: proj.explodeRadius || 0,
+      trail: [],
       age: 0,
       life: proj.life || 1.5,
     });
@@ -1206,6 +1344,10 @@ export class RumbleGame {
         this.projectiles.splice(i, 1);
         continue;
       }
+
+      if (!p.trail) p.trail = [];
+      p.trail.push({ x: p.x, y: p.y });
+      if (p.trail.length > 7) p.trail.shift();
 
       if (p.gravity) p.vy += p.gravity * dt;
       if (p.waveSign) p.y += Math.cos(p.age * 16) * p.waveSign * 210 * dt;
@@ -1248,6 +1390,28 @@ export class RumbleGame {
       }
 
       if (hitTarget) {
+        if (p.isUltimateShot) {
+          if (hitTarget.invulnTimer <= 0) {
+            const payload = p.ultPayload || {
+              damage: p.damage,
+              category: p.category,
+              knockX: p.knockX,
+              knockY: p.knockY,
+              hitstun: p.hitstun,
+              heavy: true,
+              poiseDamage: 4,
+              burn: p.burn,
+              type: p.owner.data.type,
+            };
+            if (hitTarget.guarding) {
+              this.applyAttackHit(p.owner, hitTarget, payload);
+            } else {
+              this.triggerUltHitCutscene(p.owner, hitTarget, payload);
+            }
+            this.projectiles.splice(i, 1);
+          }
+          continue;
+        }
         if (p.explodeRadius) {
           this.detonateProjectile(p);
         } else {
@@ -1257,7 +1421,8 @@ export class RumbleGame {
             knockX: p.knockX,
             knockY: p.knockY,
             hitstun: p.hitstun,
-            heavy: p.damage >= 80,
+            heavy: p.damage >= 80 || (p.poiseDamage || 1) >= 4,
+            poiseDamage: p.poiseDamage || 1,
             burn: p.burn,
             slow: p.slow,
             type: p.owner.data.type,
@@ -1459,7 +1624,15 @@ export class RumbleGame {
     this.renderer3D.updateAndRender(dt, this);
 
     const ctx = this.overlayCtx;
-    this.vfx.renderOverlay2D(ctx, ARENA_WIDTH, ARENA_HEIGHT, this.fighters, this.renderer3D.fighterNodes, this.projectiles);
+    this.vfx.renderOverlay2D(
+      ctx,
+      ARENA_WIDTH,
+      ARENA_HEIGHT,
+      this.fighters,
+      this.renderer3D.fighterNodes,
+      this.projectiles,
+      this.activeCutscene
+    );
 
     if (this.statusNotice) {
       ctx.save();

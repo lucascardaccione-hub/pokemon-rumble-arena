@@ -3,8 +3,8 @@
 // - Soporte completo de Joystick USB/Bluetooth (Xbox, PlayStation, Switch, genéricos)
 // - Mapeo libre botón por botón y eje/stick por acción tanto en Teclado como en Joystick (J1 y J2).
 
-const STORAGE_KEY = 'pokemon_rumble_controls_v5';
-const LEGACY_STORAGE_KEY = 'pokemon_rumble_controls_v4';
+const STORAGE_KEY = 'pokemon_rumble_controls_v6';
+const LEGACY_STORAGE_KEYS = ['pokemon_rumble_controls_v5', 'pokemon_rumble_controls_v4'];
 
 export const PRESET_ARROWS = {
   up: 'ArrowUp',
@@ -14,6 +14,7 @@ export const PRESET_ARROWS = {
   physical: 'KeyX',
   special: 'KeyZ',
   guard: 'KeyC',
+  grab: 'KeyV',
   ultimate: 'Space',
 };
 
@@ -23,8 +24,9 @@ export const PRESET_WASD = {
   left: 'KeyA',
   right: 'KeyD',
   physical: 'KeyC',
-  special: 'KeyV',
+  special: 'KeyF',
   guard: 'KeyB',
+  grab: 'KeyV',
   ultimate: 'KeyN',
 };
 
@@ -36,29 +38,32 @@ export const DEFAULT_P2 = {
   physical: 'KeyU',
   special: 'KeyO',
   guard: 'KeyP',
+  grab: 'KeyH',
   ultimate: 'Enter',
 };
 
 export const DEFAULT_GAMEPAD = {
-  up: { type: 'button', index: 0 }, // A / ✕ (también acepta D-Pad ↑ / Stick ↑ por defecto)
-  down: { type: 'button', index: 13 }, // D-Pad ↓ (también acepta Stick ↓ por defecto)
-  left: { type: 'button', index: 14 }, // D-Pad ← (también acepta Stick ← por defecto)
-  right: { type: 'button', index: 15 }, // D-Pad → (también acepta Stick → por defecto)
+  up: { type: 'button', index: 0 }, // A / ✕
+  down: { type: 'button', index: 13 }, // D-Pad ↓
+  left: { type: 'button', index: 14 }, // D-Pad ←
+  right: { type: 'button', index: 15 }, // D-Pad →
   physical: { type: 'button', index: 2 }, // X / □
   special: { type: 'button', index: 1 }, // B / ○
   guard: { type: 'button', index: 4 }, // LB / L1
+  grab: { type: 'button', index: 3 }, // Y / △
   ultimate: { type: 'button', index: 5 }, // RB / R1
 };
 
 export const ACTION_LABELS = [
   { action: 'up', label: 'Saltar / Arriba' },
-  { action: 'down', label: 'Agacharse / Bajar plataforma' },
-  { action: 'left', label: 'Mover Izquierda (2x = Dash)' },
-  { action: 'right', label: 'Mover Derecha (2x = Dash)' },
-  { action: 'physical', label: 'Ataque Físico (Golpear)' },
-  { action: 'special', label: 'Ataque Especial (A distancia)' },
-  { action: 'guard', label: 'Cubrirse (Escudo / Bloqueo)' },
-  { action: 'ultimate', label: 'Ultimate (Ataque más fuerte • 1/4 HP)' },
+  { action: 'down', label: 'Agacharse / Bajar' },
+  { action: 'left', label: 'Izquierda (2x = Dash)' },
+  { action: 'right', label: 'Derecha (2x = Dash)' },
+  { action: 'physical', label: 'Físico (Mantener = Cargar)' },
+  { action: 'special', label: 'Especial (Mantener = Cargar)' },
+  { action: 'guard', label: 'Cubrirse (Escudo)' },
+  { action: 'grab', label: 'Agarrar y Revolear (Mantener)' },
+  { action: 'ultimate', label: 'Ultimate (a 1/4 HP)' },
 ];
 
 export function cloneGamepadMap(mapObj) {
@@ -159,8 +164,8 @@ export class InputManager {
     this.gamepadListeners = new Set();
 
     this.buffers = [
-      { jump: 0, physical: 0, special: 0, ultimate: 0, dashDir: 0, dashBuffer: 0 },
-      { jump: 0, physical: 0, special: 0, ultimate: 0, dashDir: 0, dashBuffer: 0 },
+      { jump: 0, physical: 0, special: 0, grab: 0, ultimate: 0, dashDir: 0, dashBuffer: 0 },
+      { jump: 0, physical: 0, special: 0, grab: 0, ultimate: 0, dashDir: 0, dashBuffer: 0 },
     ];
     this.lastTapTime = [
       { left: -1, right: -1 },
@@ -241,13 +246,35 @@ export class InputManager {
 
   loadControls() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+      let raw = localStorage.getItem(STORAGE_KEY);
+      let isLegacy = false;
+      if (!raw) {
+        for (const k of LEGACY_STORAGE_KEYS) {
+          raw = localStorage.getItem(k);
+          if (raw) {
+            isLegacy = true;
+            break;
+          }
+        }
+      }
       if (raw) {
         const parsed = JSON.parse(raw);
+        const preset = parsed.preset || 'arrows';
+        const baseP1 = preset === 'wasd' ? PRESET_WASD : PRESET_ARROWS;
+        const p1Merged = { ...baseP1, ...(parsed.p1 || {}) };
+        if (isLegacy) {
+          if (preset === 'arrows' && (!parsed.p1?.grab || parsed.p1?.grab === 'KeyB')) {
+            p1Merged.grab = 'KeyV';
+          } else if (preset === 'wasd') {
+            p1Merged.special = 'KeyF';
+            p1Merged.guard = 'KeyB';
+            p1Merged.grab = 'KeyV';
+          }
+        }
         return {
-          preset: parsed.preset || 'arrows',
+          preset,
           controls: {
-            p1: { ...PRESET_ARROWS, ...(parsed.p1 || {}) },
+            p1: p1Merged,
             p2: { ...DEFAULT_P2, ...(parsed.p2 || {}) },
           },
           gpControls: {
@@ -450,6 +477,7 @@ export class InputManager {
       if (code === cfg.up) buf.jump = 0.14;
       if (code === cfg.physical) buf.physical = 0.15;
       if (code === cfg.special) buf.special = 0.15;
+      if (code === cfg.grab) buf.grab = 0.16;
       if (code === cfg.ultimate) buf.ultimate = 0.18;
 
       if (code === cfg.left) {
@@ -477,6 +505,7 @@ export class InputManager {
       if (buf.jump > 0) buf.jump = Math.max(0, buf.jump - dt);
       if (buf.physical > 0) buf.physical = Math.max(0, buf.physical - dt);
       if (buf.special > 0) buf.special = Math.max(0, buf.special - dt);
+      if (buf.grab > 0) buf.grab = Math.max(0, buf.grab - dt);
       if (buf.ultimate > 0) buf.ultimate = Math.max(0, buf.ultimate - dt);
       if (buf.dashBuffer > 0) buf.dashBuffer = Math.max(0, buf.dashBuffer - dt);
     }
@@ -502,6 +531,7 @@ export class InputManager {
         if (action === 'up') buf.jump = 0.14;
         if (action === 'physical') buf.physical = 0.15;
         if (action === 'special') buf.special = 0.15;
+        if (action === 'grab') buf.grab = 0.16;
         if (action === 'ultimate') buf.ultimate = 0.18;
         if (action === 'left') {
           if (now - taps.left < 0.25) {
@@ -572,10 +602,12 @@ export class InputManager {
       guardDown: this.keysDown.has(cfg.guard) || (playerIndex === 0 && this.touchDown.has('guard')),
       physicalDown: this.keysDown.has(cfg.physical) || (playerIndex === 0 && this.touchDown.has('physical')),
       specialDown: this.keysDown.has(cfg.special) || (playerIndex === 0 && this.touchDown.has('special')),
+      grabDown: this.keysDown.has(cfg.grab) || (playerIndex === 0 && this.touchDown.has('grab')),
       downPressed: this.justPressed.has(cfg.down) || (playerIndex === 0 && this.touchJustPressed.has('down')),
       jumpBuffered: buf.jump > 0,
       physicalBuffered: buf.physical > 0,
       specialBuffered: buf.special > 0,
+      grabBuffered: buf.grab > 0,
       ultimateBuffered: buf.ultimate > 0,
       dashDir: buf.dashBuffer > 0 ? buf.dashDir : 0,
       consume: (actionName) => this.consumeBuffer(playerIndex, actionName),
@@ -609,6 +641,7 @@ export class InputManager {
         (isDefaultGuard && Boolean(gp.buttons[6]?.pressed || (gp.buttons[6]?.value || 0) > 0.5));
       const gpPhysical = this.evalGamepadBinding(gp, gpCfg.physical, 0.45);
       const gpSpecial = this.evalGamepadBinding(gp, gpCfg.special, 0.45);
+      const gpGrab = this.evalGamepadBinding(gp, gpCfg.grab, 0.45);
       const gpUltimate =
         this.evalGamepadBinding(gp, gpCfg.ultimate, 0.45) ||
         (isDefaultUlt && Boolean(gp.buttons[7]?.pressed || (gp.buttons[7]?.value || 0) > 0.5));
@@ -620,6 +653,7 @@ export class InputManager {
       if (gpGuard) out.guardDown = true;
       if (gpPhysical) out.physicalDown = true;
       if (gpSpecial) out.specialDown = true;
+      if (gpGrab) out.grabDown = true;
 
       // Detección de flanco ascendente (justPressed) para saltos, ataques y doble toque de Dash en Joystick
       if (gpUp && !prev.up) {
@@ -636,6 +670,10 @@ export class InputManager {
       if (gpSpecial && !prev.special) {
         buf.special = 0.15;
         out.specialBuffered = true;
+      }
+      if (gpGrab && !prev.grab) {
+        buf.grab = 0.16;
+        out.grabBuffered = true;
       }
       if (gpUltimate && !prev.ultimate) {
         buf.ultimate = 0.18;
@@ -681,6 +719,7 @@ export class InputManager {
       prev.down = gpDown;
       prev.physical = gpPhysical;
       prev.special = gpSpecial;
+      prev.grab = gpGrab;
       prev.ultimate = gpUltimate;
       prev.dashLeft = dashLeftTrigger;
       prev.dashRight = dashRightTrigger;

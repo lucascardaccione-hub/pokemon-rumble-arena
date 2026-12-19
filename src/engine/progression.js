@@ -5,11 +5,22 @@
 
 import { POKEMON_LINES, getLineById, getPokemonByLineAndStage } from '../data/pokemon.js';
 
-const UNLOCK_STORAGE_KEY = 'pokemon_rumble_daily_unlocks_v2';
+const UNLOCK_STORAGE_KEY = 'pokemon_rumble_daily_unlocks_v3';
+const LEGACY_UNLOCK_KEY = 'pokemon_rumble_daily_unlocks_v2';
 const EVO_STORAGE_KEY = 'pokemon_rumble_evo_progress_v1';
 const NICK_STORAGE_KEY = 'pokemon_rumble_player_nick_v1';
 
 export const DAILY_UNLOCK_LIMIT = 3;
+
+function randomInt(maxExclusive) {
+  if (maxExclusive <= 1) return 0;
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    const arr = new Uint32Array(1);
+    crypto.getRandomValues(arr);
+    return arr[0] % maxExclusive;
+  }
+  return Math.floor(Math.random() * maxExclusive);
+}
 
 function getLocalDayString(date = new Date()) {
   const y = date.getFullYear();
@@ -21,7 +32,7 @@ function getLocalDayString(date = new Date()) {
 function shuffleArray(arr) {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = randomInt(i + 1);
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
@@ -52,34 +63,47 @@ class DailyAndEvolutionProgression {
 
   loadOrInitUnlocks() {
     const allLineIds = POKEMON_LINES.map((l) => l.lineId);
+    let avoidStarter = null;
     try {
-      const raw = localStorage.getItem(UNLOCK_STORAGE_KEY);
+      const rawV3 = localStorage.getItem(UNLOCK_STORAGE_KEY);
+      const rawLegacy = !rawV3 ? localStorage.getItem(LEGACY_UNLOCK_KEY) : null;
+      const raw = rawV3 || rawLegacy;
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed.order) && Array.isArray(parsed.unlockedIds)) {
-          const validOrder = parsed.order
-            .map((id) => getLineById(id)?.lineId)
-            .filter((id, idx, arr) => id && allLineIds.includes(id) && arr.indexOf(id) === idx);
-          const missing = shuffleArray(allLineIds.filter((id) => !validOrder.includes(id)));
-          const fullOrder = [...validOrder, ...missing];
           const unlockedIds = parsed.unlockedIds
             .map((id) => getLineById(id)?.lineId)
             .filter((id, idx, arr) => id && allLineIds.includes(id) && arr.indexOf(id) === idx);
-          if (unlockedIds.length === 0) unlockedIds.push(fullOrder[0]);
-          return {
-            order: fullOrder,
-            unlockedIds,
-            lastPlayDay: parsed.lastPlayDay || getLocalDayString(),
-            unlockedToday: Number(parsed.unlockedToday) || 0,
-            matchesToday: Number(parsed.matchesToday) || 0,
-          };
+
+          // Si venía de v2 estancado con 1 solo Pokémon sin partidas jugadas, re-sortear con azar criptográfico real
+          const keepExisting = Boolean(rawV3) || unlockedIds.length > 1 || Number(parsed.matchesToday) > 0;
+          if (keepExisting) {
+            const validOrder = parsed.order
+              .map((id) => getLineById(id)?.lineId)
+              .filter((id, idx, arr) => id && allLineIds.includes(id) && arr.indexOf(id) === idx);
+            const missing = shuffleArray(allLineIds.filter((id) => !validOrder.includes(id)));
+            const fullOrder = [...validOrder, ...missing];
+            if (unlockedIds.length === 0) unlockedIds.push(fullOrder[0]);
+            const migrated = {
+              order: fullOrder,
+              unlockedIds,
+              lastPlayDay: parsed.lastPlayDay || getLocalDayString(),
+              unlockedToday: Number(parsed.unlockedToday) || 0,
+              matchesToday: Number(parsed.matchesToday) || 0,
+            };
+            if (!rawV3) this.saveUnlocks(migrated);
+            return migrated;
+          } else if (unlockedIds[0]) {
+            avoidStarter = unlockedIds[0];
+          }
         }
       }
     } catch {
       // crear nuevo perfil
     }
 
-    const starterPool = shuffleArray(allLineIds.filter((id) => id !== 'mewtwo'));
+    const candidates = allLineIds.filter((id) => id !== 'mewtwo' && id !== avoidStarter);
+    const starterPool = shuffleArray(candidates.length > 0 ? candidates : allLineIds.filter((id) => id !== 'mewtwo'));
     const starter = starterPool[0];
     const rest = shuffleArray(allLineIds.filter((id) => id !== starter));
 
@@ -147,6 +171,13 @@ class DailyAndEvolutionProgression {
 
   getFirstUnlockedId() {
     return this.state.unlockedIds[0] || this.state.order[0];
+  }
+
+  getRandomUnlockedId() {
+    this.syncWithToday();
+    const list = this.state.unlockedIds;
+    if (!list || list.length === 0) return this.state.order[0];
+    return list[randomInt(list.length)];
   }
 
   getRemainingToday() {

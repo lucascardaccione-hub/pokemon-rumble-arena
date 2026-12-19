@@ -5,6 +5,9 @@ export class AIController {
     this.setDifficulty(difficulty);
     this.decisionTimer = 0;
     this.currentPlan = 'chase';
+    this.wiggleTimer = 0;
+    this.wiggleSide = 1;
+    this.grabReleaseTimer = 0;
   }
 
   setDifficulty(difficulty) {
@@ -13,14 +16,17 @@ export class AIController {
       this.reactionInterval = 0.28;
       this.aggression = 0.42;
       this.guardChance = 0.15;
+      this.wiggleInterval = 0.36;
     } else if (difficulty === 'hard') {
       this.reactionInterval = 0.09;
       this.aggression = 0.88;
       this.guardChance = 0.52;
+      this.wiggleInterval = 0.19;
     } else {
       this.reactionInterval = 0.16;
       this.aggression = 0.68;
       this.guardChance = 0.32;
+      this.wiggleInterval = 0.27;
     }
   }
 
@@ -33,16 +39,40 @@ export class AIController {
       guardDown: false,
       physicalDown: false,
       specialDown: false,
+      grabDown: false,
       downPressed: false,
       jumpBuffered: false,
       physicalBuffered: false,
       specialBuffered: false,
+      grabBuffered: false,
       ultimateBuffered: false,
       dashDir: 0,
       consume: () => true,
     };
 
     if (!rival || !match.canControl) return out;
+
+    // Si la IA fue agarrada con B, mueve Izquierda-Derecha-Izquierda-Derecha para intentar soltarse
+    if (self.grabbedBy) {
+      this.wiggleTimer -= dt;
+      if (this.wiggleTimer <= 0) {
+        this.wiggleTimer = this.wiggleInterval * (0.85 + Math.random() * 0.35);
+        this.wiggleSide = -this.wiggleSide;
+      }
+      if (this.wiggleSide > 0) out.right = true;
+      else out.left = true;
+      return out;
+    }
+
+    // Si la IA agarró al jugador, apunta hacia la pared/arriba y suelta B tras un instante
+    if (self.grabbingTarget) {
+      this.grabReleaseTimer -= dt;
+      if (self.x > 640) out.right = true;
+      else out.left = true;
+      if (Math.random() < 0.35) out.up = true;
+      out.grabDown = this.grabReleaseTimer > 0;
+      return out;
+    }
 
     this.decisionTimer -= dt;
     if (this.decisionTimer <= 0) {
@@ -51,8 +81,15 @@ export class AIController {
     }
 
     if (self.ultimateUnlocked && !self.ultimateUsed) {
-      const dist = Math.hypot(rival.x - self.x, rival.centerY - self.centerY);
-      if (dist < 420 && Math.random() < this.aggression * 0.45) {
+      const isMeleeUlt = self.data.moves?.ultimate?.style === 'melee';
+      const absDx = Math.abs(rival.x - self.x);
+      const absDy = Math.abs(rival.centerY - self.centerY);
+      if (isMeleeUlt) {
+        if (absDx < 74 && absDy < 54 && Math.random() < this.aggression * 0.48) {
+          out.ultimateBuffered = true;
+          return out;
+        }
+      } else if (absDx < 440 && absDy < 64 && Math.random() < this.aggression * 0.42) {
         out.ultimateBuffered = true;
         return out;
       }
@@ -119,6 +156,12 @@ export class AIController {
     const rivalAbsDy = Math.abs(rival.centerY - self.centerY);
 
     if (rivalAbsDx < 85 && rivalAbsDy < 68) {
+      if (rival.guarding && rivalAbsDx < 58 && self.grabCooldown <= 0 && Math.random() < this.aggression * 0.35) {
+        out.grabDown = true;
+        out.grabBuffered = true;
+        this.grabReleaseTimer = 0.32;
+        return out;
+      }
       if (rival.attackAnimTimer > 0 && self.onGround && Math.random() < this.guardChance * 0.5) {
         out.guardDown = true;
         return out;

@@ -1811,8 +1811,8 @@ kbd {
   right: 14px;
   bottom: 14px;
   display: grid;
-  grid-template-columns: repeat(2, 56px);
-  gap: 8px;
+  grid-template-columns: repeat(3, 52px);
+  gap: 7px;
   pointer-events: auto;
 }
 
@@ -1855,6 +1855,11 @@ kbd {
 
 .touch-btn.act-spec {
   border-color: rgba(56, 189, 248, 0.75);
+}
+
+.touch-btn.act-grab {
+  border-color: rgba(192, 132, 252, 0.8);
+  color: #e9d5ff;
 }
 
 @media (max-width: 1020px) {

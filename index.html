@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#060913" />
-    <title>Pokémon Rumble 2.5D — Combate Pixel-Art Frenético</title>
+    <title>Poke-BattleArena</title>
     <script type="importmap">
       {
         "imports": {
@@ -16,36 +16,35 @@
   </head>
   <body>
     <div id="app">
-      <!-- Barra superior global -->
+      <!-- Barra superior global minimalista -->
       <header class="topbar">
         <div class="brand-mini" id="btnHomeLogo" title="Volver al menú principal">
           <span class="pokeball-dot"></span>
-          <span>POKÉMON <strong>RUMBLE 2.5D</strong></span>
+          <span>POKE-<strong>BATTLEARENA</strong></span>
         </div>
         <div class="topbar-actions">
-          <button id="btnTouchToggle" class="pill-btn" type="button" title="Mostrar controles táctiles para celular">
-            📱 Táctil: AUTO
+          <button id="btnTouchToggle" class="pill-btn" type="button" title="Mostrar controles táctiles">
+            📱 Táctil
           </button>
-          <button id="btnGamepadTop" class="pill-btn gp-pill" type="button" title="Configurar botones del Joystick">
-            🎮 Joystick: Listo
+          <button id="btnGamepadTop" class="pill-btn gp-pill" type="button" title="Configurar Joystick">
+            🎮 Mando
           </button>
-          <button id="btnToggleMusic" class="pill-btn active" type="button">🎵 Música: ON</button>
-          <button id="btnToggleSfx" class="pill-btn active" type="button">🔊 Efectos: ON</button>
+          <button id="btnToggleMusic" class="pill-btn active" type="button" title="Activar/Desactivar Música">🎵</button>
+          <button id="btnToggleSfx" class="pill-btn active" type="button" title="Activar/Desactivar Efectos">🔊</button>
           <button id="btnOpenControls" class="pill-btn highlight-btn" type="button">⚙️ Controles</button>
         </div>
       </header>
 
-      <!-- PANTALLA 1: MENÚ PRINCIPAL -->
+      <!-- PANTALLA 1: MENÚ PRINCIPAL SIMPLIFICADO -->
       <section id="screenTitle" class="screen active">
         <div class="hero-wrap">
-          <div class="hero-badge">⚡ SPRITES PIXEL-ART 2D + CÁMARA 2.5D MULTICAPA ⚡</div>
+          <div class="hero-badge">⚡ COMBATE POKÉMON 2.5D ⚡</div>
           <h1 class="hero-title">
-            <span class="title-poke">POKÉMON</span>
-            <span class="title-rumble">RUMBLE ARENA 2.5D</span>
+            <span class="title-poke">POKE-</span>
+            <span class="title-rumble">BATTLEARENA</span>
           </h1>
           <p class="hero-sub">
-            Combates tácticos en <strong>arenas 2.5D</strong> con <strong>16 líneas evolutivas GBA</strong>:
-            empiezas en <strong>Fase Básica</strong> y evolucionas jugando. Desbloquea hasta <strong>3 Pokémon por día</strong> jugando combates, o crea <strong>Salas Online 2v2 / 3v3</strong>.
+            16 líneas evolutivas • Estadios dinámicos por Tipo • Salas Online 1v1, 2v2 y 3v3
           </p>
 
           <div class="hero-showcase-pixel" id="heroShowcase"></div>
@@ -53,32 +52,32 @@
           <div class="mode-grid">
             <button class="mode-card featured" data-mode="arcade" type="button">
               <span class="mode-icon">🏆</span>
-              <span class="mode-name">MODO ARCADE</span>
-              <span class="mode-desc">Supera 5 estadios seguidos hasta el Jefe Final Mewtwo.</span>
+              <span class="mode-name">ARCADE</span>
+              <span class="mode-desc">5 combates + Jefe Final</span>
             </button>
 
             <button class="mode-card online-card" data-mode="online" type="button">
               <span class="mode-icon">🌐</span>
-              <span class="mode-name">SALA ONLINE (1v1 / 2v2 / 3v3)</span>
-              <span class="mode-desc">Crea una sala, invita con un link y pelea en equipos online.</span>
+              <span class="mode-name">ONLINE</span>
+              <span class="mode-desc">Salas 1v1 • 2v2 • 3v3</span>
             </button>
 
             <button class="mode-card" data-mode="cpu" type="button">
               <span class="mode-icon">⚔️</span>
-              <span class="mode-name">1J VS CPU</span>
-              <span class="mode-desc">Combate libre 1v1, 2v2 o 3v3 eligiendo Pokémon y estadio.</span>
+              <span class="mode-name">VS CPU</span>
+              <span class="mode-desc">Combate libre rápido</span>
             </button>
 
             <button class="mode-card" data-mode="pvp" type="button">
               <span class="mode-icon">🎮</span>
-              <span class="mode-name">1J VS 2J LOCAL</span>
-              <span class="mode-desc">Dos jugadores en la misma PC con teclado o joysticks.</span>
+              <span class="mode-name">2J LOCAL</span>
+              <span class="mode-desc">Teclado o 2 Mandos</span>
             </button>
 
             <button class="mode-card" data-mode="spectate" type="button">
               <span class="mode-icon">🍿</span>
               <span class="mode-name">CPU VS CPU</span>
-              <span class="mode-desc">Batalla automática 1v1, 2v2 o 3v3 entre IAs.</span>
+              <span class="mode-desc">Simulación automática</span>
             </button>
           </div>
         </div>
@@ -90,8 +89,8 @@
           <div class="select-header">
             <button id="btnBackToTitle" class="ghost-btn" type="button">← Modos</button>
             <div class="select-title-block">
-              <span id="selectModeBadge" class="mini-tag">1J VS CPU</span>
-              <h2>ELIGE POKÉMON Y ESTADIO</h2>
+              <span id="selectModeBadge" class="mini-tag">VS CPU</span>
+              <h2>SELECCIÓN</h2>
             </div>
             <div class="match-options">
               <label class="opt-item" id="optTeamSizeWrap">
@@ -152,10 +151,10 @@
             <!-- Centro: Roster Pixel-Art y Estadios -->
             <div class="center-selector">
               <div class="selector-bar">
-                <span class="picking-indicator" id="pickingLabel">Seleccionando para: <strong>JUGADOR 1</strong></span>
+                <span class="picking-indicator" id="pickingLabel">Turno: <strong>J1</strong></span>
                 <div class="slot-switch-btns">
-                  <button id="btnPickForP1" class="slot-tab active" type="button">Elegir J1</button>
-                  <button id="btnPickForP2" class="slot-tab" type="button">Elegir J2 / Rival</button>
+                  <button id="btnPickForP1" class="slot-tab active" type="button">J1</button>
+                  <button id="btnPickForP2" class="slot-tab" type="button">Rival</button>
                   <button id="btnRandomFighters" class="slot-tab rand" type="button">🎲 Azar</button>
                 </div>
               </div>
@@ -168,8 +167,8 @@
 
               <div class="stage-section" id="stageSection">
                 <div class="stage-header-bar">
-                  <h3>🏟️ SELECCIONA EL ESTADIO 2.5D</h3>
-                  <button id="btnRandomStage" class="slot-tab rand" type="button">🎲 Estadio al Azar</button>
+                  <h3>🏟️ ESTADIO</h3>
+                  <button id="btnRandomStage" class="slot-tab rand" type="button">🎲 Azar</button>
                 </div>
                 <div id="stageGrid" class="stage-grid"></div>
               </div>
@@ -279,7 +278,7 @@
           <div class="skills-dock" id="skillsDock">
             <div class="skill-chip">
               <kbd id="dockMoveKeys">← ↑ ↓ →</kbd>
-              <span>Mover / Saltar</span>
+              <span>Mover</span>
             </div>
             <div class="skill-chip">
               <kbd id="dockPhysKey">X</kbd>
@@ -290,12 +289,16 @@
               <span id="lblSpec">Especial</span>
             </div>
             <div class="skill-chip">
+              <kbd id="dockGrabKey">V</kbd>
+              <span>Agarrar</span>
+            </div>
+            <div class="skill-chip">
               <kbd id="dockGuardKey">C</kbd>
-              <span>Cubrirse</span>
+              <span>Escudo</span>
             </div>
             <div class="skill-chip ult-chip" id="chipUlt">
               <kbd id="dockUltKey">Espacio</kbd>
-              <span id="lblUlt">Ultimate (1/4 HP)</span>
+              <span id="lblUlt">Ultimate</span>
             </div>
           </div>
 
@@ -310,10 +313,11 @@
               </div>
             </div>
             <div class="touch-actions">
-              <button class="touch-btn act-guard" data-touch="guard" type="button">🛡️<span>Cubrir</span></button>
+              <button class="touch-btn act-grab" data-touch="grab" type="button">V<span>Agarre</span></button>
+              <button class="touch-btn act-guard" data-touch="guard" type="button">🛡️<span>Escudo</span></button>
+              <button class="touch-btn act-ult" data-touch="ultimate" type="button">★<span>Ulti</span></button>
               <button class="touch-btn act-spec" data-touch="special" type="button">Z<span>Esp.</span></button>
               <button class="touch-btn act-phys" data-touch="physical" type="button">X<span>Golpe</span></button>
-              <button class="touch-btn act-ult" data-touch="ultimate" type="button">★<span>Ulti</span></button>
             </div>
           </div>
         </div>
@@ -362,45 +366,43 @@
       </div>
 
       <!-- MODAL: BIENVENIDA Y ELECCIÓN RÁPIDA DE CONTROLES -->
-      <div id="modalWelcome" class="modal-backdrop">
+      <div id="modalWelcome" class="modal-backdrop hidden">
         <div class="modal-card welcome-modal">
-          <div class="victory-tag">⚡ BIENVENIDO A POKÉMON RUMBLE 2.5D ⚡</div>
-          <h2>CONTROLES DEL COMBATE</h2>
+          <div class="victory-tag">⚡ POKE-BATTLEARENA ⚡</div>
+          <h2>ELIGE TUS CONTROLES</h2>
           <p class="modal-sub">
-            Elige cómo quieres jugar antes de empezar (puedes cambiarlo cuando quieras desde arriba):
+            Mantén <kbd>X</kbd>/<kbd>Z</kbd> para cargar o <kbd>V</kbd> + flecha para agarrar y revolear (libérate con <kbd>← → ← →</kbd>):
           </p>
 
           <div class="preset-grid">
             <button id="btnPresetArrows" class="preset-card active" type="button">
-              <span class="preset-title">🎯 Clásico con Flechas (Recomendado)</span>
+              <span class="preset-title">🎯 Flechas (Recomendado)</span>
               <div class="preset-keys">
-                <span><kbd>← ↑ ↓ →</kbd> Mover y Saltar</span>
-                <span><kbd>X</kbd> Ataque Físico</span>
-                <span><kbd>Z</kbd> Ataque Especial (Empuja)</span>
-                <span><kbd>C</kbd> Cubrirse</span>
-                <span><kbd>Espacio</kbd> Ultimate (a 1/4 HP)</span>
+                <span><kbd>← ↑ ↓ →</kbd> Mover / Saltar</span>
+                <span><kbd>X</kbd> Físico • <kbd>Z</kbd> Especial</span>
+                <span><kbd>V</kbd> Agarrar y Revolear</span>
+                <span><kbd>C</kbd> Escudo • <kbd>Espacio</kbd> Ultimate</span>
               </div>
             </button>
 
             <button id="btnPresetWasd" class="preset-card" type="button">
-              <span class="preset-title">⌨️ Estilo WASD + C, V, B, N</span>
+              <span class="preset-title">⌨️ Estilo WASD</span>
               <div class="preset-keys">
-                <span><kbd>W A S D</kbd> Mover y Saltar</span>
-                <span><kbd>C</kbd> Ataque Físico</span>
-                <span><kbd>V</kbd> Ataque Especial (Empuja)</span>
-                <span><kbd>B</kbd> Cubrirse</span>
-                <span><kbd>N</kbd> Ultimate (a 1/4 HP)</span>
+                <span><kbd>W A S D</kbd> Mover / Saltar</span>
+                <span><kbd>C</kbd> Físico • <kbd>F</kbd> Especial</span>
+                <span><kbd>V</kbd> Agarrar y Revolear</span>
+                <span><kbd>B</kbd> Escudo • <kbd>N</kbd> Ultimate</span>
               </div>
             </button>
           </div>
 
           <div class="joystick-welcome-note" id="welcomeGamepadNote">
-            🎮 <strong>Soporte completo de Joystick / Gamepad:</strong> Conecta cualquier mando USB o Bluetooth para jugar al instante y mapear cada botón o stick como quieras.
+            🎮 Compatible con PC, Celular táctil y cualquier Joystick USB/Bluetooth.
           </div>
 
           <div class="welcome-actions">
-            <button id="btnWelcomeCustom" class="secondary-btn" type="button">⚙️ Mapear Teclado / 🎮 Joystick</button>
-            <button id="btnWelcomePlay" class="primary-btn" type="button">▶ ¡Listo, a Jugar!</button>
+            <button id="btnWelcomeCustom" class="secondary-btn" type="button">⚙️ Personalizar</button>
+            <button id="btnWelcomePlay" class="primary-btn" type="button">▶ ¡Jugar!</button>
           </div>
         </div>
       </div>
@@ -507,9 +509,9 @@
         <div class="modal-card controls-modal">
           <h2>⚙️ CONFIGURAR TECLADO Y 🎮 JOYSTICK</h2>
           <div class="preset-bar-inline">
-            <span>Presets Teclado J1:</span>
-            <button id="btnInlineArrows" class="slot-tab" type="button">Flechas + X, Z, C, Espacio</button>
-            <button id="btnInlineWasd" class="slot-tab" type="button">WASD + C, V, B, N</button>
+            <span>Presets J1:</span>
+            <button id="btnInlineArrows" class="slot-tab" type="button">Flechas + X, Z, C, V, Espacio</button>
+            <button id="btnInlineWasd" class="slot-tab" type="button">WASD + C, F, V, B, N</button>
           </div>
           <div class="gamepad-detect-bar" id="controlsGamepadBanner">
             🎮 Conecta un Joystick USB/Bluetooth y pulsa un botón para detectarlo. Puedes mapear libremente botones, gatillos, cruceta o sticks.
