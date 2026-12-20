@@ -575,144 +575,302 @@ export class ThreeArenaRenderer {
     const lineMat = new THREE.MeshBasicMaterial({
       color: 0xf8fafc,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.72,
     });
     const accentMat = new THREE.MeshBasicMaterial({
       color: accentCol,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.85,
       side: THREE.DoubleSide,
     });
 
+    // Anillo luminoso elemental rodeando toda la cancha (estilo Pokémon Championship Arena)
+    const courtBorder = new THREE.Mesh(
+      new THREE.RingGeometry(10.6, 10.95, 64),
+      new THREE.MeshBasicMaterial({
+        color: accentCol,
+        transparent: true,
+        opacity: 0.55,
+        side: THREE.DoubleSide,
+      })
+    );
+    courtBorder.rotation.x = -Math.PI / 2;
+    courtBorder.scale.set(1.06, 0.24, 1);
+    courtBorder.position.set(0, 0.02, 0);
+    this.stageGroup.add(courtBorder);
+
     // Líneas perimetrales de cancha Pokémon oficial
-    const topLine = new THREE.Mesh(new THREE.PlaneGeometry(21.6, 0.09), lineMat);
+    const topLine = new THREE.Mesh(new THREE.PlaneGeometry(21.6, 0.1), lineMat);
     topLine.rotation.x = -Math.PI / 2;
-    topLine.position.set(0, 0.022, -1.28);
+    topLine.position.set(0, 0.022, -1.26);
     this.stageGroup.add(topLine);
 
-    const botLine = new THREE.Mesh(new THREE.PlaneGeometry(21.6, 0.09), lineMat);
+    const botLine = new THREE.Mesh(new THREE.PlaneGeometry(21.6, 0.1), lineMat);
     botLine.rotation.x = -Math.PI / 2;
-    botLine.position.set(0, 0.022, 1.28);
+    botLine.position.set(0, 0.022, 1.26);
     this.stageGroup.add(botLine);
 
-    // Línea divisoria central
-    const midLine = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 2.56), lineMat);
+    const midLine = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 2.52), lineMat);
     midLine.rotation.x = -Math.PI / 2;
     midLine.position.set(0, 0.022, 0);
     this.stageGroup.add(midLine);
 
-    // Emblema Pokébola central (semicírculo superior del color del estadio + semicírculo inferior blanco)
-    const upperHalf = new THREE.Mesh(
-      new THREE.RingGeometry(0.52, 1.48, 36, 1, 0, Math.PI),
-      accentMat
+    // Emblema Pokébola bicolor central (mitad superior elemental, mitad inferior blanca)
+    const upperFill = new THREE.Mesh(
+      new THREE.CircleGeometry(1.46, 36, 0, Math.PI),
+      new THREE.MeshBasicMaterial({ color: accentCol, transparent: true, opacity: 0.58 })
     );
-    upperHalf.rotation.x = -Math.PI / 2;
-    upperHalf.position.set(0, 0.024, 0);
-    this.stageGroup.add(upperHalf);
+    upperFill.rotation.x = -Math.PI / 2;
+    upperFill.position.set(0, 0.023, 0);
+    this.stageGroup.add(upperFill);
 
-    const lowerHalf = new THREE.Mesh(
-      new THREE.RingGeometry(0.52, 1.48, 36, 1, Math.PI, Math.PI),
-      lineMat
+    const lowerFill = new THREE.Mesh(
+      new THREE.CircleGeometry(1.46, 36, Math.PI, Math.PI),
+      new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.48 })
     );
-    lowerHalf.rotation.x = -Math.PI / 2;
-    lowerHalf.position.set(0, 0.024, 0);
-    this.stageGroup.add(lowerHalf);
+    lowerFill.rotation.x = -Math.PI / 2;
+    lowerFill.position.set(0, 0.023, 0);
+    this.stageGroup.add(lowerFill);
 
-    const centerBtn = new THREE.Mesh(new THREE.CircleGeometry(0.32, 24), accentMat);
+    const outerRing = new THREE.Mesh(new THREE.RingGeometry(1.42, 1.56, 36), lineMat);
+    outerRing.rotation.x = -Math.PI / 2;
+    outerRing.position.set(0, 0.025, 0);
+    this.stageGroup.add(outerRing);
+
+    const centerBtn = new THREE.Mesh(new THREE.CircleGeometry(0.36, 24), lineMat);
     centerBtn.rotation.x = -Math.PI / 2;
     centerBtn.position.set(0, 0.026, 0);
     this.stageGroup.add(centerBtn);
 
-    // Cajas laterales de Entrenador (Izquierda y Derecha)
-    [-9.2, 9.2].forEach((bx) => {
-      const boxRing = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.86, 4), accentMat);
-      boxRing.rotation.x = -Math.PI / 2;
-      boxRing.rotation.z = Math.PI / 4;
-      boxRing.position.set(bx, 0.023, 0);
-      this.stageGroup.add(boxRing);
+    // Podios 3D de Entrenador en los extremos izquierdo y derecho
+    [-11.3, 11.3].forEach((px, idx) => {
+      const podium = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 0.45, 2.2),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 })
+      );
+      podium.position.set(px, 0.22, -0.4);
+      this.stageGroup.add(podium);
+
+      const trim = new THREE.Mesh(
+        new THREE.BoxGeometry(1.46, 0.1, 2.26),
+        new THREE.MeshBasicMaterial({ color: idx === 0 ? 0x38bdf8 : 0xf43f5e })
+      );
+      trim.position.set(px, 0.45, -0.4);
+      this.stageGroup.add(trim);
     });
+  }
+
+  getJumbotronScreenTexture(stage) {
+    const key = `jumbo_${stage.id}`;
+    if (this.stageTexCache.has(key)) return this.stageTexCache.get(key);
+
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    const grad = ctx.createLinearGradient(0, 0, 512, 256);
+    grad.addColorStop(0, '#0b1d45');
+    grad.addColorStop(0.5, '#090d1f');
+    grad.addColorStop(1, '#3b0c24');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 256);
+
+    ctx.strokeStyle = stage.accent || '#38bdf8';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(8, 8, 496, 240);
+
+    // Dos Pokébolas laterales
+    [82, 430].forEach((bx, idx) => {
+      ctx.fillStyle = idx === 0 ? '#38bdf8' : '#f43f5e';
+      ctx.beginPath();
+      ctx.arc(bx, 118, 42, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(bx, 118, 42, 0, Math.PI);
+      ctx.fill();
+      ctx.strokeStyle = '#090d1a';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(bx - 42, 118);
+      ctx.lineTo(bx + 42, 118);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(bx, 118, 12, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    ctx.textAlign = 'center';
+    ctx.font = '900 22px "Segoe UI", system-ui, sans-serif';
+    ctx.fillStyle = '#fde047';
+    ctx.fillText('POKE-BATTLEARENA', 256, 56);
+
+    ctx.font = '800 18px "Segoe UI", system-ui, sans-serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(stage.name.toUpperCase(), 256, 94);
+
+    ctx.font = '900 42px "Segoe UI", system-ui, sans-serif';
+    ctx.fillStyle = stage.accent || '#38bdf8';
+    ctx.fillText('VS', 256, 152);
+
+    ctx.font = '800 15px "Segoe UI", system-ui, sans-serif';
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText(stage.badge || 'LIGA OFICIAL', 256, 205);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.stageTexCache.set(key, tex);
+    return tex;
+  }
+
+  getCrowdTexture(stage) {
+    const key = `crowd_${stage.id}`;
+    if (this.stageTexCache.has(key)) return this.stageTexCache.get(key);
+
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#0c1428';
+    ctx.fillRect(0, 0, 512, 256);
+
+    const palette = ['#38bdf8', '#facc15', '#f43f5e', '#e2e8f0', stage.accent || '#38bdf8', '#a855f7'];
+    for (let row = 0; row < 12; row++) {
+      const y = 14 + row * 20;
+      ctx.fillStyle = row % 2 === 0 ? 'rgba(30, 41, 59, 0.7)' : 'rgba(15, 23, 42, 0.85)';
+      ctx.fillRect(0, y - 6, 512, 16);
+      for (let x = 8; x < 508; x += 14) {
+        if (x % 126 < 14) continue; // pasillos de escalera en las gradas
+        ctx.fillStyle = palette[(row * 7 + x) % palette.length];
+        ctx.beginPath();
+        ctx.arc(x + (row % 2) * 4, y, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.repeat.set(3, 1);
+    this.stageTexCache.set(key, tex);
+    return tex;
   }
 
   buildDynamicStadiumBackdrop(stage) {
     const accentCol = new THREE.Color(stage.accent || '#38bdf8');
 
-    // Pantalla Gigante / Jumbotron Holográfico de Liga Pokémon en el fondo medio (z = -10.8)
+    // Jumbotron Central Suspendido estilo Pokémon Championship Arena
     const jumboGroup = new THREE.Group();
-    jumboGroup.position.set(0, 7.3, -10.8);
+    jumboGroup.position.set(0, 8.9, -7.2);
 
     const frame = new THREE.Mesh(
-      new THREE.BoxGeometry(8.6, 3.1, 0.35),
-      new THREE.MeshStandardMaterial({ color: 0x090d1a, metalness: 0.8, roughness: 0.25 })
+      new THREE.BoxGeometry(7.8, 3.2, 0.45),
+      new THREE.MeshStandardMaterial({ color: 0x090d1a, metalness: 0.82, roughness: 0.25 })
     );
     jumboGroup.add(frame);
 
-    const screenBorder = new THREE.Mesh(
-      new THREE.BoxGeometry(8.8, 3.26, 0.22),
-      new THREE.MeshBasicMaterial({ color: accentCol, transparent: true, opacity: 0.65 })
-    );
-    screenBorder.position.z = -0.08;
-    jumboGroup.add(screenBorder);
+    const screenMat = new THREE.MeshBasicMaterial({ map: this.getJumbotronScreenTexture(stage) });
+    const screenPlane = new THREE.Mesh(new THREE.PlaneGeometry(7.35, 2.85), screenMat);
+    screenPlane.position.z = 0.25;
+    jumboGroup.add(screenPlane);
 
-    // Pokébola holográfica animada en el centro del Jumbotron
-    const crestRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.78, 0.09, 10, 32),
-      new THREE.MeshBasicMaterial({ color: accentCol })
+    const borderTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(8.05, 3.42, 0.26),
+      new THREE.MeshBasicMaterial({ color: accentCol, transparent: true, opacity: 0.72 })
     );
-    crestRing.position.z = 0.22;
-    jumboGroup.add(crestRing);
+    borderTrim.position.z = -0.06;
+    jumboGroup.add(borderTrim);
 
-    const crestCore = new THREE.Mesh(
-      new THREE.CircleGeometry(0.28, 20),
-      new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    // Cables / soportes superiores del Jumbotron
+    [-2.8, 2.8].forEach((sx) => {
+      const strut = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.1, 0.1, 5.5, 8),
+        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8 })
+      );
+      strut.position.set(sx, 4.1, 0);
+      jumboGroup.add(strut);
+    });
+    this.stageGroup.add(jumboGroup);
+
+    // Emblemas Pokébola luminosos gigantes en los arcos del techo (como el Estadio Oficial)
+    this.stageProps.roofCrests = [];
+    [-10.5, 10.5].forEach((rx) => {
+      const crest = new THREE.Group();
+      crest.position.set(rx, 9.8, -13.2);
+
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(1.85, 0.18, 12, 32),
+        new THREE.MeshBasicMaterial({ color: accentCol, transparent: true, opacity: 0.82 })
+      );
+      crest.add(ring);
+
+      const bar = new THREE.Mesh(
+        new THREE.BoxGeometry(3.4, 0.22, 0.15),
+        new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.85 })
+      );
+      crest.add(bar);
+
+      const center = new THREE.Mesh(
+        new THREE.CircleGeometry(0.55, 20),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      );
+      center.position.z = 0.08;
+      crest.add(center);
+
+      this.stageGroup.add(crest);
+      this.stageProps.roofCrests.push(crest);
+    });
+
+    // Túnel central de entrada de Entrenadores al fondo de la pista
+    const tunnelArch = new THREE.Mesh(
+      new THREE.TorusGeometry(1.6, 0.26, 12, 24, Math.PI),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 })
     );
-    crestCore.position.z = 0.23;
-    jumboGroup.add(crestCore);
-    this.stageProps.jumboCrest = crestRing;
+    tunnelArch.position.set(0, 0.2, -10.8);
+    this.stageGroup.add(tunnelArch);
 
-    // Barras ecualizadoras de energía a ambos lados de la pantalla gigante
+    const tunnelGlow = new THREE.Mesh(
+      new THREE.CircleGeometry(1.45, 24, 0, Math.PI),
+      new THREE.MeshBasicMaterial({ color: accentCol, transparent: true, opacity: 0.42 })
+    );
+    tunnelGlow.position.set(0, 0.2, -10.85);
+    this.stageGroup.add(tunnelGlow);
+
+    // Barras LED ecualizadoras sobre el borde del estadio
     this.stageProps.jumboBars = [];
     for (let side = -1; side <= 1; side += 2) {
       for (let b = 0; b < 4; b++) {
         const barMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(0.36, 1.4, 0.08),
+          new THREE.BoxGeometry(0.32, 1.1, 0.12),
           new THREE.MeshBasicMaterial({
             color: b % 2 === 0 ? accentCol : new THREE.Color(0xfde047),
             transparent: true,
-            opacity: 0.82,
+            opacity: 0.85,
           })
         );
-        barMesh.position.set(side * (1.7 + b * 0.56), 0, 0.22);
-        jumboGroup.add(barMesh);
+        barMesh.position.set(side * (4.6 + b * 0.52), 8.9, -7.1);
+        this.stageGroup.add(barMesh);
         this.stageProps.jumboBars.push(barMesh);
       }
     }
-    this.stageGroup.add(jumboGroup);
 
-    // Arco de Liga Pokémon enmarcado sobre la pantalla gigante
-    const archMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.28 });
-    [-4.8, 4.8].forEach((ax) => {
-      const archCol = new THREE.Mesh(new THREE.BoxGeometry(0.65, 6.8, 0.7), archMat);
-      archCol.position.set(ax, 3.8, -10.8);
-      this.stageGroup.add(archCol);
-    });
-    const archTop = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.55, 0.75), archMat);
-    archTop.position.set(0, 9.25, -10.8);
-    this.stageGroup.add(archTop);
-
-    // Torres de iluminación y estandartes laterales del estadio
+    // Torres de iluminación del techo con reflectores hacia la cancha
     [-12.8, 12.8].forEach((tx, idx) => {
       const mast = new THREE.Mesh(
         new THREE.CylinderGeometry(0.22, 0.34, 11.5, 10),
         new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 })
       );
-      mast.position.set(tx, 5.2, -7.8);
+      mast.position.set(tx, 5.2, -8.5);
       this.stageGroup.add(mast);
 
       const lampHead = new THREE.Mesh(
-        new THREE.BoxGeometry(1.4, 0.55, 0.7),
+        new THREE.BoxGeometry(1.6, 0.55, 0.7),
         new THREE.MeshBasicMaterial({ color: 0xfef08a })
       );
-      lampHead.position.set(tx, 10.9, -7.6);
+      lampHead.position.set(tx, 10.9, -8.3);
       this.stageGroup.add(lampHead);
 
       const banner = new THREE.Mesh(
@@ -724,7 +882,7 @@ export class ThreeArenaRenderer {
           side: THREE.DoubleSide,
         })
       );
-      banner.position.set(tx * 0.93, 6.2, -7.6);
+      banner.position.set(tx * 0.93, 6.2, -8.2);
       this.stageGroup.add(banner);
     });
 
@@ -771,44 +929,42 @@ export class ThreeArenaRenderer {
 
   buildStadiumStandsAndSpectators(stage) {
     const accentCol = new THREE.Color(stage.accent || '#38bdf8');
-    const standPalette = {
-      indigo: [0x172554, 0x1e3a8a, 0x1d4ed8],
-      volcano: [0x292524, 0x44403c, 0x57534e],
-      powerplant: [0x0f172a, 0x1e293b, 0x334155],
-      rockcanyon: [0x292524, 0x451a03, 0x78350f],
-      skypillar: [0x134e4a, 0x115e59, 0x0f766e],
-      distortion: [0x2e1065, 0x4c1d95, 0x5b21b6],
-    }[stage.id] || [0x172554, 0x1e3a8a, 0x1d4ed8];
+    const crowdTex = this.getCrowdTexture(stage);
 
-    // Tribunas escalonadas reales alrededor de la arena (z = -5.4, -7.4, -9.4)
-    const tiers = [
-      { y: 0.75, z: -5.4, w: 29, h: 1.5 },
-      { y: 2.05, z: -7.4, w: 31, h: 1.6 },
-      { y: 3.45, z: -9.4, w: 33, h: 1.8 },
-    ];
-    tiers.forEach((tr, idx) => {
-      const bench = new THREE.Mesh(
-        new THREE.BoxGeometry(tr.w, tr.h, 1.9),
-        new THREE.MeshStandardMaterial({
-          color: standPalette[idx % standPalette.length],
-          roughness: 0.58,
-          metalness: 0.22,
-        })
+    // Anfiteatro curvo de 2 niveles con público y cintas LED luminosas (estilo Estadio Campeonato)
+    [
+      { rad: 19.5, y: 2.1, h: 2.4 },
+      { rad: 23.0, y: 4.9, h: 2.8 },
+    ].forEach((tier) => {
+      const bowl = new THREE.Mesh(
+        new THREE.CylinderGeometry(tier.rad + 1.2, tier.rad, tier.h, 40, 1, true, Math.PI * 0.68, Math.PI * 0.64),
+        new THREE.MeshBasicMaterial({ map: crowdTex, side: THREE.DoubleSide })
       );
-      bench.position.set(0, tr.y, tr.z);
-      this.stageGroup.add(bench);
+      bowl.position.set(0, tier.y, 8.2);
+      this.stageGroup.add(bowl);
 
-      const rail = new THREE.Mesh(
-        new THREE.BoxGeometry(tr.w + 0.1, 0.11, 0.12),
-        new THREE.MeshBasicMaterial({
-          color: accentCol,
-          transparent: true,
-          opacity: 0.7,
-        })
+      const ledRing = new THREE.Mesh(
+        new THREE.CylinderGeometry(tier.rad - 0.1, tier.rad - 0.1, 0.22, 40, 1, true, Math.PI * 0.68, Math.PI * 0.64),
+        new THREE.MeshBasicMaterial({ color: accentCol, side: THREE.DoubleSide })
       );
-      rail.position.set(0, tr.y + tr.h * 0.5 + 0.08, tr.z + 0.92);
-      this.stageGroup.add(rail);
+      ledRing.position.set(0, tier.y - tier.h * 0.5, 8.2);
+      this.stageGroup.add(ledRing);
     });
+
+    // Baranda frontal de primera fila donde se sientan los Pokémon espectadores
+    const frontWall = new THREE.Mesh(
+      new THREE.BoxGeometry(30, 1.35, 1.4),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.3 })
+    );
+    frontWall.position.set(0, 0.68, -5.4);
+    this.stageGroup.add(frontWall);
+
+    const frontRail = new THREE.Mesh(
+      new THREE.BoxGeometry(30.2, 0.14, 0.18),
+      new THREE.MeshBasicMaterial({ color: accentCol })
+    );
+    frontRail.position.set(0, 1.42, -4.75);
+    this.stageGroup.add(frontRail);
 
     // Pokémon de todo tipo observando el combate desde las tribunas
     const spectatorRoster = [
@@ -832,24 +988,22 @@ export class ThreeArenaRenderer {
 
     this.stageProps.spectators = [];
     const positions = [
-      // Fila 1 (tribuna baja, izquierda y derecha dejando el centro despejado)
-      { x: -11.4, y: 2.05, z: -5.2 },
-      { x: -8.6, y: 2.05, z: -5.2 },
-      { x: -5.8, y: 2.05, z: -5.2 },
-      { x: -3.2, y: 2.05, z: -5.2 },
-      { x: 3.2, y: 2.05, z: -5.2 },
-      { x: 5.8, y: 2.05, z: -5.2 },
-      { x: 8.6, y: 2.05, z: -5.2 },
-      { x: 11.4, y: 2.05, z: -5.2 },
-      // Fila 2 (tribuna media)
-      { x: -12.6, y: 3.4, z: -7.2 },
-      { x: -9.8, y: 3.4, z: -7.2 },
-      { x: -6.8, y: 3.4, z: -7.2 },
-      { x: -4.1, y: 3.4, z: -7.2 },
-      { x: 4.1, y: 3.4, z: -7.2 },
-      { x: 6.8, y: 3.4, z: -7.2 },
-      { x: 9.8, y: 3.4, z: -7.2 },
-      { x: 12.6, y: 3.4, z: -7.2 },
+      { x: -11.4, y: 1.95, z: -5.2 },
+      { x: -8.6, y: 1.95, z: -5.2 },
+      { x: -5.8, y: 1.95, z: -5.2 },
+      { x: -3.2, y: 1.95, z: -5.2 },
+      { x: 3.2, y: 1.95, z: -5.2 },
+      { x: 5.8, y: 1.95, z: -5.2 },
+      { x: 8.6, y: 1.95, z: -5.2 },
+      { x: 11.4, y: 1.95, z: -5.2 },
+      { x: -12.6, y: 3.35, z: -7.6 },
+      { x: -9.8, y: 3.35, z: -7.6 },
+      { x: -6.8, y: 3.35, z: -7.6 },
+      { x: -4.1, y: 3.35, z: -7.6 },
+      { x: 4.1, y: 3.35, z: -7.6 },
+      { x: 6.8, y: 3.35, z: -7.6 },
+      { x: 9.8, y: 3.35, z: -7.6 },
+      { x: 12.6, y: 3.35, z: -7.6 },
     ];
 
     positions.forEach((pos, idx) => {

@@ -400,23 +400,8 @@ function renderFighterInfoPanel(containerId, lineOrFormId, playerKey = 'p1', isS
   const evoStatus = progression.getEvolutionStatus(lineOrFormId);
   const poke = allowEvoPick ? evoStatus.currentForm : getPokemonById(lineOrFormId);
   const bs = poke.baseStats;
-  const cfg = game.input.controls[playerKey];
-  const gpCfg = game.input.gpControls[playerKey];
-  const hasGp = game.input.getConnectedGamepads().length > 0;
   const el = document.getElementById(containerId);
-
-  const hpPct = Math.min(100, Math.round((poke.hp / 2160) * 100));
-  const atkPct = Math.min(100, Math.round((bs.atk / 138) * 100));
-  const spaPct = Math.min(100, Math.round((bs.spa / 154) * 100));
-  const spePct = Math.min(100, Math.round((bs.spe / 130) * 100));
-
-  const cadenceLabel = bs.spe >= 110 ? 'Veloz' : bs.spe >= 95 ? 'Ágil' : 'Firme';
   const ultStyleTag = poke.moves.ultimate.style === 'melee' ? 'Cerca' : 'Disparo';
-
-  const keyLabel = (act) =>
-    hasGp
-      ? `${formatKeyCode(cfg[act])}/🎮${formatGamepadBinding(gpCfg[act])}`
-      : formatKeyCode(cfg[act]);
 
   const evoChipsHtml = allowEvoPick
     ? evoStatus.line.stages
@@ -425,11 +410,11 @@ function renderFighterInfoPanel(containerId, lineOrFormId, playerKey = 'p1', isS
           const active = idx === evoStatus.activeStage;
           return `<button type="button" class="evo-stage-chip ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-evo-line="${evoStatus.lineId}" data-evo-idx="${idx}" title="${unlocked ? `Usar ${st.name}` : `Desbloquea con ${st.xpRequired} XP`}">${unlocked ? '' : '🔒 '}${st.name}</button>`;
         })
-        .join('<span>→</span>')
+        .join('')
     : '';
 
   const evoXpText = evoStatus.isMaxStage
-    ? `⭐ Fase Final (${evoStatus.xp} XP)`
+    ? `⭐ Fase Final`
     : `XP ${evoStatus.xpCurrentTier}/${evoStatus.xpTargetTier} → ${evoStatus.nextForm.name}`;
 
   el.innerHTML = `
@@ -446,18 +431,15 @@ function renderFighterInfoPanel(containerId, lineOrFormId, playerKey = 'p1', isS
            </div>`
         : `<div class="preview-role">${poke.role}</div>`
     }
-    <div class="stat-bars">
-      <div class="stat-row"><span>HP ${poke.hp}</span><div class="stat-meter"><div style="width:${hpPct}%"></div></div></div>
-      <div class="stat-row"><span>FÍS ${bs.atk}</span><div class="stat-meter"><div class="bar-phys" style="width:${atkPct}%"></div></div></div>
-      <div class="stat-row"><span>ESP ${bs.spa}</span><div class="stat-meter"><div class="bar-spec" style="width:${spaPct}%"></div></div></div>
-      <div class="stat-row"><span>VEL ${bs.spe} (${cadenceLabel})</span><div class="stat-meter"><div class="bar-spd" style="width:${spePct}%"></div></div></div>
+    <div class="simple-stats-pills">
+      <span>❤️ ${poke.hp}</span>
+      <span>⚔️ ${bs.atk}</span>
+      <span>✨ ${bs.spa}</span>
+      <span>⚡ ${bs.spe}</span>
     </div>
-    <div class="passive-box" title="${poke.passive.desc}"><strong>✦ Pasiva 50%:</strong> ${poke.passive.name}</div>
+    <div class="passive-box" title="${poke.passive.desc}"><strong>✦ ${poke.passive.name}</strong></div>
     <div class="moves-list">
-      <div class="move-row"><strong>[${keyLabel('physical')}]</strong> ${poke.moves.physical.name} <span class="move-power-tag">~${poke.estPhysDmg}</span></div>
-      <div class="move-row"><strong>[${keyLabel('special')}]</strong> ${poke.moves.special.name} <span class="move-power-tag">~${poke.estSpecDmg}</span></div>
-      <div class="move-row"><strong>[${keyLabel('grab')}]</strong> Agarrar/Revolear • <strong>[${keyLabel('guard')}]</strong> Escudo</div>
-      <div class="move-row ult" title="${poke.moves.ultimate.desc}"><strong>[${keyLabel('ultimate')}]</strong> ★ ${poke.moves.ultimate.name} <span class="move-power-tag">${ultStyleTag}</span></div>
+      <div class="move-row ult" title="${poke.moves.ultimate.desc}"><strong>★ ${poke.moves.ultimate.name}</strong> <span class="move-power-tag">${ultStyleTag}</span></div>
     </div>
   `;
 
@@ -562,17 +544,7 @@ function refreshSelectionUI() {
     const lockPillTxt = remToday > 0 ? '🔒 Juega' : `🔒 +${daysLeft}d`;
     const metaWrap = document.getElementById(`meta-${lineId}`);
     if (metaWrap) {
-      metaWrap.innerHTML = unlocked
-        ? `
-          <span class="poke-dex">${form.dex}</span>
-          <span class="poke-name">${form.name}</span>
-          <span class="poke-type">${form.typeLabel}</span>
-        `
-        : `
-          <span class="poke-dex">${lockPillTxt}</span>
-          <span class="poke-name">${form.name}</span>
-          <span class="poke-type">Bloqueado</span>
-        `;
+      metaWrap.innerHTML = `<span class="poke-name">${form.name}</span>`;
     }
 
     const badgeWrap = document.getElementById(`badges-${lineId}`);

@@ -1277,6 +1277,7 @@ export class RumbleGame {
       for (let j = i + 1; j < this.fighters.length; j++) {
         const b = this.fighters[j];
         if (b.isFainted || b.hp <= 0) continue;
+        if (a.grabbingTarget === b || b.grabbingTarget === a) continue;
 
         const sameTeam = a.team === b.team;
         const minDist = (a.width + b.width) * (sameTeam ? 0.34 : 0.56);

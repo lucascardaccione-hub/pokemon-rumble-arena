@@ -614,18 +614,20 @@ body {
 .roster-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
 }
 
 .poke-card {
   position: relative;
-  background: linear-gradient(160deg, rgba(30, 41, 59, 0.96), rgba(15, 23, 42, 0.98));
-  border: 2px solid rgba(148, 163, 184, 0.3);
-  border-radius: 10px;
-  padding: 5px 7px;
+  background: linear-gradient(160deg, rgba(22, 38, 78, 0.92), rgba(9, 16, 36, 0.96));
+  border: 2px solid rgba(56, 189, 248, 0.28);
+  border-radius: 12px;
+  padding: 7px 6px 6px;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 7px;
+  justify-content: center;
+  gap: 4px;
   color: var(--text-main);
   cursor: pointer;
   transition: transform 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
@@ -675,8 +677,8 @@ body {
 }
 
 .poke-card-thumb {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   object-fit: contain;
   flex-shrink: 0;
 }
@@ -684,8 +686,28 @@ body {
 .poke-card-meta {
   display: flex;
   flex-direction: column;
-  text-align: left;
+  align-items: center;
+  text-align: center;
+  width: 100%;
   min-width: 0;
+}
+
+.simple-stats-pills {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.simple-stats-pills span {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 7px;
+  padding: 3px 4px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-align: center;
+  color: #e2e8f0;
 }
 
 .poke-dex {
@@ -755,20 +777,21 @@ body {
 
 .stage-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .stage-card {
-  background: rgba(15, 23, 42, 0.94);
-  border: 2px solid rgba(148, 163, 184, 0.28);
-  border-radius: 11px;
-  padding: 8px;
+  background: rgba(11, 20, 44, 0.92);
+  border: 2px solid rgba(56, 189, 248, 0.26);
+  border-radius: 10px;
+  padding: 7px 6px;
   color: var(--text-main);
-  text-align: left;
+  text-align: center;
   cursor: pointer;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 4px;
 }
 
@@ -778,24 +801,21 @@ body {
 }
 
 .stage-badge {
-  font-size: 0.6rem;
+  font-size: 0.56rem;
   font-weight: 900;
-  padding: 2px 6px;
+  padding: 2px 5px;
   border-radius: 4px;
-  align-self: flex-start;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .stage-name {
-  font-size: 0.8rem;
+  font-size: 0.72rem;
   font-weight: 900;
   color: #ffffff;
 }
 
 .stage-sub {
-  font-size: 0.68rem;
-  color: #cbd5e1;
-  line-height: 1.2;
+  display: none;
 }
 
 .start-fight-btn {
