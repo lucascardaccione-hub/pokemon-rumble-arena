@@ -388,7 +388,16 @@ export class VFXManager {
     ctx.restore();
   }
 
-  renderOverlay2D(ctx, width, height, fighters = [], fighterNodes = [], projectiles = [], activeCutscene = null) {
+  renderOverlay2D(
+    ctx,
+    width,
+    height,
+    fighters = [],
+    fighterNodes = [],
+    projectiles = [],
+    activeCutscene = null,
+    introFighter = null
+  ) {
     ctx.clearRect(0, 0, width, height);
     const nowT = performance.now() / 1000;
 
@@ -958,7 +967,49 @@ export class VFXManager {
       ctx.restore();
     }
 
-    // 6. Micro-cinemáticas con pausa breve:
+    // 6. Cinemática de presentación previa al combate
+    if (introFighter && !activeCutscene) {
+      const zOff = ((introFighter.slot % 3) - 1) * 0.08 + (introFighter.team === 0 ? 0.03 : -0.03);
+      const pt = this.projectToScreen(introFighter.x, introFighter.y, zOff, width, height);
+      const col = introFighter.data.color || '#38bdf8';
+
+      ctx.save();
+      const beam = ctx.createLinearGradient(pt.x - 68, 0, pt.x + 68, 0);
+      beam.addColorStop(0, hexToRgba(col, 0));
+      beam.addColorStop(0.5, hexToRgba(col, 0.28));
+      beam.addColorStop(1, hexToRgba(col, 0));
+      ctx.fillStyle = beam;
+      ctx.fillRect(pt.x - 68, 0, 136, pt.y + 12);
+
+      // Cartel estilo DBZ / Liga Pokémon presentando al Pokémon
+      const boxW = 240;
+      const boxH = 44;
+      const bx = Math.max(20, Math.min(width - boxW - 20, pt.x - boxW * 0.5));
+      const by = Math.min(height - 95, pt.y + 14);
+      ctx.fillStyle = 'rgba(5, 9, 20, 0.88)';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, boxW, boxH, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.font = '900 11px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(introFighter.tagLabel || `J${introFighter.slot + 1}`, bx + boxW * 0.5, by + 16);
+
+      ctx.font = 'italic 900 16px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(
+        `${introFighter.name.toUpperCase()} • ${introFighter.data.typeLabel}`,
+        bx + boxW * 0.5,
+        by + 35
+      );
+      ctx.restore();
+    }
+
+    // 7. Micro-cinemáticas con pausa breve:
     //    - 'ultReady' (~0.42s): El Pokémon se llena de poder elemental al desbloquear su Ultimate
     //    - 'ultHit'   (~0.78s): El Pokémon en Primer Plano desatando todo su poder al embocar la Ultimate
     if (activeCutscene) {

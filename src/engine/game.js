@@ -375,14 +375,42 @@ export class RumbleGame {
       }
     });
 
-    this.phase = 'countdown';
-    this.phaseTimer = anyReviving ? 1.55 : 1.2;
-    this.statusNotice = `RONDA ${this.roundNumber} • ¡LISTOS!`;
-    audio.play('countdown');
+    if (this.roundNumber === 1 && this.fighters.length > 0) {
+      this.introQueue = this.fighters.map((f) => f.slot);
+      this.introIndex = 0;
+      this.phase = 'intro';
+      this.statusNotice = '';
+      this.startIntroForSlot(this.introQueue[0]);
+    } else {
+      this.introSlot = -1;
+      this.phase = 'countdown';
+      this.phaseTimer = anyReviving ? 1.55 : 1.2;
+      this.statusNotice = `RONDA ${this.roundNumber} • ¡LISTOS!`;
+      audio.play('countdown');
+    }
 
     if (this.callbacks.onRoundStart) {
       this.callbacks.onRoundStart(this.getHudSnapshot());
     }
+  }
+
+  startIntroForSlot(slot, fromNet = false) {
+    this.introSlot = slot;
+    this.phaseTimer = 0.92;
+    const f = this.fighters[slot];
+    if (!f) return;
+    f.vy = -215;
+    f.onGround = false;
+    f.vx = f.facing * 52;
+    f.state = 'attack1';
+    f.actionAnim = '';
+    f.setActionAnim('attack1');
+    f.attackAnimTimer = 0.55;
+    if (audio.playPokemonCry) {
+      audio.playPokemonCry(f.data.lineId || f.data.id, 'heavy');
+    }
+    this.vfx.spawnShockwave(f.x, f.centerY, 92, f.data.color, 5, 0.34, fromNet);
+    this.vfx.spawnBurst(f.x, f.centerY, 14, { color: f.data.color, speedMax: 230 }, fromNet);
   }
 
   togglePause() {
@@ -654,6 +682,7 @@ export class RumbleGame {
     const ev = this.pendingNetVfx.splice(0, this.pendingNetVfx.length);
     return {
       ph: this.phase,
+      is: this.introSlot ?? -1,
       rn: this.roundNumber,
       tl: Math.round(this.timeLeft * 10) / 10,
       w: this.wins,
@@ -724,6 +753,11 @@ export class RumbleGame {
       audio.play('fightStart');
     } else if (prevPhase === 'fight' && (this.phase === 'roundEnd' || this.phase === 'matchEnd')) {
       audio.play('ko');
+    }
+    if (this.phase === 'intro' && pkt.is !== undefined && pkt.is !== this.introSlot && pkt.is >= 0) {
+      this.startIntroForSlot(pkt.is, true);
+    } else if (this.phase !== 'intro') {
+      this.introSlot = -1;
     }
 
     if (Array.isArray(pkt.f)) {
@@ -936,7 +970,21 @@ export class RumbleGame {
 
     this.updatePlatforms();
 
-    if (this.phase === 'countdown') {
+    if (this.phase === 'intro') {
+      this.phaseTimer -= rawDt;
+      if (this.phaseTimer <= 0) {
+        this.introIndex++;
+        if (this.introIndex < this.introQueue.length) {
+          this.startIntroForSlot(this.introQueue[this.introIndex]);
+        } else {
+          this.introSlot = -1;
+          this.phase = 'countdown';
+          this.phaseTimer = 1.15;
+          this.statusNotice = `RONDA ${this.roundNumber} • ¡LISTOS!`;
+          audio.play('countdown');
+        }
+      }
+    } else if (this.phase === 'countdown') {
       this.phaseTimer -= rawDt;
       if (this.phaseTimer <= 0) {
         this.phase = 'fight';
@@ -1656,6 +1704,7 @@ export class RumbleGame {
     this.renderer3D.updateAndRender(dt, this);
 
     const ctx = this.overlayCtx;
+    const introFighter = this.phase === 'intro' && this.introSlot >= 0 ? this.fighters[this.introSlot] : null;
     this.vfx.renderOverlay2D(
       ctx,
       ARENA_WIDTH,
@@ -1663,7 +1712,8 @@ export class RumbleGame {
       this.fighters,
       this.renderer3D.fighterNodes,
       this.projectiles,
-      this.activeCutscene
+      this.activeCutscene,
+      introFighter
     );
 
     if (this.statusNotice) {
