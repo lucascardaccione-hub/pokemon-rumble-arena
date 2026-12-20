@@ -157,24 +157,54 @@ export class ThreeArenaRenderer {
       }
     }
 
-    // Corriente ascendente central en Pilar Celeste
+    // Corriente ascendente central en Pilar Celeste: cintas de viento verticales + hojas remolineando
     if (stage.updraft) {
-      this.stageProps.updraftRings = [];
+      this.stageProps.updraftStreams = [];
+      this.stageProps.updraftLeaves = [];
       const ux = to3DX(stage.updraft.x + stage.updraft.w * 0.5);
-      for (let i = 0; i < 4; i++) {
-        const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(1.05, 0.06, 8, 28),
+
+      for (let i = 0; i < 8; i++) {
+        const stream = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.1, 2.2 + (i % 3) * 0.6),
           new THREE.MeshBasicMaterial({
-            color: 0x6ee7b7,
+            color: i % 2 === 0 ? 0xa7f3d0 : 0xffffff,
             transparent: true,
-            opacity: 0.55,
+            opacity: 0.42,
+            side: THREE.DoubleSide,
             blending: THREE.AdditiveBlending,
+            depthWrite: false,
           })
         );
-        ring.rotation.x = Math.PI / 2;
-        ring.position.set(ux, 0.6 + i * 1.9, 0);
-        this.stageGroup.add(ring);
-        this.stageProps.updraftRings.push(ring);
+        stream.userData = {
+          baseX: ux + ((i / 7) - 0.5) * 2.1,
+          speed: 3.8 + (i % 3) * 0.9,
+          phase: i * 1.15,
+          swayAmp: 0.16 + (i % 2) * 0.08,
+        };
+        stream.position.set(stream.userData.baseX, 1.0 + i * 0.9, (i % 3 - 1) * 0.35);
+        this.stageGroup.add(stream);
+        this.stageProps.updraftStreams.push(stream);
+      }
+
+      for (let i = 0; i < 12; i++) {
+        const leaf = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.24, 0.12),
+          new THREE.MeshBasicMaterial({
+            color: i % 3 === 0 ? 0x4ade80 : 0x22c55e,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.88,
+          })
+        );
+        leaf.userData = {
+          cx: ux,
+          rad: 0.45 + (i % 4) * 0.25,
+          speedY: 2.4 + (i % 3) * 0.7,
+          angSpeed: 3.2 + (i % 4) * 0.6,
+          phase: i * 0.85,
+        };
+        this.stageGroup.add(leaf);
+        this.stageProps.updraftLeaves.push(leaf);
       }
     }
 
@@ -318,15 +348,24 @@ export class ThreeArenaRenderer {
         ctx.fillRect((i * 79) % 500, (i * 41) % 240, 10, 6);
       }
     } else if (stage.id === 'skypillar') {
-      // Mármol antiguo del Pilar Celeste con runas esmeralda
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(0, 0, 512, 256);
-      ctx.strokeStyle = 'rgba(16, 185, 129, 0.45)';
-      ctx.lineWidth = 4;
-      for (let x = 32; x < 512; x += 96) {
-        ctx.strokeRect(x, 24, 64, 208);
-        ctx.strokeRect(x + 14, 54, 36, 148);
+      // Césped oficial de Estadio Planta / Pilar Celeste con franjas segadas y briznas de pasto
+      for (let x = 0; x < 512; x += 64) {
+        ctx.fillStyle = (x / 64) % 2 === 0 ? '#166534' : '#15803d';
+        ctx.fillRect(x, 0, 64, 256);
       }
+      for (let i = 0; i < 420; i++) {
+        const gx = (i * 73) % 512;
+        const gy = (i * 41) % 256;
+        ctx.strokeStyle = i % 3 === 0 ? 'rgba(74, 222, 128, 0.48)' : 'rgba(22, 101, 52, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(gx, gy);
+        ctx.lineTo(gx + (i % 2 === 0 ? -3 : 3), gy - 7);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(167, 243, 208, 0.35)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(4, 4, 504, 248);
     } else {
       // Baldosas dimensionales de obsidiana con grilla violeta/cian
       ctx.fillStyle = '#2e1065';
@@ -1310,23 +1349,30 @@ export class ThreeArenaRenderer {
     });
   }
 
-  buildSkyPillar25D() {
+  buildSkyPillar25D(stage) {
     this.scene.background = new THREE.Color(0x0e4d54);
     this.scene.fog = new THREE.FogExp2(0x134e4a, 0.013);
 
     const floor = new THREE.Mesh(
-      new THREE.BoxGeometry(27, 1.5, 11),
-      new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.45 })
+      new THREE.BoxGeometry(28, 1.4, 12),
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: this.getStageFloorTexture(stage),
+        roughness: 0.72,
+      })
     );
-    floor.position.set(0, -0.75, -1);
+    floor.position.set(0, -0.78, -1.2);
     this.stageGroup.add(floor);
 
-    const emeraldTrim = new THREE.Mesh(
-      new THREE.BoxGeometry(27.2, 0.14, 11.2),
-      new THREE.MeshBasicMaterial({ color: 0x34d399 })
-    );
-    emeraldTrim.position.set(0, 0.01, -1);
-    this.stageGroup.add(emeraldTrim);
+    // Arbustos y follaje frondoso en los bordes del estadio Planta
+    [-11.6, -8.2, 8.2, 11.6].forEach((bx, idx) => {
+      const bush = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.85 + (idx % 2) * 0.25, 1),
+        new THREE.MeshStandardMaterial({ color: idx % 2 === 0 ? 0x16a34a : 0x15803d, roughness: 0.8 })
+      );
+      bush.position.set(bx, 0.5, -4.3);
+      this.stageGroup.add(bush);
+    });
 
     [-10.5, -5, 5, 10.5].forEach((px, idx) => {
       const h = idx % 2 === 0 ? 11.5 : 9;
@@ -1743,12 +1789,26 @@ export class ThreeArenaRenderer {
       });
     }
 
-    if (this.stageProps.updraftRings) {
-      this.stageProps.updraftRings.forEach((r, idx) => {
-        r.position.y = 0.5 + ((t * 3.4 + idx * 1.9) % 7.6);
-        const prog = r.position.y / 8.0;
-        r.material.opacity = (1 - prog) * 0.65;
-        r.scale.setScalar(0.85 + prog * 0.45);
+    if (this.stageProps.updraftStreams) {
+      this.stageProps.updraftStreams.forEach((st) => {
+        const y = 0.6 + ((t * st.userData.speed + st.userData.phase) % 8.2);
+        const prog = y / 8.8;
+        st.position.y = y;
+        st.position.x = st.userData.baseX + Math.sin(t * 5 + st.userData.phase) * st.userData.swayAmp;
+        st.material.opacity = Math.sin(prog * Math.PI) * 0.52;
+      });
+    }
+
+    if (this.stageProps.updraftLeaves) {
+      this.stageProps.updraftLeaves.forEach((lf) => {
+        const y = 0.4 + ((t * lf.userData.speedY + lf.userData.phase) % 8.0);
+        const ang = t * lf.userData.angSpeed + lf.userData.phase;
+        lf.position.set(
+          lf.userData.cx + Math.cos(ang) * lf.userData.rad,
+          y,
+          Math.sin(ang) * lf.userData.rad * 0.55
+        );
+        lf.rotation.set(ang * 1.4, ang, Math.sin(t * 6 + lf.userData.phase));
       });
     }
 
