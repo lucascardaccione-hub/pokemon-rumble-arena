@@ -1104,23 +1104,39 @@ export class VFXManager {
       }
       ctx.restore();
 
-      // 3. Posiciones en PRIMER PLANO del Atacante y del Rival impactado
+      // 3. Posiciones dinámicas en PRIMER PLANO con movimiento expresivo del Sprite HD
       const chargePhase = prog < 0.34;
+      const chargeFrac = chargePhase ? prog / 0.34 : 1;
       const fireProg = chargePhase ? 0 : Math.min(1, (prog - 0.34) / 0.52);
-      const baseAtkX = dir > 0 ? width * 0.27 : width * 0.73;
+      const baseAtkX = dir > 0 ? width * 0.25 : width * 0.75;
       const lungeX = isMelee
         ? chargePhase
-          ? -dir * 26 * (prog / 0.34)
-          : dir * (280 * Math.min(1, fireProg * 1.35))
+          ? -dir * 34 * chargeFrac
+          : dir * (310 * Math.min(1, fireProg * 1.4))
         : chargePhase
-          ? -dir * 16 * (prog / 0.34)
-          : dir * 32 * Math.sin(fireProg * Math.PI);
-      const atkX = baseAtkX + lungeX;
-      const atkFootY = height * 0.73;
-      const atkSize = 292 * (chargePhase ? 0.94 + (prog / 0.34) * 0.1 : 1.06);
+          ? -dir * 22 * chargeFrac
+          : dir * (44 * Math.sin(fireProg * Math.PI) - Math.sin(nowT * 42) * 8);
+      const atkBobY = chargePhase
+        ? 10 * chargeFrac
+        : isMelee
+          ? -Math.sin(fireProg * Math.PI) * 26 + Math.sin(nowT * 36) * 5
+          : -14 * Math.sin(fireProg * Math.PI) + Math.sin(nowT * 30) * 4;
 
-      const defX = dir > 0 ? width * 0.76 : width * 0.24;
-      const defFootY = height * 0.7;
+      const atkX = baseAtkX + lungeX;
+      const atkFootY = height * 0.74 + atkBobY;
+      const atkScaleX = chargePhase ? 1 + 0.08 * chargeFrac : isMelee ? 1.08 : 0.96 + Math.sin(nowT * 38) * 0.04;
+      const atkScaleY = chargePhase ? 1 - 0.09 * chargeFrac : 1.05;
+      const atkTilt = chargePhase
+        ? -dir * 0.09 * chargeFrac
+        : isMelee
+          ? dir * 0.16 * Math.min(1, fireProg * 1.6)
+          : -dir * 0.07 * Math.sin(fireProg * Math.PI);
+      const atkSize = 296 * (chargePhase ? 0.94 + chargeFrac * 0.1 : 1.08);
+
+      const defRecoil = !chargePhase ? dir * 32 * fireProg : 0;
+      const defX = (dir > 0 ? width * 0.76 : width * 0.24) + defRecoil;
+      const defFootY = height * 0.71 - (!chargePhase ? Math.sin(fireProg * Math.PI) * 18 : 0);
+      const defTilt = !chargePhase ? dir * 0.18 * fireProg : 0;
       const defSize = 210;
 
       // 4. Aura elemental masiva rodeando al Pokémon atacante en primer plano
@@ -1150,19 +1166,21 @@ export class VFXManager {
       }
       ctx.restore();
 
-      // 5. Dibujar el Sprite en HD del Pokémon Atacante EN PRIMER PLANO (con estela si es Melee)
+      // 5. Dibujar el Sprite en HD del Pokémon Atacante EN PRIMER PLANO con animación y movimiento
       const hdAtkImg = this.getHdSprite(atk.data, Boolean(atk.isShiny));
       if (hdAtkImg) {
-        const hdSize = 310 * (chargePhase ? 0.94 + (prog / 0.34) * 0.1 : 1.06);
+        const hdSize = 312 * (chargePhase ? 0.94 + chargeFrac * 0.1 : 1.08);
         const hdCy = atkFootY - hdSize * 0.48;
-        if (isMelee && !chargePhase) {
-          for (let g = 1; g <= 2; g++) {
+        if (!chargePhase) {
+          const ghosts = isMelee ? 3 : 1;
+          for (let g = 1; g <= ghosts; g++) {
             ctx.save();
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
-            ctx.globalAlpha = alpha * (0.3 / g);
-            ctx.translate(atkX - dir * g * 58, hdCy);
-            ctx.scale(-dir, 1);
+            ctx.globalAlpha = alpha * (0.34 / g);
+            ctx.translate(atkX - dir * g * (isMelee ? 54 : 26), hdCy + g * 3);
+            ctx.rotate(atkTilt);
+            ctx.scale(-dir * atkScaleX, atkScaleY);
             ctx.drawImage(hdAtkImg, -hdSize / 2, -hdSize / 2, hdSize, hdSize);
             ctx.restore();
           }
@@ -1172,10 +1190,11 @@ export class VFXManager {
         ctx.imageSmoothingQuality = 'high';
         ctx.globalAlpha = alpha;
         ctx.translate(atkX, hdCy);
-        ctx.scale(-dir, 1);
+        ctx.rotate(atkTilt);
+        ctx.scale(-dir * atkScaleX, atkScaleY);
         ctx.drawImage(hdAtkImg, -hdSize / 2, -hdSize / 2, hdSize, hdSize);
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = alpha * (chargePhase ? 0.25 : 0.35);
+        ctx.globalAlpha = alpha * (chargePhase ? 0.28 : 0.38);
         ctx.drawImage(hdAtkImg, -hdSize / 2, -hdSize / 2, hdSize, hdSize);
         ctx.restore();
       } else if (atkNode && atkNode.animator) {
@@ -1190,7 +1209,8 @@ export class VFXManager {
               ctx.imageSmoothingEnabled = false;
               ctx.globalAlpha = alpha * (0.34 / g);
               ctx.translate(atkX - dir * g * 58, atkFootY + atkSize * frame.anchorYRatio);
-              ctx.scale(dir, 1);
+              ctx.rotate(atkTilt);
+              ctx.scale(dir * atkScaleX, atkScaleY);
               ctx.drawImage(frame.image, frame.sx, frame.sy, frame.sw, frame.sh, -atkSize / 2, -atkSize, atkSize, atkSize);
               ctx.restore();
             }
@@ -1200,7 +1220,8 @@ export class VFXManager {
           ctx.imageSmoothingEnabled = false;
           ctx.globalAlpha = alpha;
           ctx.translate(atkX, atkFootY + atkSize * frame.anchorYRatio);
-          ctx.scale(dir, 1);
+          ctx.rotate(atkTilt);
+          ctx.scale(dir * atkScaleX, atkScaleY);
           ctx.drawImage(frame.image, frame.sx, frame.sy, frame.sw, frame.sh, -atkSize / 2, -atkSize, atkSize, atkSize);
 
           ctx.globalCompositeOperation = 'lighter';
@@ -1210,11 +1231,11 @@ export class VFXManager {
         }
       }
 
-      // 6. Dibujar al Rival recibiendo el impacto en el extremo opuesto (HD si disponible)
+      // 6. Dibujar al Rival recibiendo el impacto con retroceso y sacudida
       const hdDefImg = def ? this.getHdSprite(def.data, Boolean(def.isShiny)) : null;
       if (hdDefImg && def) {
-        const shakeX = !chargePhase ? (Math.random() - 0.5) * 18 : 0;
-        const shakeY = !chargePhase ? (Math.random() - 0.5) * 14 : 0;
+        const shakeX = !chargePhase ? (Math.random() - 0.5) * 20 : 0;
+        const shakeY = !chargePhase ? (Math.random() - 0.5) * 16 : 0;
         const hdDefSize = 220;
         const hdDefCy = defFootY - hdDefSize * 0.48;
         ctx.save();
@@ -1222,6 +1243,7 @@ export class VFXManager {
         ctx.imageSmoothingQuality = 'high';
         ctx.globalAlpha = alpha * 0.96;
         ctx.translate(defX + shakeX, hdDefCy + shakeY);
+        ctx.rotate(defTilt);
         ctx.scale(dir, 1);
         ctx.drawImage(hdDefImg, -hdDefSize / 2, -hdDefSize / 2, hdDefSize, hdDefSize);
         if (!chargePhase) {
@@ -1235,12 +1257,13 @@ export class VFXManager {
           defNode.animator.getFrameRect(chargePhase ? 'idle' : 'hurt', def.actionAnimTime) ||
           defNode.animator.getFrameRect('idle', def.actionAnimTime);
         if (dFrame) {
-          const shakeX = !chargePhase ? (Math.random() - 0.5) * 18 : 0;
-          const shakeY = !chargePhase ? (Math.random() - 0.5) * 14 : 0;
+          const shakeX = !chargePhase ? (Math.random() - 0.5) * 20 : 0;
+          const shakeY = !chargePhase ? (Math.random() - 0.5) * 16 : 0;
           ctx.save();
           ctx.imageSmoothingEnabled = false;
           ctx.globalAlpha = alpha * 0.96;
           ctx.translate(defX + shakeX, defFootY + shakeY + defSize * dFrame.anchorYRatio);
+          ctx.rotate(defTilt);
           ctx.scale(-dir, 1);
           ctx.drawImage(dFrame.image, dFrame.sx, dFrame.sy, dFrame.sw, dFrame.sh, -defSize / 2, -defSize, defSize, defSize);
           if (!chargePhase) {
@@ -1252,19 +1275,91 @@ export class VFXManager {
         }
       }
 
-      // 7. Descarga del ATAQUE EN PRIMER PLANO (Torrente Elemental a Distancia vs Ráfaga Física Cuerpo a Cuerpo)
+      // 7. Descarga específica por Pokémon para distinguir claramente el ataque usado
+      const lineId = atk.data.lineId || atk.data.id;
       if (!chargePhase) {
-        const muzzleX = atkX + dir * 75;
+        const muzzleX = atkX + dir * 78;
         const muzzleY = atkFootY - atkSize * 0.44;
         const hitX = defX;
-        const hitY = defFootY - defSize * 0.42;
+        const hitY = defFootY - defSize * 0.44;
 
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = alpha;
 
-        if (!isMelee) {
-          // CAÑÓN / TORRENTE ELEMENTAL GIGANTE EN PRIMER PLANO cruzando toda la pantalla hasta el rival
+        if (lineId === 'pikachu') {
+          // Relámpagos en zigzag cayendo del cielo + jaula eléctrica
+          for (let b = 0; b < 3; b++) {
+            const bx = hitX + (b - 1) * 58;
+            ctx.strokeStyle = b === 1 ? '#ffffff' : '#facc15';
+            ctx.lineWidth = b === 1 ? 14 : 8;
+            ctx.beginPath();
+            ctx.moveTo(bx - 18, 56);
+            ctx.lineTo(bx + 26, hitY * 0.45);
+            ctx.lineTo(bx - 22, hitY * 0.72);
+            ctx.lineTo(bx + 6, hitY + 25);
+            ctx.stroke();
+          }
+        } else if (lineId === 'charizard' || lineId === 'blaziken') {
+          // Vórtice y columnas de llamas abrasadoras (Anillo Ígneo / Envite Ígneo)
+          for (let f = 0; f < 3; f++) {
+            const fx = hitX + (f - 1) * 62;
+            const fh = 290 * Math.min(1, fireProg * 1.8);
+            const flGrad = ctx.createLinearGradient(fx, height - 66, fx, height - 66 - fh);
+            flGrad.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+            flGrad.addColorStop(0.5, 'rgba(249, 115, 22, 0.85)');
+            flGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+            ctx.fillStyle = flGrad;
+            ctx.fillRect(fx - 26, height - 66 - fh, 52, fh);
+          }
+        } else if (lineId === 'greninja') {
+          // Shuriken de Agua gigante girando hacia el rival
+          const sx = muzzleX + (hitX - muzzleX) * Math.min(1, fireProg * 1.5);
+          const sy = muzzleY + (hitY - muzzleY) * Math.min(1, fireProg * 1.5);
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(nowT * 24 * dir);
+          ctx.fillStyle = '#38bdf8';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          for (let k = 0; k < 4; k++) {
+            const a = (k * Math.PI) / 2;
+            ctx.lineTo(Math.cos(a) * 95, Math.sin(a) * 95);
+            ctx.lineTo(Math.cos(a + Math.PI / 4) * 32, Math.sin(a + Math.PI / 4) * 32);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        } else if (lineId === 'gengar') {
+          // Orbe abismal de Bola Sombra con ojos carmesí
+          const ox = muzzleX + (hitX - muzzleX) * Math.min(1, fireProg * 1.4);
+          const oy = muzzleY + (hitY - muzzleY) * Math.min(1, fireProg * 1.4);
+          ctx.fillStyle = '#581c87';
+          ctx.strokeStyle = '#d946ef';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.arc(ox, oy, 72 + Math.sin(nowT * 30) * 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#f43f5e';
+          ctx.beginPath();
+          ctx.arc(ox - 18, oy - 10, 9, 0, Math.PI * 2);
+          ctx.arc(ox + 18, oy - 10, 9, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (lineId === 'alakazam' || lineId === 'mewtwo' || lineId === 'gardevoir') {
+          // Ondas psíquicas / cósmicas concéntricas sobre el rival
+          for (let r = 0; r < 4; r++) {
+            const rad = ((fireProg * 1.6 + r * 0.25) % 1) * 185;
+            ctx.strokeStyle = r % 2 === 0 ? col : '#fde047';
+            ctx.lineWidth = 7;
+            ctx.beginPath();
+            ctx.ellipse(hitX, hitY, rad, rad * 0.56, r * 0.4, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        } else if (!isMelee) {
+          // Torrente / Rayo elemental gigante cruzando la arena
           const reachX = muzzleX + (hitX - muzzleX) * Math.min(1, fireProg * 2.1);
           const reachY = muzzleY + (hitY - muzzleY) * Math.min(1, fireProg * 2.1);
           const beamW = 86 + Math.sin(nowT * 45) * 14;
@@ -1290,37 +1385,38 @@ export class VFXManager {
           ctx.moveTo(muzzleX, muzzleY);
           ctx.lineTo(reachX, reachY);
           ctx.stroke();
+        }
 
-          // Elementos vivos viajando por el haz (llamas, rayos, hojas, anillos psíquicos o agua)
-          for (let k = 0; k < 12; k++) {
-            const t = ((k / 12 + nowT * 3.5) % 1) * Math.min(1, fireProg * 2.1);
-            const px = muzzleX + (hitX - muzzleX) * t;
-            const py = muzzleY + (hitY - muzzleY) * t + Math.sin(t * 14 + nowT * 28 + k) * 26;
-            this.drawElementalMote(ctx, atk.data.type, px, py, 15, k % 2 === 0 ? '#fde047' : col, nowT * 12 + k);
-          }
-        } else {
-          // IMPACTO MELEE DEVASTADOR EN PRIMER PLANO: tajos cruzados gigantes y ondas sísmicas sobre el rival
+        if (isMelee) {
+          // Tajos cruzados y ondas de choque cuerpo a cuerpo sobre el rival
           for (let s = -1; s <= 1; s++) {
             ctx.save();
             ctx.translate(hitX, hitY + s * 18);
             ctx.scale(dir, 1);
-            ctx.rotate(s * 0.48);
+            ctx.rotate(s * 0.52);
             ctx.strokeStyle = s === 0 ? '#fde047' : col;
             ctx.lineWidth = 22;
             ctx.lineCap = 'round';
             ctx.beginPath();
-            ctx.arc(0, 0, 118 + s * 14, -Math.PI * 0.45, Math.PI * 0.45);
+            ctx.arc(0, 0, 122 + s * 14, -Math.PI * 0.45, Math.PI * 0.45);
             ctx.stroke();
             ctx.strokeStyle = '#ffffff';
             ctx.lineWidth = 8;
             ctx.beginPath();
-            ctx.arc(4, 0, 114 + s * 14, -Math.PI * 0.36, Math.PI * 0.36);
+            ctx.arc(4, 0, 118 + s * 14, -Math.PI * 0.36, Math.PI * 0.36);
             ctx.stroke();
             ctx.restore();
           }
         }
 
-        // Explosión radial de impacto en primer plano sobre el rival
+        // Partículas del elemento del Pokémon impactando al rival
+        for (let k = 0; k < 12; k++) {
+          const t = ((k / 12 + nowT * 3.5) % 1) * Math.min(1, fireProg * 2.1);
+          const px = muzzleX + (hitX - muzzleX) * t;
+          const py = muzzleY + (hitY - muzzleY) * t + Math.sin(t * 14 + nowT * 28 + k) * 26;
+          this.drawElementalMote(ctx, atk.data.type, px, py, 15, k % 2 === 0 ? '#fde047' : col, nowT * 12 + k);
+        }
+
         if (fireProg > 0.25) {
           const burstR = 55 + fireProg * 145;
           const imp = ctx.createRadialGradient(hitX, hitY, 8, hitX, hitY, burstR);
@@ -1336,42 +1432,45 @@ export class VFXManager {
         ctx.restore();
       }
 
-      // 8. Franjas negras de cine anime + Texto espectacular del ataque Ultimate
+      // 8. Franjas negras de cine anime + Badge MELEE / RANGO + Nombre y Descripción del Ataque
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.fillStyle = '#03050b';
       ctx.fillRect(0, 0, width, 56);
-      ctx.fillRect(0, height - 66, width, 66);
+      ctx.fillRect(0, height - 70, width, 70);
 
       ctx.strokeStyle = hexToRgba(col, 0.75);
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(0, 56);
       ctx.lineTo(width, 56);
-      ctx.moveTo(0, height - 66);
-      ctx.lineTo(width, height - 66);
+      ctx.moveTo(0, height - 70);
+      ctx.lineTo(width, height - 70);
       ctx.stroke();
 
       const moveDesc = atk.data.moves?.ultimate?.desc || '';
-      ctx.textAlign = dir > 0 ? 'left' : 'right';
-      const tx = dir > 0 ? 48 : width - 48;
+      const rangeBadge = isMelee ? '⚔️ MELEE (CUERPO A CUERPO)' : '✨ RANGO (A DISTANCIA)';
+      const badgeColor = isMelee ? '#fb923c' : '#38bdf8';
 
-      ctx.font = 'italic 900 15px "Segoe UI", system-ui, sans-serif';
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillText(`★ ULTIMATE DE ${atk.name.toUpperCase()} ★`, tx, height - 42);
+      ctx.textAlign = dir > 0 ? 'left' : 'right';
+      const tx = dir > 0 ? 44 : width - 44;
+
+      ctx.font = 'italic 900 14px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = badgeColor;
+      ctx.fillText(`${atk.name.toUpperCase()}  •  ${rangeBadge}`, tx, height - 45);
 
       ctx.font = 'italic 900 28px "Segoe UI", system-ui, sans-serif';
       ctx.lineWidth = 5;
       ctx.strokeStyle = '#050811';
-      ctx.strokeText(`${moveName}!`, tx, height - 12);
+      ctx.strokeText(`★ ${moveName}! ★`, tx, height - 13);
       ctx.fillStyle = '#fde047';
-      ctx.fillText(`${moveName}!`, tx, height - 12);
+      ctx.fillText(`★ ${moveName}! ★`, tx, height - 13);
 
       if (moveDesc) {
         ctx.textAlign = dir > 0 ? 'right' : 'left';
         ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
         ctx.fillStyle = '#e2e8f0';
-        ctx.fillText(moveDesc, dir > 0 ? width - 48 : 48, height - 22);
+        ctx.fillText(moveDesc, dir > 0 ? width - 44 : 44, height - 24);
       }
       ctx.restore();
 
