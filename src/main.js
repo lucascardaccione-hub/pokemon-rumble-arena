@@ -1516,6 +1516,174 @@ function init() {
     }
     modals.welcome.classList.toggle('hidden', seenWelcome);
   }
+
+  initGamepadMenuNavigation();
+}
+
+// Navegación completa de menús y modales con Joystick / Gamepad (Cruceta o Stick Izquierdo + A/B)
+function initGamepadMenuNavigation() {
+  let focusedEl = null;
+  let lastDir = null;
+  let nextMoveAt = 0;
+  let prevConfirm = false;
+  let prevBack = false;
+
+  const clearFocus = () => {
+    if (focusedEl) {
+      focusedEl.classList.remove('gp-focus');
+      focusedEl = null;
+    }
+  };
+
+  const getActiveMenuRoot = () => {
+    const openModal = Object.values(modals).find((m) => m && !m.classList.contains('hidden'));
+    if (openModal) return openModal;
+    if (state.screen === 'battle') return null;
+    return screens[state.screen] || null;
+  };
+
+  const getFocusables = (root) => {
+    if (!root) return [];
+    const nodes = Array.from(root.querySelectorAll('button, select, input'));
+    return nodes.filter((el) => {
+      if (el.disabled) return false;
+      if (el.closest('.hidden')) return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    });
+  };
+
+  const setFocused = (el) => {
+    if (focusedEl === el) return;
+    clearFocus();
+    if (el) {
+      focusedEl = el;
+      focusedEl.classList.add('gp-focus');
+      focusedEl.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    }
+  };
+
+  const moveFocus = (dir, list) => {
+    if (list.length === 0) return;
+    if (!focusedEl || !list.includes(focusedEl)) {
+      setFocused(list[0]);
+      audio.play('uiHover');
+      return;
+    }
+
+    const cur = focusedEl.getBoundingClientRect();
+    const cx = cur.left + cur.width * 0.5;
+    const cy = cur.top + cur.height * 0.5;
+
+    let best = null;
+    let bestScore = Infinity;
+
+    for (const cand of list) {
+      if (cand === focusedEl) continue;
+      const r = cand.getBoundingClientRect();
+      const nx = r.left + r.width * 0.5;
+      const ny = r.top + r.height * 0.5;
+      const dx = nx - cx;
+      const dy = ny - cy;
+
+      if (dir === 'right' && dx <= 8) continue;
+      if (dir === 'left' && dx >= -8) continue;
+      if (dir === 'down' && dy <= 8) continue;
+      if (dir === 'up' && dy >= -8) continue;
+
+      const primary = dir === 'left' || dir === 'right' ? Math.abs(dx) : Math.abs(dy);
+      const ortho = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx);
+      const score = primary + ortho * 2.2;
+      if (score < bestScore) {
+        bestScore = score;
+        best = cand;
+      }
+    }
+
+    if (best) {
+      setFocused(best);
+      audio.play('uiHover');
+    }
+  };
+
+  const step = () => {
+    const root = getActiveMenuRoot();
+    if (!root || game.input.isListeningForRemap) {
+      clearFocus();
+      prevConfirm = false;
+      prevBack = false;
+      requestAnimationFrame(step);
+      return;
+    }
+
+    const gp = game.input.resolvePlayerGamepad(0);
+    if (!gp) {
+      clearFocus();
+      requestAnimationFrame(step);
+      return;
+    }
+
+    const axX = gp.axes[0] || 0;
+    const axY = gp.axes[1] || 0;
+    const up = Boolean(gp.buttons[12]?.pressed) || axY < -0.55;
+    const down = Boolean(gp.buttons[13]?.pressed) || axY > 0.55;
+    const left = Boolean(gp.buttons[14]?.pressed) || axX < -0.55;
+    const right = Boolean(gp.buttons[15]?.pressed) || axX > 0.55;
+    const confirm = Boolean(gp.buttons[0]?.pressed);
+    const back = Boolean(gp.buttons[1]?.pressed);
+
+    const dir = up ? 'up' : down ? 'down' : left ? 'left' : right ? 'right' : null;
+    const now = performance.now();
+    const list = getFocusables(root);
+
+    if (focusedEl && !list.includes(focusedEl)) {
+      clearFocus();
+    }
+
+    if (dir) {
+      if (dir !== lastDir || now >= nextMoveAt) {
+        moveFocus(dir, list);
+        nextMoveAt = now + (dir !== lastDir ? 260 : 145);
+        lastDir = dir;
+      }
+    } else {
+      lastDir = null;
+    }
+
+    if (confirm && !prevConfirm) {
+      if (!focusedEl && list.length > 0) {
+        setFocused(list[0]);
+      } else if (focusedEl) {
+        if (focusedEl.tagName === 'SELECT') {
+          focusedEl.selectedIndex = (focusedEl.selectedIndex + 1) % focusedEl.options.length;
+          focusedEl.dispatchEvent(new Event('change', { bubbles: true }));
+          audio.play('uiSelect');
+        } else {
+          focusedEl.click();
+        }
+      }
+    }
+
+    if (back && !prevBack) {
+      if (!modals.controls.classList.contains('hidden')) {
+        closeControlsModal();
+      } else if (!modals.welcome.classList.contains('hidden')) {
+        modals.welcome.classList.add('hidden');
+      } else if (!modals.online.classList.contains('hidden')) {
+        modals.online.classList.add('hidden');
+      } else if (!modals.pause.classList.contains('hidden')) {
+        togglePauseModalFn();
+      } else if (state.screen === 'select') {
+        document.getElementById('btnBackToTitle')?.click();
+      }
+    }
+
+    prevConfirm = confirm;
+    prevBack = back;
+    requestAnimationFrame(step);
+  };
+
+  requestAnimationFrame(step);
 }
 
 init();

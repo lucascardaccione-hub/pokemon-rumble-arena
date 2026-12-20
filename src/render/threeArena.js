@@ -60,6 +60,7 @@ export class ThreeArenaRenderer {
     this.shockwaves3D = [];
     this.beams3D = [];
     this.spectatorTexCache = new Map();
+    this.stageTexCache = new Map();
     this.texLoader = new THREE.TextureLoader();
 
     // Precargar manifiesto ligero; los atlas de cada Pokémon se cargan bajo demanda al instante (ideal para 4G móvil)
@@ -123,7 +124,8 @@ export class ThreeArenaRenderer {
     // Bloques segmentados de suelo para el colapso de los últimos 15 segundos
     this.buildCrumbleFloorSegments(stage);
 
-    // Marcaciones oficiales de Cancha Pokémon (Pokébola central + cajas de entrenador) y Pantalla/Ambiente 3D vivo
+    // Panorama artístico estilo Pokémon en el horizonte + Marcaciones oficiales de Cancha + Tribunas y Espectadores
+    this.buildStagePanoramaBackdrop(stage);
     this.buildOfficialPokemonCourt(stage);
     this.buildDynamicStadiumBackdrop(stage);
     this.buildStadiumStandsAndSpectators(stage);
@@ -248,29 +250,317 @@ export class ThreeArenaRenderer {
     });
   }
 
+  getStageFloorTexture(stage) {
+    const key = `floor_${stage.id}`;
+    if (this.stageTexCache.has(key)) return this.stageTexCache.get(key);
+
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    if (stage.id === 'indigo') {
+      // Césped/pista oficial de Estadio Liga Pokémon con franjas alternadas
+      for (let x = 0; x < 512; x += 64) {
+        ctx.fillStyle = (x / 64) % 2 === 0 ? '#1e3a5f' : '#244775';
+        ctx.fillRect(x, 0, 64, 256);
+      }
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.22)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(4, 4, 504, 248);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.strokeRect(12, 12, 488, 232);
+    } else if (stage.id === 'volcano') {
+      // Roca basáltica volcánica con grietas de magma incandescente
+      ctx.fillStyle = '#292220';
+      ctx.fillRect(0, 0, 512, 256);
+      for (let i = 0; i < 18; i++) {
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(249, 115, 22, 0.55)' : 'rgba(250, 204, 21, 0.35)';
+        ctx.lineWidth = 2 + (i % 3);
+        ctx.beginPath();
+        const sx = (i * 53) % 512;
+        ctx.moveTo(sx, 0);
+        ctx.lineTo(sx + ((i % 2) * 40 - 20), 128);
+        ctx.lineTo(sx + ((i % 3) * 35 - 35), 256);
+        ctx.stroke();
+      }
+    } else if (stage.id === 'powerplant') {
+      // Placas metálicas industriales con circuitos eléctricos y franjas de peligro
+      ctx.fillStyle = '#152033';
+      ctx.fillRect(0, 0, 512, 256);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+      ctx.lineWidth = 2;
+      for (let x = 0; x <= 512; x += 64) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 256);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.48)';
+      for (let x = 0; x < 512; x += 32) {
+        ctx.fillRect(x, 6, 16, 8);
+        ctx.fillRect(x, 242, 16, 8);
+      }
+    } else if (stage.id === 'rockcanyon') {
+      // Lajas de piedra tallada de gimnasio de Roca con vetas ámbar
+      ctx.fillStyle = '#4a3525';
+      ctx.fillRect(0, 0, 512, 256);
+      ctx.strokeStyle = 'rgba(28, 25, 23, 0.55)';
+      ctx.lineWidth = 3;
+      for (let y = 0; y < 256; y += 64) {
+        for (let x = 0; x < 512; x += 96) {
+          const ox = (y / 64) % 2 === 0 ? 0 : 48;
+          ctx.strokeRect(x + ox - 48, y, 96, 64);
+        }
+      }
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+      for (let i = 0; i < 20; i++) {
+        ctx.fillRect((i * 79) % 500, (i * 41) % 240, 10, 6);
+      }
+    } else if (stage.id === 'skypillar') {
+      // Mármol antiguo del Pilar Celeste con runas esmeralda
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(0, 0, 512, 256);
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.45)';
+      ctx.lineWidth = 4;
+      for (let x = 32; x < 512; x += 96) {
+        ctx.strokeRect(x, 24, 64, 208);
+        ctx.strokeRect(x + 14, 54, 36, 148);
+      }
+    } else {
+      // Baldosas dimensionales de obsidiana con grilla violeta/cian
+      ctx.fillStyle = '#2e1065';
+      ctx.fillRect(0, 0, 512, 256);
+      ctx.strokeStyle = 'rgba(217, 70, 239, 0.45)';
+      ctx.lineWidth = 2;
+      for (let x = 0; x < 512; x += 48) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + 36, 256);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      for (let y = 0; y < 256; y += 48) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(512, y);
+        ctx.stroke();
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    this.stageTexCache.set(key, tex);
+    return tex;
+  }
+
+  getStagePanoramaTexture(stage) {
+    const key = `pano_${stage.id}`;
+    if (this.stageTexCache.has(key)) return this.stageTexCache.get(key);
+
+    const c = document.createElement('canvas');
+    c.width = 1024;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+
+    if (stage.id === 'indigo') {
+      const sky = ctx.createLinearGradient(0, 0, 0, 512);
+      sky.addColorStop(0, '#07132b');
+      sky.addColorStop(0.55, '#1d4ed8');
+      sky.addColorStop(0.85, '#f59e0b');
+      sky.addColorStop(1, '#0f172a');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 1024, 512);
+
+      // Silueta de montañas de Meseta Añil + cúpula del estadio
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.beginPath();
+      ctx.moveTo(0, 512);
+      for (let x = 0; x <= 1024; x += 64) {
+        ctx.lineTo(x, 300 - Math.sin(x * 0.012) * 55 - (x % 128 === 0 ? 30 : 0));
+      }
+      ctx.lineTo(1024, 512);
+      ctx.closePath();
+      ctx.fill();
+
+      // Emblema gigante de Liga Pokémon en el cielo nocturno
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.22)';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(512, 175, 115, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(397, 175);
+      ctx.lineTo(476, 175);
+      ctx.moveTo(548, 175);
+      ctx.lineTo(627, 175);
+      ctx.stroke();
+    } else if (stage.id === 'volcano') {
+      const sky = ctx.createLinearGradient(0, 0, 0, 512);
+      sky.addColorStop(0, '#180503');
+      sky.addColorStop(0.5, '#7c2d12');
+      sky.addColorStop(0.85, '#ea580c');
+      sky.addColorStop(1, '#290c05');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 1024, 512);
+
+      // Picos volcánicos con ríos de magma
+      ctx.fillStyle = '#1c100d';
+      ctx.beginPath();
+      ctx.moveTo(0, 512);
+      ctx.lineTo(180, 220);
+      ctx.lineTo(360, 320);
+      ctx.lineTo(512, 140);
+      ctx.lineTo(680, 310);
+      ctx.lineTo(860, 200);
+      ctx.lineTo(1024, 512);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.72)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(512, 155);
+      ctx.quadraticCurveTo(470, 270, 535, 380);
+      ctx.lineTo(495, 512);
+      ctx.stroke();
+    } else if (stage.id === 'powerplant') {
+      const sky = ctx.createLinearGradient(0, 0, 0, 512);
+      sky.addColorStop(0, '#04091a');
+      sky.addColorStop(0.65, '#0f294a');
+      sky.addColorStop(1, '#081126');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 1024, 512);
+
+      // Relámpagos lejanos en el cielo tormentoso
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+      ctx.lineWidth = 4;
+      [210, 810].forEach((lx) => {
+        ctx.beginPath();
+        ctx.moveTo(lx, 20);
+        ctx.lineTo(lx - 26, 120);
+        ctx.lineTo(lx + 18, 130);
+        ctx.lineTo(lx - 15, 250);
+        ctx.stroke();
+      });
+
+      // Silueta industrial de turbinas y torres de Kanto
+      ctx.fillStyle = '#091224';
+      for (let x = 40; x < 1000; x += 120) {
+        const h = 150 + ((x * 7) % 110);
+        ctx.fillRect(x, 512 - h, 72, h);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.42)';
+        ctx.fillRect(x + 12, 512 - h + 18, 48, 8);
+        ctx.fillStyle = '#091224';
+      }
+    } else if (stage.id === 'rockcanyon') {
+      const sky = ctx.createLinearGradient(0, 0, 0, 512);
+      sky.addColorStop(0, '#120a05');
+      sky.addColorStop(0.6, '#3b2112');
+      sky.addColorStop(1, '#1c110a');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 1024, 512);
+
+      // Estalactitas en el techo de la caverna y vetas de cristal
+      ctx.fillStyle = '#1f120b';
+      for (let x = 0; x < 1024; x += 56) {
+        const sh = 65 + ((x * 13) % 95);
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + 28, sh);
+        ctx.lineTo(x + 56, 0);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.25)';
+      [180, 512, 840].forEach((cx) => {
+        ctx.beginPath();
+        ctx.arc(cx, 310, 48, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else if (stage.id === 'skypillar') {
+      const sky = ctx.createLinearGradient(0, 0, 0, 512);
+      sky.addColorStop(0, '#064e3b');
+      sky.addColorStop(0.55, '#0d9488');
+      sky.addColorStop(0.88, '#fef08a');
+      sky.addColorStop(1, '#a7f3d0');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 1024, 512);
+
+      // Mar de nubes luminosas en el horizonte
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      for (let x = 0; x <= 1024; x += 85) {
+        ctx.beginPath();
+        ctx.arc(x, 420 + Math.sin(x * 0.02) * 18, 72, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      const sky = ctx.createLinearGradient(0, 0, 1024, 512);
+      sky.addColorStop(0, '#090318');
+      sky.addColorStop(0.5, '#3b0764');
+      sky.addColorStop(1, '#0c183d');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 1024, 512);
+
+      // Nebulosa cósmica y cintas de aurora
+      ctx.strokeStyle = 'rgba(217, 70, 239, 0.35)';
+      ctx.lineWidth = 28;
+      ctx.beginPath();
+      ctx.moveTo(0, 190);
+      ctx.bezierCurveTo(320, 90, 680, 310, 1024, 150);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+      ctx.lineWidth = 18;
+      ctx.beginPath();
+      ctx.moveTo(0, 260);
+      ctx.bezierCurveTo(380, 360, 650, 120, 1024, 240);
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.stageTexCache.set(key, tex);
+    return tex;
+  }
+
+  buildStagePanoramaBackdrop(stage) {
+    const tex = this.getStagePanoramaTexture(stage);
+    const pano = new THREE.Mesh(
+      new THREE.PlaneGeometry(66, 30),
+      new THREE.MeshBasicMaterial({ map: tex, fog: false })
+    );
+    pano.position.set(0, 10.5, -26);
+    this.stageGroup.add(pano);
+  }
+
   buildCrumbleFloorSegments(stage) {
     this.stageProps.crumbleSegments = [];
     const totalW = (stage.wallRight - stage.wallLeft) * SCALE;
     const segW = totalW / 10;
     const startX = to3DX(stage.wallLeft);
+    const floorTex = this.getStageFloorTexture(stage);
     const baseColor =
       stage.id === 'volcano'
-        ? 0x57534e
+        ? 0xa8a29e
         : stage.id === 'rockcanyon'
-          ? 0x78350f
+          ? 0xd6d3d1
           : stage.id === 'powerplant'
-            ? 0x1e293b
+            ? 0xe2e8f0
             : stage.id === 'skypillar'
-              ? 0xd6d3d1
+              ? 0xffffff
               : stage.id === 'distortion'
-                ? 0x5b21b6
-                : 0x334155;
+                ? 0xe9d5ff
+                : 0xe2e8f0;
 
     for (let i = 0; i < 10; i++) {
       const mat = new THREE.MeshStandardMaterial({
         color: baseColor,
-        roughness: 0.45,
-        metalness: 0.3,
+        map: floorTex,
+        roughness: 0.42,
+        metalness: 0.28,
         emissive: 0x000000,
       });
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(segW * 0.96, 0.36, 2.7), mat);

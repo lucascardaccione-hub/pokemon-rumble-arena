@@ -1,8 +1,8 @@
 :root {
-  --bg-dark: #060913;
-  --bg-panel: rgba(13, 20, 38, 0.92);
-  --bg-card: rgba(24, 35, 58, 0.9);
-  --border-subtle: rgba(148, 163, 184, 0.28);
+  --bg-dark: #050914;
+  --bg-panel: linear-gradient(165deg, rgba(14, 24, 52, 0.94), rgba(6, 11, 26, 0.97));
+  --bg-card: linear-gradient(155deg, rgba(22, 38, 78, 0.92), rgba(9, 16, 36, 0.96));
+  --border-subtle: rgba(56, 189, 248, 0.36);
   --accent-blue: #38bdf8;
   --accent-gold: #facc15;
   --accent-red: #f43f5e;
@@ -21,7 +21,17 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 18%, #1e3a8a 0%, #090d1a 58%, #04060c 100%);
+  background:
+    radial-gradient(circle at 50% 12%, rgba(56, 189, 248, 0.26) 0%, transparent 48%),
+    radial-gradient(circle at 50% 85%, rgba(250, 204, 21, 0.14) 0%, transparent 55%),
+    repeating-linear-gradient(
+      -24deg,
+      rgba(56, 189, 248, 0.03) 0px,
+      rgba(56, 189, 248, 0.03) 2px,
+      transparent 2px,
+      transparent 28px
+    ),
+    linear-gradient(180deg, #071330 0%, #050914 65%, #03050c 100%);
   color: var(--text-main);
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
 }
@@ -221,33 +231,41 @@ body {
   gap: 12px;
 }
 
-.mode-card.online-card {
-  background: linear-gradient(145deg, rgba(14, 116, 144, 0.85), rgba(15, 23, 42, 0.96));
-  border-color: rgba(56, 189, 248, 0.72);
-}
-
 .mode-card {
+  position: relative;
   background: var(--bg-card);
-  border: 1.5px solid var(--border-subtle);
-  border-radius: 16px;
-  padding: 16px 14px;
+  border: 2px solid rgba(56, 189, 248, 0.42);
+  border-radius: 12px;
+  padding: 15px 14px;
   color: var(--text-main);
   text-align: left;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   cursor: pointer;
-  transition: transform 0.16s ease, border-color 0.16s ease;
+  transform: skewX(-6deg);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.mode-card > * {
+  transform: skewX(6deg);
 }
 
 .mode-card:hover {
-  transform: translateY(-4px);
-  border-color: var(--accent-blue);
+  transform: skewX(-6deg) translateY(-4px) scale(1.02);
+  border-color: var(--accent-gold);
+  box-shadow: 0 12px 26px rgba(250, 204, 21, 0.25), inset 0 0 16px rgba(56, 189, 248, 0.22);
 }
 
 .mode-card.featured {
-  background: linear-gradient(145deg, rgba(30, 58, 138, 0.9), rgba(15, 23, 42, 0.95));
-  border-color: rgba(250, 204, 21, 0.7);
+  background: linear-gradient(145deg, rgba(30, 58, 138, 0.94), rgba(15, 23, 42, 0.96));
+  border-color: rgba(250, 204, 21, 0.78);
+}
+
+.mode-card.online-card {
+  background: linear-gradient(145deg, rgba(14, 116, 144, 0.9), rgba(11, 20, 44, 0.96));
+  border-color: rgba(56, 189, 248, 0.8);
 }
 
 .mode-icon {
@@ -785,13 +803,31 @@ body {
   padding: 12px 24px;
   font-size: 1.12rem;
   font-weight: 900;
-  letter-spacing: 0.05em;
-  color: #090d16;
-  background: linear-gradient(90deg, #facc15, #fb923c, #facc15);
-  border: none;
-  border-radius: 12px;
+  font-style: italic;
+  letter-spacing: 0.06em;
+  color: #060913;
+  background: linear-gradient(90deg, #facc15, #fb923c, #fde047);
+  border: 2px solid #fef08a;
+  border-radius: 10px;
+  transform: skewX(-6deg);
   cursor: pointer;
-  box-shadow: 0 8px 24px rgba(250, 204, 21, 0.35);
+  box-shadow: 0 8px 24px rgba(250, 204, 21, 0.38);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.start-fight-btn:hover {
+  transform: skewX(-6deg) scale(1.015);
+  box-shadow: 0 10px 30px rgba(250, 204, 21, 0.52);
+}
+
+/* Cursor de navegación con Joystick estilo DBZ Budokai Tenkaichi 3 */
+.gp-focus {
+  outline: 3px solid #fde047 !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 22px rgba(250, 204, 21, 0.65), inset 0 0 12px rgba(56, 189, 248, 0.35) !important;
+  border-color: #fde047 !important;
+  position: relative;
+  z-index: 4;
 }
 
 /* PANTALLA 3: ARENA DE COMBATE 2.5D */
