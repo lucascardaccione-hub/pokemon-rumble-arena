@@ -165,17 +165,9 @@
 
               <div id="rosterGrid" class="roster-grid"></div>
 
-              <div class="stage-section" id="stageSection">
-                <div class="stage-header-bar">
-                  <h3>🏟️ ESTADIO</h3>
-                  <button id="btnRandomStage" class="slot-tab rand" type="button">🎲 Azar</button>
-                </div>
-                <div id="stageGrid" class="stage-grid"></div>
-              </div>
-
               <div class="launch-bar">
                 <button id="btnStartFight" class="start-fight-btn" type="button">
-                  ⚡ ¡INICIAR COMBATE! ⚡
+                  🏟️ ELEGIR ESTADIO →
                 </button>
               </div>
             </div>
@@ -191,6 +183,38 @@
               </div>
               <div class="preview-info" id="previewInfoP2"></div>
             </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANTALLA 2B: SELECCIÓN DEDICADA DE ESTADIO CON PREVIEW EN VIVO -->
+      <section id="screenStage" class="screen">
+        <div class="stage-screen-layout">
+          <div class="select-header">
+            <button id="btnBackToSelect" class="ghost-btn" type="button">← Pokémon</button>
+            <div class="select-title-block">
+              <span class="mini-tag">FASE 2</span>
+              <h2>ELIGE EL ESTADIO</h2>
+            </div>
+            <div class="stage-matchup-pill" id="stageMatchupBar"></div>
+            <button id="btnRandomStage" class="slot-tab rand" type="button">🎲 Azar</button>
+          </div>
+
+          <div class="stage-preview-hero" id="stagePreviewBox">
+            <canvas id="stagePreviewCanvas" width="840" height="320"></canvas>
+            <div class="stage-preview-overlay">
+              <span class="mini-tag" id="stagePreviewBadge">LIGA OFICIAL</span>
+              <h3 id="stagePreviewName">Estadio Liga Índigo</h3>
+              <p id="stagePreviewDesc"></p>
+            </div>
+          </div>
+
+          <div id="stageGrid" class="stage-grid"></div>
+
+          <div class="launch-bar">
+            <button id="btnLaunchFromStage" class="start-fight-btn" type="button">
+              ⚡ ¡INICIAR COMBATE! ⚡
+            </button>
           </div>
         </div>
       </section>

@@ -56,6 +56,7 @@ const state = {
 const screens = {
   title: document.getElementById('screenTitle'),
   select: document.getElementById('screenSelect'),
+  stage: document.getElementById('screenStage'),
   battle: document.getElementById('screenBattle'),
 };
 
@@ -383,17 +384,159 @@ function buildStageGrid() {
       <span class="stage-name">${st.name}</span>
       <span class="stage-sub">${st.subtitle}</span>
     `;
-    card.addEventListener('mouseenter', () => audio.play('uiHover'));
+    card.addEventListener('mouseenter', () => {
+      audio.play('uiHover');
+      renderStagePreview(st);
+    });
     card.addEventListener('click', () => {
       audio.play('uiSelect');
       state.stageId = st.id;
       refreshSelectionUI();
+      renderStagePreview(st);
     });
     grid.appendChild(card);
   }
 
   const lobbyStageSel = document.getElementById('selLobbyStage');
   lobbyStageSel.innerHTML = STAGES.map((st) => `<option value="${st.id}">${st.name}</option>`).join('');
+}
+
+function renderStagePreview(stageObj = null) {
+  const st = stageObj || STAGES.find((s) => s.id === state.stageId) || STAGES[0];
+  const badgeEl = document.getElementById('stagePreviewBadge');
+  const nameEl = document.getElementById('stagePreviewName');
+  const descEl = document.getElementById('stagePreviewDesc');
+  const canvas = document.getElementById('stagePreviewCanvas');
+  if (!canvas) return;
+
+  if (badgeEl) {
+    badgeEl.textContent = st.badge;
+    badgeEl.style.color = st.accent;
+    badgeEl.style.borderColor = `${st.accent}88`;
+  }
+  if (nameEl) nameEl.textContent = st.name;
+  if (descEl) descEl.textContent = `${st.subtitle} — ${st.hazardDesc}`;
+
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  // 1. Panorama de fondo del estadio
+  const panoTex = game.renderer3D?.getStagePanoramaTexture?.(st);
+  if (panoTex && panoTex.image) {
+    ctx.drawImage(panoTex.image, 0, 0, w, h * 0.72);
+  } else {
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#071330');
+    bg.addColorStop(1, '#050914');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  // 2. Tribunas curvas con público y cinta LED del estadio
+  ctx.fillStyle = 'rgba(10, 18, 38, 0.85)';
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.42);
+  ctx.quadraticCurveTo(w * 0.5, h * 0.56, w, h * 0.42);
+  ctx.lineTo(w, h * 0.68);
+  ctx.lineTo(0, h * 0.68);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = st.accent || '#38bdf8';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.54);
+  ctx.quadraticCurveTo(w * 0.5, h * 0.66, w, h * 0.54);
+  ctx.stroke();
+
+  // 3. Jumbotron central suspendido
+  ctx.fillStyle = '#090d1a';
+  ctx.strokeStyle = st.accent || '#38bdf8';
+  ctx.lineWidth = 3;
+  ctx.fillRect(w * 0.36, 18, w * 0.28, 64);
+  ctx.strokeRect(w * 0.36, 18, w * 0.28, 64);
+  ctx.fillStyle = '#fde047';
+  ctx.font = '900 13px "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('POKE-BATTLEARENA', w * 0.5, 44);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 11px "Segoe UI", sans-serif';
+  ctx.fillText(st.name.toUpperCase(), w * 0.5, 65);
+
+  // 4. Pista / Cancha elemental con Pokébola central
+  const floorTex = game.renderer3D?.getStageFloorTexture?.(st);
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(w * 0.5, h * 0.84, w * 0.44, h * 0.19, 0, 0, Math.PI * 2);
+  ctx.clip();
+  if (floorTex && floorTex.image) {
+    ctx.drawImage(floorTex.image, w * 0.06, h * 0.64, w * 0.88, h * 0.4);
+  } else {
+    ctx.fillStyle = '#1e3a5f';
+    ctx.fillRect(0, h * 0.64, w, h * 0.36);
+  }
+  ctx.restore();
+
+  ctx.strokeStyle = st.accent || '#38bdf8';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.ellipse(w * 0.5, h * 0.84, w * 0.44, h * 0.19, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Pokébola central en perspectiva
+  ctx.save();
+  ctx.translate(w * 0.5, h * 0.84);
+  ctx.scale(1, 0.42);
+  ctx.fillStyle = st.accent || '#38bdf8';
+  ctx.beginPath();
+  ctx.arc(0, 0, 56, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.arc(0, 0, 56, 0, Math.PI);
+  ctx.fill();
+  ctx.strokeStyle = '#090d1a';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(-56, 0);
+  ctx.lineTo(56, 0);
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(0, 0, 14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 5. Plataformas flotantes del estadio
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+  ctx.strokeStyle = st.accent || '#38bdf8';
+  ctx.lineWidth = 2.5;
+  (st.platforms || []).forEach((p) => {
+    const px = (p.x / 1280) * w;
+    const pw = (p.w / 1280) * w;
+    const py = (p.y / 720) * h;
+    ctx.fillRect(px, py, pw, 8);
+    ctx.strokeRect(px, py, pw, 8);
+  });
+}
+
+function openStageSelectScreen() {
+  const p1Form = progression.getCurrentForm(state.p1Id);
+  const p2Form = state.p2FormOverride || progression.getCurrentForm(state.p2Id);
+  const bar = document.getElementById('stageMatchupBar');
+  if (bar) {
+    bar.innerHTML = `
+      <img src="${getGbaPortraitUrl(p1Form.id, state.p1Shiny)}" alt="${p1Form.name}" />
+      <span>${p1Form.name}</span>
+      <strong>VS</strong>
+      <span>${p2Form.name}</span>
+      <img src="${getGbaPortraitUrl(p2Form.id, state.p2Shiny)}" alt="${p2Form.name}" />
+    `;
+  }
+  renderStagePreview();
+  showScreen('stage');
 }
 
 function renderFighterInfoPanel(containerId, lineOrFormId, playerKey = 'p1', isShiny = false, allowEvoPick = true) {
@@ -498,7 +641,6 @@ function refreshSelectionUI() {
       : 'RIVAL CPU';
 
   document.getElementById('btnPickForP2').classList.toggle('hidden', isArcade || isOnlinePick);
-  document.getElementById('stageSection').classList.toggle('hidden', isArcade || isOnlinePick);
   document.getElementById('optTeamSizeWrap').classList.toggle('hidden', isArcade || isOnlinePick);
   document.getElementById('optDiffWrap').classList.toggle('hidden', isPvp || isArcade || isOnlinePick);
   document.getElementById('optRoundsWrap').classList.toggle('hidden', isArcade || isOnlinePick);
@@ -518,7 +660,9 @@ function refreshSelectionUI() {
 
   document.getElementById('btnStartFight').textContent = isOnlinePick
     ? '✔ CONFIRMAR POKÉMON'
-    : '⚡ ¡PELEAR! ⚡';
+    : isArcade
+      ? '⚡ ¡PELEAR! ⚡'
+      : '🏟️ ELEGIR ESTADIO →';
 
   document.getElementById('btnPickForP1').classList.toggle('active', state.activePickSlot === 1);
   document.getElementById('btnPickForP2').classList.toggle('active', state.activePickSlot === 2);
@@ -1356,9 +1500,24 @@ function bindEvents() {
     audio.play('uiSelect');
     state.stageId = STAGES[Math.floor(Math.random() * STAGES.length)].id;
     refreshSelectionUI();
+    renderStagePreview();
   });
 
-  document.getElementById('btnStartFight').addEventListener('click', launchBattle);
+  document.getElementById('btnBackToSelect').addEventListener('click', () => {
+    audio.play('uiSelect');
+    showScreen('select');
+  });
+
+  document.getElementById('btnLaunchFromStage').addEventListener('click', launchBattle);
+
+  document.getElementById('btnStartFight').addEventListener('click', () => {
+    if (roomClient.room || state.mode === 'arcade') {
+      launchBattle();
+      return;
+    }
+    audio.play('uiSelect');
+    openStageSelectScreen();
+  });
 
   const musicBtn = document.getElementById('btnToggleMusic');
   musicBtn.addEventListener('click', () => {
@@ -1645,6 +1804,8 @@ function initGamepadMenuNavigation() {
         modals.online.classList.add('hidden');
       } else if (!modals.pause.classList.contains('hidden')) {
         togglePauseModalFn();
+      } else if (state.screen === 'stage') {
+        document.getElementById('btnBackToSelect')?.click();
       } else if (state.screen === 'select') {
         document.getElementById('btnBackToTitle')?.click();
       }

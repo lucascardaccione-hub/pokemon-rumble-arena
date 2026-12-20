@@ -438,46 +438,126 @@ class ArcadeAudio {
     osc.stop(now + duration + 0.03);
   }
 
+  playFilteredLead(freq, duration, vol = 0.16, slideFrom = 0) {
+    if (!this.ctx || !this.musicGain) return;
+    const now = this.ctx.currentTime;
+
+    const flt = this.ctx.createBiquadFilter();
+    flt.type = 'lowpass';
+    flt.Q.value = 2.2;
+    flt.frequency.setValueAtTime(Math.min(5400, freq * 5.5), now);
+    flt.frequency.exponentialRampToValueAtTime(Math.max(420, freq * 2.1), now + duration);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+    gain.gain.setValueAtTime(vol * 0.82, now + duration * 0.65);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    flt.connect(gain);
+    gain.connect(this.musicGain);
+
+    [
+      { type: 'sawtooth', detune: -7, mul: 1 },
+      { type: 'square', detune: 7, mul: 1 },
+    ].forEach((cfg) => {
+      const osc = this.ctx.createOscillator();
+      osc.type = cfg.type;
+      osc.detune.setValueAtTime(cfg.detune, now);
+      if (slideFrom > 0) {
+        osc.frequency.setValueAtTime(Math.max(30, slideFrom), now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(30, freq * cfg.mul), now + 0.045);
+      } else {
+        osc.frequency.setValueAtTime(Math.max(30, freq * cfg.mul), now);
+      }
+      osc.connect(flt);
+      osc.start(now);
+      osc.stop(now + duration + 0.03);
+    });
+  }
+
+  playPowerChord(rootFreq, duration, vol = 0.09) {
+    if (!this.ctx || !this.musicGain) return;
+    const now = this.ctx.currentTime;
+    const flt = this.ctx.createBiquadFilter();
+    flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(2200, now);
+    flt.frequency.exponentialRampToValueAtTime(680, now + duration);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    flt.connect(gain);
+    gain.connect(this.musicGain);
+
+    [1, 1.498, 2].forEach((ratio) => {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(Math.max(30, rootFreq * ratio), now);
+      osc.connect(flt);
+      osc.start(now);
+      osc.stop(now + duration + 0.03);
+    });
+  }
+
   playMusicDrum(kind, vol = 0.2) {
     if (!this.ctx || !this.musicGain) return;
     const now = this.ctx.currentTime;
     if (kind === 'kick') {
-      this.playTone(135, 38, 0.095, 'sine', vol * 1.25, 0, this.musicGain);
+      this.playTone(145, 36, 0.1, 'sine', vol * 1.35, 0, this.musicGain);
+      this.playTone(90, 40, 0.05, 'triangle', vol * 0.55, 0, this.musicGain);
     } else if (kind === 'snare') {
-      this.playTone(215, 115, 0.07, 'triangle', vol * 0.75, 0, this.musicGain);
+      this.playTone(230, 110, 0.075, 'triangle', vol * 0.8, 0, this.musicGain);
       if (this.noiseBuffer) {
         const src = this.ctx.createBufferSource();
         src.buffer = this.noiseBuffer;
         const flt = this.ctx.createBiquadFilter();
         flt.type = 'bandpass';
-        flt.frequency.value = 1850;
+        flt.frequency.value = 2100;
         const g = this.ctx.createGain();
         g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(vol * 0.55, now + 0.004);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+        g.gain.linearRampToValueAtTime(vol * 0.65, now + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
         src.connect(flt);
         flt.connect(g);
         g.connect(this.musicGain);
         src.start(now, Math.random() * 0.3);
-        src.stop(now + 0.11);
+        src.stop(now + 0.12);
       }
+    } else if (kind === 'crash' && this.noiseBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const flt = this.ctx.createBiquadFilter();
+      flt.type = 'highpass';
+      flt.frequency.value = 3400;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(vol * 0.48, now + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+      src.connect(flt);
+      flt.connect(g);
+      g.connect(this.musicGain);
+      src.start(now, Math.random() * 0.25);
+      src.stop(now + 0.45);
     } else if (kind === 'hat' && this.noiseBuffer) {
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
       const flt = this.ctx.createBiquadFilter();
       flt.type = 'highpass';
-      flt.frequency.value = 6200;
+      flt.frequency.value = 6400;
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(vol * 0.26, now + 0.003);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+      g.gain.linearRampToValueAtTime(vol * 0.24, now + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.042);
       src.connect(flt);
       flt.connect(g);
       g.connect(this.musicGain);
       src.start(now, Math.random() * 0.3);
       src.stop(now + 0.055);
     } else if (kind === 'tom') {
-      this.playTone(190, 95, 0.11, 'triangle', vol * 0.9, 0, this.musicGain);
+      this.playTone(220, 88, 0.12, 'triangle', vol * 0.95, 0, this.musicGain);
     }
   }
 
@@ -486,56 +566,72 @@ class ArcadeAudio {
     this.stopMusic();
     if (!this.musicEnabled || !this.ctx) return;
 
-    // Arreglo orquestal-rock de 16 compases (4 secciones A -> B -> C -> D) para evitar monotonía
-    const chords16 = [
-      // Sección A: Em -> C -> D -> B7 (Apertura clásica de Estadio)
-      { root: 82.41, notes: [164.81, 196.0, 246.94] },
-      { root: 65.41, notes: [130.81, 164.81, 196.0] },
-      { root: 73.42, notes: [146.83, 185.0, 220.0] },
-      { root: 61.74, notes: [123.47, 155.56, 185.0] },
-      // Sección B: Am -> D -> G -> Em (Ascenso heroico)
-      { root: 110.0, notes: [220.0, 261.63, 329.63] },
-      { root: 73.42, notes: [146.83, 185.0, 220.0] },
-      { root: 98.0, notes: [196.0, 246.94, 293.66] },
-      { root: 82.41, notes: [164.81, 196.0, 246.94] },
-      // Sección C: C -> D -> Bm -> Em (Puente dramático con arpegios)
-      { root: 65.41, notes: [130.81, 164.81, 196.0] },
-      { root: 73.42, notes: [146.83, 185.0, 220.0] },
-      { root: 61.74, notes: [123.47, 146.83, 185.0] },
-      { root: 82.41, notes: [164.81, 196.0, 246.94] },
-      // Sección D: Em -> G -> D -> B7 (Clímax de Campeón)
-      { root: 82.41, notes: [164.81, 246.94, 329.63] },
-      { root: 98.0, notes: [196.0, 246.94, 293.66] },
-      { root: 73.42, notes: [146.83, 220.0, 293.66] },
-      { root: 61.74, notes: [123.47, 185.0, 246.94] },
+    // 24 compases con groove sincopado, guitarra/brass filtrado, cortes y estribillo explosivo
+    const prog24 = [
+      // Intro (0-3): Em -> G -> D -> B7
+      { root: 82.41, chord: [164.81, 246.94, 329.63], sec: 'intro' },
+      { root: 98.0, chord: [196.0, 246.94, 293.66], sec: 'intro' },
+      { root: 73.42, chord: [146.83, 220.0, 293.66], sec: 'intro' },
+      { root: 61.74, chord: [123.47, 185.0, 246.94], sec: 'intro' },
+      // Verso A (4-11): Groove sincopado con pausas rítmicas
+      { root: 82.41, chord: [164.81, 196.0, 246.94], sec: 'verse' },
+      { root: 65.41, chord: [130.81, 164.81, 196.0], sec: 'verse' },
+      { root: 73.42, chord: [146.83, 185.0, 220.0], sec: 'verse' },
+      { root: 82.41, chord: [164.81, 196.0, 246.94], sec: 'verse' },
+      { root: 110.0, chord: [220.0, 261.63, 329.63], sec: 'verse' },
+      { root: 98.0, chord: [196.0, 246.94, 293.66], sec: 'verse' },
+      { root: 73.42, chord: [146.83, 185.0, 220.0], sec: 'verse' },
+      { root: 61.74, chord: [123.47, 155.56, 185.0], sec: 'verse' },
+      // Pre-Estribillo (12-15): Tensión ascendente con arpegios
+      { root: 65.41, chord: [130.81, 164.81, 196.0], sec: 'pre' },
+      { root: 73.42, chord: [146.83, 185.0, 220.0], sec: 'pre' },
+      { root: 82.41, chord: [164.81, 196.0, 246.94], sec: 'pre' },
+      { root: 92.5, chord: [185.0, 220.0, 277.18], sec: 'pre' },
+      // Estribillo Clímax (16-23): Melodía heroica a dos voces + batería rock
+      { root: 82.41, chord: [164.81, 246.94, 329.63], sec: 'chorus' },
+      { root: 98.0, chord: [196.0, 246.94, 293.66], sec: 'chorus' },
+      { root: 73.42, chord: [146.83, 220.0, 293.66], sec: 'chorus' },
+      { root: 65.41, chord: [130.81, 196.0, 261.63], sec: 'chorus' },
+      { root: 110.0, chord: [220.0, 261.63, 329.63], sec: 'chorus' },
+      { root: 98.0, chord: [196.0, 246.94, 293.66], sec: 'chorus' },
+      { root: 73.42, chord: [146.83, 185.0, 220.0], sec: 'chorus' },
+      { root: 61.74, chord: [123.47, 155.56, 185.0], sec: 'chorus' },
     ];
 
-    // Melodía de 16 compases (16 corcheas/semicorcheas por compás)
-    const melSecA = [
-      329.63, 0, 392.0, 493.88, 659.25, 0, 587.33, 493.88, 440.0, 493.88, 523.25, 0, 493.88, 440.0, 392.0, 329.63,
-      261.63, 0, 329.63, 392.0, 523.25, 0, 493.88, 440.0, 392.0, 440.0, 493.88, 0, 440.0, 392.0, 329.63, 293.66,
-      293.66, 0, 369.99, 440.0, 587.33, 0, 523.25, 493.88, 440.0, 493.88, 587.33, 659.25, 587.33, 523.25, 493.88, 440.0,
-      493.88, 0, 440.0, 392.0, 369.99, 0, 440.0, 493.88, 587.33, 0, 659.25, 0, 739.99, 659.25, 587.33, 493.88,
+    // Fraseo por compás con silencios expresivos, síncopas y notas largas (no corcheas planas)
+    const introMel = [
+      [329.63, 0, 0, 493.88, 0, 0, 659.25, 0, 587.33, 0, 493.88, 0, 440.0, 0, 392.0, 0],
+      [392.0, 0, 0, 587.33, 0, 0, 783.99, 0, 659.25, 0, 587.33, 0, 493.88, 0, 0, 0],
+      [293.66, 0, 440.0, 0, 587.33, 0, 659.25, 0, 739.99, 0, 659.25, 587.33, 440.0, 0, 0, 0],
+      [493.88, 0, 0, 587.33, 0, 0, 739.99, 0, 987.77, 0, 0, 0, 0, 0, 0, 0],
     ];
-    const melSecB = [
-      440.0, 0, 523.25, 659.25, 880.0, 0, 783.99, 659.25, 587.33, 659.25, 783.99, 0, 659.25, 587.33, 523.25, 440.0,
-      587.33, 0, 659.25, 739.99, 880.0, 0, 739.99, 659.25, 587.33, 659.25, 739.99, 880.0, 987.77, 880.0, 739.99, 587.33,
-      783.99, 0, 659.25, 587.33, 493.88, 0, 587.33, 659.25, 783.99, 0, 880.0, 783.99, 659.25, 587.33, 493.88, 392.0,
-      659.25, 587.33, 493.88, 0, 523.25, 587.33, 659.25, 0, 783.99, 659.25, 587.33, 493.88, 440.0, 392.0, 329.63, 0,
+    const verseMel = [
+      [329.63, 0, 392.0, 0, 493.88, 0, 0, 440.0, 392.0, 0, 0, 329.63, 0, 0, 0, 0],
+      [261.63, 0, 329.63, 0, 392.0, 0, 0, 523.25, 493.88, 0, 440.0, 0, 392.0, 0, 0, 0],
+      [293.66, 0, 369.99, 0, 440.0, 0, 587.33, 0, 523.25, 0, 493.88, 0, 440.0, 0, 369.99, 0],
+      [329.63, 0, 0, 0, 493.88, 0, 659.25, 0, 587.33, 0, 493.88, 0, 392.0, 0, 0, 0],
+      [440.0, 0, 523.25, 0, 659.25, 0, 0, 783.99, 659.25, 0, 587.33, 0, 523.25, 0, 0, 0],
+      [392.0, 0, 493.88, 0, 587.33, 0, 0, 783.99, 659.25, 0, 587.33, 0, 493.88, 0, 0, 0],
+      [587.33, 0, 0, 659.25, 739.99, 0, 880.0, 0, 739.99, 0, 659.25, 0, 587.33, 0, 0, 0],
+      [493.88, 0, 0, 587.33, 739.99, 0, 0, 659.25, 587.33, 0, 493.88, 0, 0, 0, 0, 0],
     ];
-    const melSecC = [
-      523.25, 0, 0, 659.25, 783.99, 0, 659.25, 523.25, 587.33, 0, 659.25, 0, 523.25, 493.88, 440.0, 392.0,
-      587.33, 0, 0, 739.99, 880.0, 0, 739.99, 587.33, 659.25, 0, 739.99, 880.0, 783.99, 739.99, 659.25, 587.33,
-      493.88, 0, 587.33, 659.25, 739.99, 0, 659.25, 587.33, 493.88, 587.33, 659.25, 739.99, 880.0, 739.99, 659.25, 587.33,
-      659.25, 0, 783.99, 0, 987.77, 0, 880.0, 783.99, 659.25, 783.99, 880.0, 987.77, 1046.5, 987.77, 880.0, 783.99,
+    const preMel = [
+      [523.25, 0, 0, 659.25, 0, 0, 783.99, 0, 0, 0, 659.25, 0, 523.25, 0, 0, 0],
+      [587.33, 0, 0, 739.99, 0, 0, 880.0, 0, 0, 0, 739.99, 0, 587.33, 0, 0, 0],
+      [659.25, 0, 0, 783.99, 0, 0, 987.77, 0, 0, 0, 880.0, 0, 783.99, 0, 0, 0],
+      [739.99, 0, 880.0, 0, 987.77, 0, 1108.73, 0, 1174.66, 0, 0, 0, 0, 0, 0, 0],
     ];
-    const melSecD = [
-      659.25, 587.33, 659.25, 783.99, 987.77, 0, 880.0, 783.99, 659.25, 0, 783.99, 880.0, 783.99, 659.25, 587.33, 493.88,
-      783.99, 659.25, 783.99, 987.77, 1174.66, 0, 987.77, 783.99, 659.25, 783.99, 880.0, 987.77, 880.0, 783.99, 659.25, 587.33,
-      587.33, 523.25, 587.33, 739.99, 880.0, 0, 783.99, 739.99, 659.25, 739.99, 783.99, 880.0, 987.77, 880.0, 783.99, 659.25,
-      739.99, 0, 659.25, 587.33, 659.25, 739.99, 783.99, 880.0, 987.77, 880.0, 783.99, 739.99, 987.77, 0, 783.99, 659.25,
+    const chorusMel = [
+      [659.25, 0, 0, 783.99, 987.77, 0, 0, 880.0, 783.99, 0, 659.25, 0, 783.99, 0, 0, 0],
+      [783.99, 0, 0, 987.77, 1174.66, 0, 0, 987.77, 880.0, 0, 783.99, 0, 659.25, 0, 0, 0],
+      [587.33, 0, 659.25, 0, 739.99, 0, 880.0, 0, 783.99, 0, 739.99, 0, 659.25, 0, 587.33, 0],
+      [523.25, 0, 0, 659.25, 783.99, 0, 1046.5, 0, 987.77, 0, 880.0, 0, 783.99, 0, 0, 0],
+      [880.0, 0, 0, 783.99, 659.25, 0, 783.99, 0, 880.0, 0, 1046.5, 0, 987.77, 0, 0, 0],
+      [783.99, 0, 0, 659.25, 587.33, 0, 659.25, 0, 783.99, 0, 987.77, 0, 880.0, 0, 0, 0],
+      [739.99, 0, 587.33, 0, 659.25, 0, 739.99, 0, 880.0, 0, 739.99, 0, 659.25, 0, 587.33, 0],
+      [493.88, 0, 587.33, 0, 739.99, 0, 987.77, 0, 880.0, 0, 739.99, 0, 659.25, 0, 0, 0],
     ];
-    const fullMelody = [...melSecA, ...melSecB, ...melSecC, ...melSecD];
+    const allBarsMel = [...introMel, ...verseMel, ...preMel, ...chorusMel];
 
     this.musicStep = 0;
     this.musicRunning = true;
@@ -543,64 +639,73 @@ class ArcadeAudio {
     const tick = () => {
       if (!this.musicRunning || !this.musicEnabled) return;
       const lvl = this.battleIntensity;
-      const stepMs = lvl === 2 ? 90 : lvl === 1 ? 99 : 112;
+      const stepMs = lvl === 2 ? 92 : lvl === 1 ? 100 : 112;
 
       if (this.ctx && this.ctx.state === 'running') {
-        const idx256 = this.musicStep % 256;
-        const bar = Math.floor(idx256 / 16);
-        const s = idx256 % 16;
-        const section = Math.floor(bar / 4); // 0=A, 1=B, 2=C, 3=D
+        const totalSteps = 24 * 16;
+        const idx = this.musicStep % totalSteps;
+        const bar = Math.floor(idx / 16);
+        const s = idx % 16;
+        const info = prog24[bar];
+        const sec = info.sec;
         const shift = lvl === 2 ? 1.1892 : lvl === 1 ? 1.12246 : 1.0;
 
-        const ch = chords16[bar];
-
-        // 1. Pads y arpegios dinámicos según sección
-        if (section === 2) {
-          // Sección C: arpegio cristalino en semicorcheas
-          const arpNote = ch.notes[s % ch.notes.length] * (s % 6 >= 3 ? 2 : 1) * shift;
-          this.playMusicVoice(arpNote, 0.13, 'sine', 0.11, 0.01);
-        }
-        if (s === 0 || s === 8 || (section === 3 && (s === 4 || s === 12))) {
-          const dur = section === 3 ? 0.36 : 0.72;
-          ch.notes.forEach((n) => {
-            this.playMusicVoice(n * shift, dur, 'triangle', section === 3 ? 0.09 : 0.072, 0.035, -5);
-            this.playMusicVoice(n * shift, dur, 'sine', 0.055, 0.035, 5);
-          });
+        // 1. Power chords sincopados (guitarra/synth rock)
+        const hitChord =
+          sec === 'pre'
+            ? s === 0 || s === 6 || s === 12
+            : sec === 'chorus'
+              ? s === 0 || s === 3 || s === 6 || s === 10
+              : s === 0 || s === 6 || s === 10;
+        if (hitChord) {
+          this.playPowerChord(info.root * 2 * shift, sec === 'pre' ? 0.28 : 0.22, sec === 'chorus' ? 0.1 : 0.075);
         }
 
-        // 2. Bajo de combate con patrón variable por sección
-        const root = ch.root * shift;
-        const playBass = section === 2 ? s === 0 || s === 6 || s === 10 : lvl >= 1 || section === 3 || s % 2 === 0;
-        if (playBass) {
-          const octaveUp = s % 4 === 2 || (section === 3 && s % 2 === 1);
-          const bassNote = octaveUp ? root * 2 : root;
-          this.playMusicVoice(bassNote, lvl >= 1 ? 0.12 : 0.18, 'triangle', 0.22, 0.008);
-          this.playMusicVoice(bassNote * 0.5, 0.15, 'sine', 0.14, 0.008);
+        // 2. Arpegio brillante en Pre-Estribillo y Estribillo
+        if (sec === 'pre' || (sec === 'chorus' && lvl >= 1)) {
+          const arp = info.chord[s % info.chord.length] * (s % 4 === 3 ? 2 : 1) * shift;
+          this.playMusicVoice(arp, 0.11, 'triangle', 0.085, 0.008);
         }
 
-        // 3. Melodía principal + contrapunto armónico en sección B y D
-        const mel = fullMelody[idx256];
-        if (mel > 0) {
-          const leadType = section === 3 || lvl >= 1 ? 'sawtooth' : 'triangle';
-          const dur = s % 4 === 0 ? 0.23 : 0.14;
-          this.playMusicVoice(mel * shift, dur, leadType, leadType === 'sawtooth' ? 0.11 : 0.18, 0.014, 0);
-          if (section === 1 || section === 3 || lvl >= 1) {
-            this.playMusicVoice(mel * shift * 0.75, dur * 0.85, 'sine', 0.075, 0.018, 6);
+        // 3. Bajo con groove rock (síncopa en tiempos 0, 3, 6, 8, 10, 14)
+        const bassMask =
+          sec === 'pre'
+            ? s % 2 === 0
+            : s === 0 || s === 3 || s === 6 || s === 8 || s === 10 || s === 14;
+        if (bassMask) {
+          const oct = s === 6 || s === 14 ? 2 : 1;
+          const bFreq = info.root * oct * shift;
+          this.playMusicVoice(bFreq, 0.16, 'triangle', 0.22, 0.008);
+          this.playMusicVoice(bFreq * 0.5, 0.14, 'sine', 0.14, 0.008);
+        }
+
+        // 4. Melodía expresiva con filtro y slide
+        const melNote = allBarsMel[bar][s];
+        if (melNote > 0) {
+          const isLong = s + 2 < 16 && allBarsMel[bar][s + 1] === 0 && allBarsMel[bar][s + 2] === 0;
+          const dur = isLong ? 0.34 : 0.17;
+          const slide = s % 8 === 0 ? melNote * shift * 0.94 : 0;
+          this.playFilteredLead(melNote * shift, dur, sec === 'chorus' ? 0.16 : 0.13, slide);
+          if (sec === 'chorus' || lvl >= 1) {
+            this.playMusicVoice(melNote * shift * 0.75, dur * 0.85, 'sine', 0.065, 0.015, 6);
           }
         }
 
-        // 4. Batería completa con redobles de transición en compases 3, 7, 11, 15
-        const isFillBar = bar % 4 === 3 && s >= 12;
-        if (isFillBar) {
-          this.playMusicDrum(s % 2 === 0 ? 'snare' : 'tom', 0.22);
+        // 5. Batería dinámica + Platillos Crash en inicios de sección + Redobles
+        if (s === 0 && (bar === 0 || bar === 4 || bar === 12 || bar === 16 || bar === 20)) {
+          this.playMusicDrum('crash', 0.24);
+        }
+        const isFill = (bar === 3 || bar === 11 || bar === 15 || bar === 23) && s >= 12;
+        if (isFill) {
+          this.playMusicDrum(s % 2 === 0 ? 'snare' : 'tom', 0.24);
         } else {
-          if (s === 0 || s === 8 || (section === 3 && s === 10) || (lvl >= 1 && s === 6)) {
-            this.playMusicDrum('kick', 0.22);
+          if (s === 0 || s === 6 || s === 10 || (sec === 'chorus' && s === 8)) {
+            this.playMusicDrum('kick', 0.24);
           }
           if (s === 4 || s === 12) {
-            this.playMusicDrum('snare', section === 2 ? 0.14 : 0.22);
+            this.playMusicDrum('snare', sec === 'chorus' ? 0.24 : 0.2);
           }
-          if (s % 2 === 1 || section === 3 || lvl === 2) {
+          if (s % 2 === 1 || sec === 'chorus') {
             this.playMusicDrum('hat', s % 4 === 2 ? 0.16 : 0.1);
           }
         }
