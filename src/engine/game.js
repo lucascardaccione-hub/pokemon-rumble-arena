@@ -318,6 +318,9 @@ export class RumbleGame {
     });
 
     this.teamSize = Math.max(teamCounts[0], teamCounts[1], 1);
+    if (this.vfx.preloadHdSprites) {
+      this.vfx.preloadHdSprites(this.fighters);
+    }
     this.beginRound();
   }
 
@@ -424,13 +427,16 @@ export class RumbleGame {
   triggerUltHitCutscene(attacker, defender, attackInfo = null, fromNet = false) {
     if (!attacker || !defender) return;
     audio.play('ultCinematicHit');
+    if (audio.playPokemonCry) {
+      audio.playPokemonCry(attacker.data.lineId || attacker.data.id, 'ult');
+    }
     this.activeCutscene = {
       kind: 'ultHit',
       attacker,
       defender,
       attackInfo,
-      timer: 0.78,
-      maxTimer: 0.78,
+      timer: 1.45,
+      maxTimer: 1.45,
       impactApplied: false,
     };
     if (!fromNet && this.netRole === 'host') {
@@ -443,26 +449,40 @@ export class RumbleGame {
     const cs = this.activeCutscene;
     cs.timer -= rawDt;
 
+    // Cámara lenta real (0.14x) durante la cinemática de Ultimate para que se aprecie el ataque
+    const slowDt = cs.kind === 'ultHit' ? rawDt * 0.14 : rawDt * 0.08;
+    this.elapsedTime += slowDt;
+    this.updatePlatforms();
+
     if (cs.fighter) cs.fighter.actionAnimTime += rawDt * 1.15;
-    if (cs.attacker) cs.attacker.actionAnimTime += rawDt * 1.4;
-    if (cs.defender) cs.defender.actionAnimTime += rawDt;
+    if (cs.attacker) cs.attacker.actionAnimTime += rawDt * 0.9;
+    if (cs.defender) cs.defender.actionAnimTime += rawDt * 0.55;
 
-    this.vfx.update(rawDt * 0.4);
+    if (cs.kind === 'ultHit' && cs.impactApplied && cs.defender && this.netRole !== 'guest') {
+      cs.defender.x += cs.defender.vx * slowDt;
+      cs.defender.y += cs.defender.vy * slowDt;
+      cs.defender.x = Math.max(
+        this.stage.wallLeft + 28,
+        Math.min(this.stage.wallRight - 28, cs.defender.x)
+      );
+    }
 
-    if (cs.kind === 'ultHit' && !cs.impactApplied && cs.timer <= 0.14) {
+    this.vfx.update(rawDt * 0.28);
+
+    if (cs.kind === 'ultHit' && !cs.impactApplied && cs.timer <= 0.44) {
       cs.impactApplied = true;
       if (this.netRole !== 'guest' && cs.defender && cs.attackInfo) {
         cs.attacker.isExecutingUltHit = true;
         this.applyAttackHit(cs.attacker, cs.defender, cs.attackInfo);
         cs.attacker.isExecutingUltHit = false;
-        this.vfx.spawnShockwave(cs.defender.x, cs.defender.centerY, 155, cs.attacker.data.color, 7, 0.36);
-        this.vfx.spawnBurst(cs.defender.x, cs.defender.centerY, 24, {
+        this.vfx.spawnShockwave(cs.defender.x, cs.defender.centerY, 175, cs.attacker.data.color, 8, 0.42);
+        this.vfx.spawnBurst(cs.defender.x, cs.defender.centerY, 26, {
           color: cs.attacker.data.color,
-          speedMax: 360,
+          speedMax: 380,
         });
-        this.vfx.addShake(13, 0.24);
+        this.vfx.addShake(14, 0.28);
       } else {
-        this.vfx.addShake(12, 0.22);
+        this.vfx.addShake(13, 0.25);
       }
     }
 
@@ -663,6 +683,7 @@ export class RumbleGame {
         cr: Math.round((f.chargeRatio || 0) * 100) / 100,
         ps: f.poiseHits || 0,
         gt: f.grabbingTarget ? f.grabbingTarget.slot : -1,
+        gh: Math.round((f.grabHoldTimer || 0) * 10) / 10,
         gx: f.grabAimX || 0,
         gy: f.grabAimY || 0,
         ew: f.escapeWiggleCount || 0,
@@ -734,6 +755,7 @@ export class RumbleGame {
         f.chargeRatio = sf.cr || 0;
         f.poiseHits = sf.ps || 0;
         f.grabbingTarget = sf.gt >= 0 ? this.fighters[sf.gt] || null : null;
+        f.grabHoldTimer = sf.gh || 0;
         f.grabAimX = sf.gx || 0;
         f.grabAimY = sf.gy || 0;
         f.escapeWiggleCount = sf.ew || 0;

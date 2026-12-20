@@ -3,8 +3,8 @@
 // - Soporte completo de Joystick USB/Bluetooth (Xbox, PlayStation, Switch, genéricos)
 // - Mapeo libre botón por botón y eje/stick por acción tanto en Teclado como en Joystick (J1 y J2).
 
-const STORAGE_KEY = 'pokemon_rumble_controls_v6';
-const LEGACY_STORAGE_KEYS = ['pokemon_rumble_controls_v5', 'pokemon_rumble_controls_v4'];
+const STORAGE_KEY = 'pokemon_rumble_controls_v7';
+const LEGACY_STORAGE_KEYS = ['pokemon_rumble_controls_v6', 'pokemon_rumble_controls_v5', 'pokemon_rumble_controls_v4'];
 
 export const PRESET_ARROWS = {
   up: 'ArrowUp',
@@ -13,8 +13,8 @@ export const PRESET_ARROWS = {
   right: 'ArrowRight',
   physical: 'KeyX',
   special: 'KeyZ',
-  guard: 'KeyC',
-  grab: 'KeyV',
+  grab: 'KeyC',
+  guard: 'KeyV',
   ultimate: 'Space',
 };
 
@@ -25,8 +25,8 @@ export const PRESET_WASD = {
   right: 'KeyD',
   physical: 'KeyC',
   special: 'KeyF',
-  guard: 'KeyB',
-  grab: 'KeyV',
+  grab: 'KeyB',
+  guard: 'KeyV',
   ultimate: 'KeyN',
 };
 
@@ -263,12 +263,15 @@ export class InputManager {
         const baseP1 = preset === 'wasd' ? PRESET_WASD : PRESET_ARROWS;
         const p1Merged = { ...baseP1, ...(parsed.p1 || {}) };
         if (isLegacy) {
-          if (preset === 'arrows' && (!parsed.p1?.grab || parsed.p1?.grab === 'KeyB')) {
-            p1Merged.grab = 'KeyV';
+          if (preset === 'arrows') {
+            p1Merged.special = 'KeyZ';
+            p1Merged.physical = 'KeyX';
+            p1Merged.grab = 'KeyC';
+            p1Merged.guard = 'KeyV';
           } else if (preset === 'wasd') {
             p1Merged.special = 'KeyF';
-            p1Merged.guard = 'KeyB';
-            p1Merged.grab = 'KeyV';
+            p1Merged.grab = 'KeyB';
+            p1Merged.guard = 'KeyV';
           }
         }
         return {

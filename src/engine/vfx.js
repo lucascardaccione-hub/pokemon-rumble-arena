@@ -26,6 +26,40 @@ export class VFXManager {
     this.shakeTime = 0;
     this.shakeIntensity = 0;
     this.onNetEvent = null;
+    this.hdImageCache = new Map();
+  }
+
+  getHdSprite(poke, isShiny = false) {
+    if (!poke) return null;
+    const key = `${poke.id}_${isShiny ? 's' : 'n'}`;
+    if (this.hdImageCache.has(key)) {
+      const entry = this.hdImageCache.get(key);
+      return entry.img && entry.img.complete && entry.img.naturalWidth > 0 ? entry.img : null;
+    }
+
+    const dexNum = Number(String(poke.dex || '').replace(/\D/g, '')) || 0;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const primaryUrl = dexNum
+      ? `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${isShiny ? 'shiny/' : ''}${dexNum}.png`
+      : `./assets/pokemon/${poke.id}_3d.png`;
+    img.onerror = () => {
+      if (!img.dataset.fallbackTried) {
+        img.dataset.fallbackTried = '1';
+        img.src = `./assets/pokemon/${poke.id}_3d.png`;
+      }
+    };
+    img.src = primaryUrl;
+    this.hdImageCache.set(key, { img });
+    return null;
+  }
+
+  preloadHdSprites(fighters = []) {
+    for (const f of fighters) {
+      if (f && f.data) {
+        this.getHdSprite(f.data, Boolean(f.isShiny));
+      }
+    }
   }
 
   attachRenderer3D(r3d) {
@@ -561,16 +595,22 @@ export class VFXManager {
         ctx.stroke();
         ctx.restore();
 
-        // Indicador compacto para que el agarrado sepa que se suelta con ← → ← →
+        // Indicador compacto: bonus de daño por tiempo de agarre + medidor de escape (← → ← →)
         const wiggles = Math.min(4, tgt.escapeWiggleCount || 0);
+        const holdBonusPct = Math.min(225, Math.round((f.grabHoldTimer || 0) * 85));
         ctx.save();
         ctx.font = '900 11px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.lineWidth = 3;
         ctx.strokeStyle = '#050811';
+        const dmgTxt = `AGARRE +${holdBonusPct}% DAÑO`;
+        ctx.strokeText(dmgTxt, tgtPt.x, tgtPt.y - 50);
+        ctx.fillStyle = '#fde047';
+        ctx.fillText(dmgTxt, tgtPt.x, tgtPt.y - 50);
+
         const escTxt = `← → LIBERAR (${wiggles}/4)`;
         ctx.strokeText(escTxt, tgtPt.x, tgtPt.y - 36);
-        ctx.fillStyle = '#fef08a';
+        ctx.fillStyle = '#f8fafc';
         ctx.fillText(escTxt, tgtPt.x, tgtPt.y - 36);
         ctx.restore();
       }
@@ -1110,15 +1150,41 @@ export class VFXManager {
       }
       ctx.restore();
 
-      // 5. Dibujar el Sprite GBA del Pokémon Atacante EN PRIMER PLANO (con estela si es Melee)
-      if (atkNode && atkNode.animator) {
+      // 5. Dibujar el Sprite en HD del Pokémon Atacante EN PRIMER PLANO (con estela si es Melee)
+      const hdAtkImg = this.getHdSprite(atk.data, Boolean(atk.isShiny));
+      if (hdAtkImg) {
+        const hdSize = 310 * (chargePhase ? 0.94 + (prog / 0.34) * 0.1 : 1.06);
+        const hdCy = atkFootY - hdSize * 0.48;
+        if (isMelee && !chargePhase) {
+          for (let g = 1; g <= 2; g++) {
+            ctx.save();
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.globalAlpha = alpha * (0.3 / g);
+            ctx.translate(atkX - dir * g * 58, hdCy);
+            ctx.scale(-dir, 1);
+            ctx.drawImage(hdAtkImg, -hdSize / 2, -hdSize / 2, hdSize, hdSize);
+            ctx.restore();
+          }
+        }
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.globalAlpha = alpha;
+        ctx.translate(atkX, hdCy);
+        ctx.scale(-dir, 1);
+        ctx.drawImage(hdAtkImg, -hdSize / 2, -hdSize / 2, hdSize, hdSize);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = alpha * (chargePhase ? 0.25 : 0.35);
+        ctx.drawImage(hdAtkImg, -hdSize / 2, -hdSize / 2, hdSize, hdSize);
+        ctx.restore();
+      } else if (atkNode && atkNode.animator) {
         const animName = chargePhase ? 'guard' : isMelee ? 'attack2' : 'shoot';
         const frame =
           atkNode.animator.getFrameRect(animName, atk.actionAnimTime) ||
           atkNode.animator.getFrameRect('idle', atk.actionAnimTime);
         if (frame) {
           if (isMelee && !chargePhase) {
-            // Estelas de velocidad en primer plano al lanzarse al golpe cuerpo a cuerpo
             for (let g = 1; g <= 2; g++) {
               ctx.save();
               ctx.imageSmoothingEnabled = false;
@@ -1137,7 +1203,6 @@ export class VFXManager {
           ctx.scale(dir, 1);
           ctx.drawImage(frame.image, frame.sx, frame.sy, frame.sw, frame.sh, -atkSize / 2, -atkSize, atkSize, atkSize);
 
-          // Brillo incandescente de poder máximo en los bordes del sprite
           ctx.globalCompositeOperation = 'lighter';
           ctx.globalAlpha = alpha * (chargePhase ? 0.35 : 0.45);
           ctx.drawImage(frame.image, frame.sx, frame.sy, frame.sw, frame.sh, -atkSize / 2, -atkSize, atkSize, atkSize);
@@ -1145,8 +1210,27 @@ export class VFXManager {
         }
       }
 
-      // 6. Dibujar al Rival recibiendo el impacto en el extremo opuesto
-      if (defNode && defNode.animator && def) {
+      // 6. Dibujar al Rival recibiendo el impacto en el extremo opuesto (HD si disponible)
+      const hdDefImg = def ? this.getHdSprite(def.data, Boolean(def.isShiny)) : null;
+      if (hdDefImg && def) {
+        const shakeX = !chargePhase ? (Math.random() - 0.5) * 18 : 0;
+        const shakeY = !chargePhase ? (Math.random() - 0.5) * 14 : 0;
+        const hdDefSize = 220;
+        const hdDefCy = defFootY - hdDefSize * 0.48;
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.globalAlpha = alpha * 0.96;
+        ctx.translate(defX + shakeX, hdDefCy + shakeY);
+        ctx.scale(dir, 1);
+        ctx.drawImage(hdDefImg, -hdDefSize / 2, -hdDefSize / 2, hdDefSize, hdDefSize);
+        if (!chargePhase) {
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = alpha * 0.65;
+          ctx.drawImage(hdDefImg, -hdDefSize / 2, -hdDefSize / 2, hdDefSize, hdDefSize);
+        }
+        ctx.restore();
+      } else if (defNode && defNode.animator && def) {
         const dFrame =
           defNode.animator.getFrameRect(chargePhase ? 'idle' : 'hurt', def.actionAnimTime) ||
           defNode.animator.getFrameRect('idle', def.actionAnimTime);
@@ -1252,19 +1336,43 @@ export class VFXManager {
         ctx.restore();
       }
 
-      // 8. Firma limpia y discreta del ataque en el borde inferior (sin tapar al Pokémon en primer plano)
+      // 8. Franjas negras de cine anime + Texto espectacular del ataque Ultimate
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.font = 'italic 900 24px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = '#03050b';
+      ctx.fillRect(0, 0, width, 56);
+      ctx.fillRect(0, height - 66, width, 66);
+
+      ctx.strokeStyle = hexToRgba(col, 0.75);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 56);
+      ctx.lineTo(width, 56);
+      ctx.moveTo(0, height - 66);
+      ctx.lineTo(width, height - 66);
+      ctx.stroke();
+
+      const moveDesc = atk.data.moves?.ultimate?.desc || '';
       ctx.textAlign = dir > 0 ? 'left' : 'right';
       const tx = dir > 0 ? 48 : width - 48;
-      const ty = height - 112;
+
+      ctx.font = 'italic 900 15px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText(`★ ULTIMATE DE ${atk.name.toUpperCase()} ★`, tx, height - 42);
+
+      ctx.font = 'italic 900 28px "Segoe UI", system-ui, sans-serif';
       ctx.lineWidth = 5;
       ctx.strokeStyle = '#050811';
-      const sigTxt = `★ ${atk.name.toUpperCase()} — ${moveName}! ★`;
-      ctx.strokeText(sigTxt, tx, ty);
+      ctx.strokeText(`${moveName}!`, tx, height - 12);
       ctx.fillStyle = '#fde047';
-      ctx.fillText(sigTxt, tx, ty);
+      ctx.fillText(`${moveName}!`, tx, height - 12);
+
+      if (moveDesc) {
+        ctx.textAlign = dir > 0 ? 'right' : 'left';
+        ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillText(moveDesc, dir > 0 ? width - 48 : 48, height - 22);
+      }
       ctx.restore();
 
       // Destello blanco-dorado brevísimo de transición de salida al golpear

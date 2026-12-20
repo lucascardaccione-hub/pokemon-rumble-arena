@@ -174,36 +174,42 @@ class ArcadeAudio {
         this.playNoise(0.09, 2400, 0.12, 'bandpass', 0, 1200);
         break;
       case 'dash':
-        this.playNoise(0.14, 2400, 0.24, 'bandpass', 0, 700, 1.8);
-        this.playTone(340, 130, 0.11, 'triangle', 0.16);
+        this.playNoise(0.16, 3200, 0.28, 'bandpass', 0, 750, 2.2);
+        this.playTone(420, 110, 0.12, 'triangle', 0.2);
         break;
       case 'poiseTank':
-        // Golpe absorbido por la tolerancia de 3 golpes: impacto blindado firme sin retroceso
-        this.playTone(230, 95, 0.09, 'triangle', 0.3);
-        this.playTone(740, 520, 0.065, 'sine', 0.16);
-        this.playNoise(0.06, 1100, 0.2, 'lowpass', 0, 420);
+        // Impacto blindado tipo anime: golpe seco + armadura resonante
+        this.playTone(210, 78, 0.1, 'triangle', 0.34);
+        this.playTone(880, 520, 0.075, 'sine', 0.2);
+        this.playNoise(0.07, 1650, 0.24, 'bandpass', 0, 380, 1.5);
         break;
       case 'poiseBreak':
-        // 4.º golpe o ataque cargado que rompe la tolerancia y empuja al rival
-        this.playTone(180, 44, 0.2, 'sawtooth', 0.36);
-        this.playTone(620, 180, 0.14, 'triangle', 0.24);
-        this.playNoise(0.16, 1850, 0.34, 'bandpass', 0, 380, 1.1);
+        // Ruptura anime: sub-bass + crujido + onda expansiva
+        this.playTone(170, 36, 0.26, 'sawtooth', 0.42);
+        this.playTone(95, 28, 0.28, 'sine', 0.44);
+        this.playTone(760, 190, 0.16, 'triangle', 0.28);
+        this.playNoise(0.2, 2400, 0.38, 'bandpass', 0, 320, 1.2);
         break;
       case 'hitLight':
-        this.playTone(220, 72, 0.095, 'triangle', 0.3);
-        this.playNoise(0.075, 1650, 0.25, 'bandpass', 0, 500);
+        // Golpe rápido tipo anime: látigo de aire + impacto seco + sub-punch
+        this.playNoise(0.08, 3400, 0.24, 'highpass', 0, 1200);
+        this.playTone(250, 64, 0.1, 'triangle', 0.34);
+        this.playTone(120, 42, 0.11, 'sine', 0.28);
+        this.playNoise(0.085, 1900, 0.28, 'bandpass', 0.006, 420);
         break;
       case 'hitHeavy':
-        this.playTone(155, 36, 0.24, 'sawtooth', 0.42);
-        this.playTone(95, 30, 0.26, 'sine', 0.45);
-        this.playNoise(0.21, 1350, 0.42, 'lowpass', 0, 260);
-        this.playTone(480, 115, 0.13, 'triangle', 0.22, 0.01);
+        // Golpe pesado hiperrealista tipo anime (DBZ/Smash): crack inicial + sub-boom + estela de viento
+        this.playNoise(0.05, 4200, 0.36, 'highpass', 0, 1600);
+        this.playTone(165, 32, 0.28, 'sawtooth', 0.46);
+        this.playTone(96, 26, 0.32, 'sine', 0.5);
+        this.playNoise(0.26, 1700, 0.46, 'lowpass', 0.01, 210);
+        this.playTone(580, 110, 0.15, 'triangle', 0.26, 0.012);
         break;
       case 'grab':
-        // Agarre firme con B
-        this.playTone(240, 510, 0.1, 'triangle', 0.26);
-        this.playTone(360, 680, 0.09, 'sine', 0.18, 0.025);
-        this.playNoise(0.08, 1300, 0.22, 'bandpass', 0, 700, 2.0);
+        // Agarre firme con C
+        this.playTone(260, 540, 0.11, 'triangle', 0.28);
+        this.playTone(410, 740, 0.09, 'sine', 0.2, 0.02);
+        this.playNoise(0.09, 1500, 0.24, 'bandpass', 0, 680, 2.0);
         break;
       case 'grabBreak':
         // Liberación con ← → ← →
@@ -212,10 +218,10 @@ class ArcadeAudio {
         this.playNoise(0.12, 2600, 0.2, 'highpass');
         break;
       case 'throwHurl':
-        // Revoleo potente al soltar B con dirección
-        this.playNoise(0.24, 650, 0.38, 'bandpass', 0, 2200, 1.5);
-        this.playTone(260, 58, 0.22, 'sawtooth', 0.36);
-        this.playTone(130, 38, 0.24, 'sine', 0.38, 0.02);
+        // Lanzamiento tipo anime al soltar C
+        this.playNoise(0.26, 850, 0.42, 'bandpass', 0, 2800, 1.6);
+        this.playTone(280, 54, 0.24, 'sawtooth', 0.38);
+        this.playTone(140, 34, 0.28, 'sine', 0.42, 0.015);
         break;
       case 'wallBounce':
         this.playTone(125, 34, 0.26, 'sawtooth', 0.44);
@@ -306,6 +312,107 @@ class ArcadeAudio {
           this.playTone(n, n, idx === 3 ? 0.48 : 0.14, 'triangle', 0.24, idx * 0.12);
           this.playTone(n * 0.5, n * 0.5, idx === 3 ? 0.48 : 0.14, 'sine', 0.14, idx * 0.12);
         });
+        break;
+    }
+  }
+
+  // Ruidos / gritos originales característicos de cada Pokémon al golpear o lanzar ataques
+  playPokemonCry(lineId, intensity = 'light') {
+    this.init();
+    if (!this.sfxEnabled || !this.ctx) return;
+
+    const nowMs = performance.now();
+    if (this._lastCryMs && nowMs - this._lastCryMs < 115) return;
+    this._lastCryMs = nowMs;
+
+    const mult = intensity === 'ult' ? 1.35 : intensity === 'heavy' ? 1.15 : 0.9;
+    const v = 0.16 * mult;
+
+    switch (lineId) {
+      case 'pikachu':
+        // Chispa aguda "Pi-KA!"
+        this.playTone(860, 1280, 0.065, 'triangle', v);
+        this.playTone(1120, 1540, 0.11, 'sine', v * 1.1, 0.055);
+        break;
+      case 'charizard':
+        // Rugido dracónico ardiente
+        this.playTone(155, 78, 0.18, 'sawtooth', v * 1.15);
+        this.playTone(230, 115, 0.16, 'triangle', v * 0.85, 0.02, null, -14);
+        this.playNoise(0.16, 980, v * 0.9, 'bandpass', 0.01, 420, 1.5);
+        break;
+      case 'venusaur':
+        // Gruñido grave resonante
+        this.playTone(125, 168, 0.09, 'sawtooth', v);
+        this.playTone(168, 92, 0.14, 'triangle', v * 1.1, 0.07);
+        break;
+      case 'blastoise':
+        // Ladrido hidro-acorazado
+        this.playTone(235, 125, 0.14, 'sawtooth', v);
+        this.playTone(470, 290, 0.09, 'sine', v * 0.7, 0.02);
+        break;
+      case 'alakazam':
+        // Eco psíquico cristalino
+        this.playTone(740, 1480, 0.1, 'sine', v);
+        this.playTone(1110, 620, 0.14, 'triangle', v * 0.8, 0.04, null, 12);
+        break;
+      case 'machamp':
+        // Grito marcial "Kiai!"
+        this.playTone(195, 295, 0.08, 'sawtooth', v * 1.1);
+        this.playTone(295, 135, 0.12, 'triangle', v, 0.055);
+        this.playNoise(0.11, 1200, v * 0.65, 'bandpass', 0, 600);
+        break;
+      case 'gengar':
+        // Risita espectral
+        this.playTone(520, 690, 0.06, 'sine', v);
+        this.playTone(440, 620, 0.08, 'triangle', v, 0.055);
+        this.playTone(590, 410, 0.09, 'sine', v * 0.8, 0.11);
+        break;
+      case 'dragonite':
+        // Llamado trompeta dracónico
+        this.playTone(330, 495, 0.11, 'triangle', v);
+        this.playTone(495, 440, 0.14, 'sine', v * 0.9, 0.08);
+        break;
+      case 'mewtwo':
+        // Rugido telequinético profundo
+        this.playTone(170, 340, 0.12, 'sawtooth', v * 1.05, 0, null, -10);
+        this.playTone(340, 118, 0.18, 'sine', v * 1.1, 0.07, null, 10);
+        break;
+      case 'scizor':
+        // Chillido metálico cortante
+        this.playTone(960, 560, 0.08, 'sawtooth', v * 0.9);
+        this.playTone(720, 1180, 0.09, 'triangle', v, 0.04);
+        break;
+      case 'sceptile':
+        // Silbido ágil de selva
+        this.playTone(650, 430, 0.07, 'triangle', v);
+        this.playTone(520, 880, 0.1, 'sine', v, 0.05);
+        break;
+      case 'blaziken':
+        // Chillido ígneo de halcón
+        this.playTone(560, 990, 0.09, 'sawtooth', v * 0.95);
+        this.playTone(920, 610, 0.11, 'triangle', v, 0.06);
+        break;
+      case 'gardevoir':
+        // Voz armónica feérica
+        this.playTone(587.33, 880, 0.12, 'sine', v);
+        this.playTone(880, 1174.66, 0.13, 'triangle', v * 0.75, 0.04);
+        break;
+      case 'garchomp':
+        // Gruñido feroz de tiburón-dragón
+        this.playTone(140, 215, 0.08, 'sawtooth', v * 1.15);
+        this.playTone(215, 82, 0.14, 'sawtooth', v, 0.06);
+        this.playNoise(0.13, 1050, v * 0.85, 'bandpass', 0, 350);
+        break;
+      case 'lucario':
+        // Ladrido aural enfocado
+        this.playTone(390, 640, 0.08, 'triangle', v * 1.05);
+        this.playTone(640, 430, 0.1, 'sine', v, 0.055);
+        break;
+      case 'greninja':
+      default:
+        // Chirrido ninja rápido
+        this.playTone(570, 860, 0.065, 'triangle', v);
+        this.playTone(720, 490, 0.08, 'sine', v * 0.9, 0.045);
         break;
     }
   }

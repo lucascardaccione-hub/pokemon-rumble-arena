@@ -280,21 +280,21 @@
               <kbd id="dockMoveKeys">← ↑ ↓ →</kbd>
               <span>Mover</span>
             </div>
-            <div class="skill-chip">
-              <kbd id="dockPhysKey">X</kbd>
-              <span id="lblPhys">Físico</span>
-            </div>
             <div class="skill-chip" id="chipSp">
               <kbd id="dockSpecKey">Z</kbd>
               <span id="lblSpec">Especial</span>
             </div>
             <div class="skill-chip">
-              <kbd id="dockGrabKey">V</kbd>
+              <kbd id="dockPhysKey">X</kbd>
+              <span id="lblPhys">Físico</span>
+            </div>
+            <div class="skill-chip">
+              <kbd id="dockGrabKey">C</kbd>
               <span>Agarrar</span>
             </div>
             <div class="skill-chip">
-              <kbd id="dockGuardKey">C</kbd>
-              <span>Escudo</span>
+              <kbd id="dockGuardKey">V</kbd>
+              <span>Cubrirse</span>
             </div>
             <div class="skill-chip ult-chip" id="chipUlt">
               <kbd id="dockUltKey">Espacio</kbd>
@@ -313,8 +313,8 @@
               </div>
             </div>
             <div class="touch-actions">
-              <button class="touch-btn act-grab" data-touch="grab" type="button">V<span>Agarre</span></button>
-              <button class="touch-btn act-guard" data-touch="guard" type="button">🛡️<span>Escudo</span></button>
+              <button class="touch-btn act-grab" data-touch="grab" type="button">C<span>Agarre</span></button>
+              <button class="touch-btn act-guard" data-touch="guard" type="button">V<span>Cubrir</span></button>
               <button class="touch-btn act-ult" data-touch="ultimate" type="button">★<span>Ulti</span></button>
               <button class="touch-btn act-spec" data-touch="special" type="button">Z<span>Esp.</span></button>
               <button class="touch-btn act-phys" data-touch="physical" type="button">X<span>Golpe</span></button>
@@ -371,17 +371,17 @@
           <div class="victory-tag">⚡ POKE-BATTLEARENA ⚡</div>
           <h2>ELIGE TUS CONTROLES</h2>
           <p class="modal-sub">
-            Mantén <kbd>X</kbd>/<kbd>Z</kbd> para cargar o <kbd>V</kbd> + flecha para agarrar y revolear (libérate con <kbd>← → ← →</kbd>):
+            <kbd>Z</kbd> Lejos • <kbd>X</kbd> Cerca • <kbd>C</kbd> Agarrar (más tiempo = más daño) • <kbd>V</kbd> Cubrirse:
           </p>
 
           <div class="preset-grid">
             <button id="btnPresetArrows" class="preset-card active" type="button">
-              <span class="preset-title">🎯 Flechas (Recomendado)</span>
+              <span class="preset-title">🎯 Flechas + Z X C V</span>
               <div class="preset-keys">
                 <span><kbd>← ↑ ↓ →</kbd> Mover / Saltar</span>
-                <span><kbd>X</kbd> Físico • <kbd>Z</kbd> Especial</span>
-                <span><kbd>V</kbd> Agarrar y Revolear</span>
-                <span><kbd>C</kbd> Escudo • <kbd>Espacio</kbd> Ultimate</span>
+                <span><kbd>Z</kbd> Lejos • <kbd>X</kbd> Cerca</span>
+                <span><kbd>C</kbd> Agarrar (mantener y soltar)</span>
+                <span><kbd>V</kbd> Cubrirse • <kbd>Espacio</kbd> Ultimate</span>
               </div>
             </button>
 
@@ -389,9 +389,9 @@
               <span class="preset-title">⌨️ Estilo WASD</span>
               <div class="preset-keys">
                 <span><kbd>W A S D</kbd> Mover / Saltar</span>
-                <span><kbd>C</kbd> Físico • <kbd>F</kbd> Especial</span>
-                <span><kbd>V</kbd> Agarrar y Revolear</span>
-                <span><kbd>B</kbd> Escudo • <kbd>N</kbd> Ultimate</span>
+                <span><kbd>F</kbd> Lejos • <kbd>C</kbd> Cerca</span>
+                <span><kbd>B</kbd> Agarrar (mantener y soltar)</span>
+                <span><kbd>V</kbd> Cubrirse • <kbd>N</kbd> Ultimate</span>
               </div>
             </button>
           </div>
@@ -510,8 +510,8 @@
           <h2>⚙️ CONFIGURAR TECLADO Y 🎮 JOYSTICK</h2>
           <div class="preset-bar-inline">
             <span>Presets J1:</span>
-            <button id="btnInlineArrows" class="slot-tab" type="button">Flechas + X, Z, C, V, Espacio</button>
-            <button id="btnInlineWasd" class="slot-tab" type="button">WASD + C, F, V, B, N</button>
+            <button id="btnInlineArrows" class="slot-tab" type="button">Flechas + Z, X, C, V, Espacio</button>
+            <button id="btnInlineWasd" class="slot-tab" type="button">WASD + F, C, B, V, N</button>
           </div>
           <div class="gamepad-detect-bar" id="controlsGamepadBanner">
             🎮 Conecta un Joystick USB/Bluetooth y pulsa un botón para detectarlo. Puedes mapear libremente botones, gatillos, cruceta o sticks.

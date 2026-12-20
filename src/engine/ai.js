@@ -64,12 +64,12 @@ export class AIController {
       return out;
     }
 
-    // Si la IA agarró al jugador, apunta hacia la pared/arriba y suelta B tras un instante
+    // Si la IA agarró al jugador, se mueve libremente cargando daño un instante y luego lo suelta
     if (self.grabbingTarget) {
       this.grabReleaseTimer -= dt;
       if (self.x > 640) out.right = true;
       else out.left = true;
-      if (Math.random() < 0.35) out.up = true;
+      if (Math.random() < 0.25) out.up = true;
       out.grabDown = this.grabReleaseTimer > 0;
       return out;
     }
@@ -159,7 +159,7 @@ export class AIController {
       if (rival.guarding && rivalAbsDx < 58 && self.grabCooldown <= 0 && Math.random() < this.aggression * 0.35) {
         out.grabDown = true;
         out.grabBuffered = true;
-        this.grabReleaseTimer = 0.32;
+        this.grabReleaseTimer = 0.72 + Math.random() * 0.45;
         return out;
       }
       if (rival.attackAnimTimer > 0 && self.onGround && Math.random() < this.guardChance * 0.5) {

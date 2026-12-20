@@ -439,7 +439,7 @@ export class Fighter {
   handleActions(dt, input, match) {
     const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
 
-    // 0a. Manteniendo un Agarre (B): apuntar con flechas y soltar B para revolear al rival
+    // 0a. Manteniendo un Agarre (C): libertad total de movimiento y carga de daño hasta soltar o que el rival se libere
     if (this.grabbingTarget) {
       const target = this.grabbingTarget;
       if (target.isFainted || target.hp <= 0 || target.grabbedBy !== this) {
@@ -447,13 +447,30 @@ export class Fighter {
         this.grabHoldTimer = 0;
       } else {
         this.grabHoldTimer += dt;
-        this.vx *= Math.pow(0.03, dt);
         const aimY = (input.down ? 1 : 0) - (input.up ? 1 : 0);
         this.grabAimX = moveDir;
         this.grabAimY = aimY;
+
+        // Libertad de movimiento mientras sostiene al rival (sin ir marcha atrás ni bloquearlo en el sitio)
+        const carrySpeed = moveDir * this.data.speed * this.getSpeedMultiplier() * 0.86;
+        const resp = moveDir === 0 && this.onGround ? 28 : 20;
+        this.vx += (carrySpeed - this.vx) * Math.min(1, resp * dt);
+        if (moveDir === 0 && this.onGround && Math.abs(this.vx) < 14) this.vx = 0;
         if (moveDir !== 0) this.facing = moveDir;
 
-        if (!input.grabDown || this.grabHoldTimer >= 2.15) {
+        if (input.downPressed && this.onGround && this.y < match.stage.groundY - 5) {
+          this.dropThroughTimer = 0.22;
+          this.onGround = false;
+        }
+        if (input.jumpBuffered && this.jumpsLeft > 0) {
+          input.consume('jump');
+          this.vy = -this.data.jumpForce * 0.88;
+          this.onGround = false;
+          this.jumpsLeft--;
+          audio.play('jump');
+        }
+
+        if (!input.grabDown) {
           this.executeGrabThrow(match);
         }
         return;
@@ -692,9 +709,10 @@ export class Fighter {
     target.escapeWiggleCount = 0;
     target.escapeLastDir = 0;
 
+    const holdDuration = this.grabHoldTimer || 0;
     this.grabHoldTimer = 0;
-    this.grabCooldown = 0.52;
-    this.attackAnimTimer = 0.28;
+    this.grabCooldown = 0.45;
+    this.attackAnimTimer = 0.26;
     this.state = 'attack2';
     this.actionAnim = '';
     this.setActionAnim('attack2');
@@ -703,39 +721,41 @@ export class Fighter {
     let dirY = this.grabAimY;
     if (dirX === 0 && dirY === 0) {
       dirX = this.facing;
-      dirY = -0.42;
+      dirY = -0.35;
     }
     if (dirX !== 0) this.facing = Math.sign(dirX);
 
     const weightDiv = target.data.weight || 1.0;
+    const throwScale = 1 + Math.min(0.45, holdDuration * 0.18);
     let throwVx = 0;
     let throwVy = 0;
 
     if (dirY < 0) {
-      // Revoleo hacia ARRIBA (o diagonal arriba)
-      throwVx = (dirX * 440) / weightDiv;
-      throwVy = -790 / weightDiv;
+      // Suelta / revolea hacia ARRIBA
+      throwVx = (dirX * 420 * throwScale) / weightDiv;
+      throwVy = (-740 * throwScale) / weightDiv;
     } else if (dirY > 0) {
-      // Revoleo contra el SUELO / ABISMO
+      // Suelta / revolea contra el SUELO / ABISMO
       const overAbyss = match.isGroundBrokenAt && match.isGroundBrokenAt(target.x);
       if (!target.onGround || overAbyss) {
-        throwVx = ((dirX || this.facing * 0.45) * 380) / weightDiv;
+        throwVx = ((dirX || this.facing * 0.45) * 360 * throwScale) / weightDiv;
         throwVy = 670;
       } else {
-        // Rebote violento contra el piso
-        throwVx = ((dirX || this.facing) * 470) / weightDiv;
-        throwVy = -470 / weightDiv;
+        throwVx = ((dirX || this.facing) * 450 * throwScale) / weightDiv;
+        throwVy = (-440 * throwScale) / weightDiv;
         match.vfx.spawnShockwave(target.x, match.stage.groundY, 92, this.data.color, 6, 0.26);
       }
     } else {
-      // Revoleo lateral potente (Izquierda o Derecha)
-      throwVx = (Math.sign(dirX) * 770) / weightDiv;
-      throwVy = -255 / weightDiv;
+      // Suelta / revolea hacia adelante según la dirección actual
+      throwVx = (Math.sign(dirX) * 700 * throwScale) / weightDiv;
+      throwVy = -245 / weightDiv;
     }
 
+    // Cuanto más tiempo mantuvo agarrado al rival, mayor daño provoca al soltarlo
+    const holdMult = 1 + Math.min(2.25, holdDuration * 0.85);
     const rawThrowDmg =
-      54 * GLOBAL_RESILIENCE * (this.data.baseStats.atk / 90) * this.getDamageMultiplier();
-    const finalDmg = Math.max(22, Math.round(rawThrowDmg));
+      42 * holdMult * GLOBAL_RESILIENCE * (this.data.baseStats.atk / 90) * this.getDamageMultiplier();
+    const finalDmg = Math.max(20, Math.round(rawThrowDmg));
 
     target.hp = Math.max(0, target.hp - finalDmg);
     target.syncUltimateBar();
@@ -751,13 +771,15 @@ export class Fighter {
     this.comboDisplayTimer = 1.8;
 
     audio.play('throwHurl');
+    if (audio.playPokemonCry) audio.playPokemonCry(this.data.lineId || this.data.id, 'heavy');
     match.triggerHitstop(0.024);
     match.vfx.addShake(9, 0.18);
     if (match.vfx.spawnHitSpark) {
       match.vfx.spawnHitSpark(target.x, target.centerY, this.data.color, true, Math.sign(throwVx) || this.facing, 0);
     }
     match.vfx.spawnBurst(target.x, target.centerY, 16, { color: this.data.color, speedMax: 320 });
-    match.vfx.spawnText(target.x, target.y - target.height - 14, `¡REVOLEO! -${finalDmg}`, '#fde047', 1.04);
+    const holdLabel = holdDuration >= 1.0 ? '¡AGARRE CARGADO!' : '¡LANZADO!';
+    match.vfx.spawnText(target.x, target.y - target.height - 14, `${holdLabel} -${finalDmg}`, '#fde047', 1.04);
 
     if (target.hp <= 0) {
       this.koCount = (this.koCount || 0) + 1;
@@ -792,6 +814,9 @@ export class Fighter {
     this.state = isFinisher ? 'attack2' : 'attack1';
     this.actionAnim = '';
     this.setActionAnim(this.state);
+    if (audio.playPokemonCry && (isFinisher || isCharged || Math.random() < 0.55)) {
+      audio.playPokemonCry(this.data.lineId || this.data.id, isFinisher || isCharged ? 'heavy' : 'light');
+    }
 
     if (!isUppercut) {
       this.vx += this.facing * (isFinisher ? 130 + chargeRatio * 90 : 72);
@@ -876,6 +901,9 @@ export class Fighter {
     this.state = 'shoot';
     this.actionAnim = '';
     this.setActionAnim('shoot');
+    if (audio.playPokemonCry) {
+      audio.playPokemonCry(this.data.lineId || this.data.id, chargeRatio >= 0.35 ? 'heavy' : 'light');
+    }
 
     const id = this.data.lineId || this.data.id;
     const cat = move.category || 'special';
@@ -1250,6 +1278,9 @@ export class Fighter {
     this.invulnTimer = 0.24;
     this.attackAnimTimer = 0.36;
     audio.play('ultimate');
+    if (audio.playPokemonCry) {
+      audio.playPokemonCry(this.data.lineId || this.data.id, 'ult');
+    }
 
     if (isMelee) {
       // Ultimate DE CERCA: exactamente el mismo rango que un golpe físico normal para embocarla
