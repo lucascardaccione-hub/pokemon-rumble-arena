@@ -1,8 +1,8 @@
-// Interfaz Poke-BattleArena:
-// - 16 Líneas Evolutivas (44 formas GBA): comienzas con un Pokémon aleatorio en Fase Básica y evolucionas jugando
-// - 6 Estadios Pokémon dinámicos por Tipo + desmoronamiento a los 15s
-// - Salas Online en tiempo real (1v1, 2v2, 3v3) con link de invitación
-// - Soporte completo para PC (Teclado/Joystick) y Celular (controles táctiles).
+﻿// Interfaz Poke-BattleArena:
+// - 16 LÃ­neas Evolutivas (44 formas GBA): comienzas con un PokÃ©mon aleatorio en Fase BÃ¡sica y evolucionas jugando
+// - 6 Estadios PokÃ©mon dinÃ¡micos por Tipo + desmoronamiento a los 15s
+// - Salas Online en tiempo real (1v1, 2v2, 3v3) con link de invitaciÃ³n
+// - Soporte completo para PC (Teclado/Joystick) y Celular (controles tÃ¡ctiles).
 
 import {
   POKEMON_ROSTER,
@@ -87,12 +87,12 @@ const roomClient = new RoomClient({
   onConnectionChange: (ok) => {
     const msgEl = document.getElementById('onlineStatusMsg');
     if (msgEl && !ok && roomClient.room) {
-      msgEl.textContent = '⚠️ Conexión con el servidor interrumpida. Reintentando...';
+      msgEl.textContent = 'âš ï¸ ConexiÃ³n con el servidor interrumpida. Reintentando...';
     }
   },
   onRoomState: (room) => renderOnlineLobby(room),
   onRoomError: (errMsg) => {
-    document.getElementById('onlineStatusMsg').textContent = `❌ ${errMsg}`;
+    document.getElementById('onlineStatusMsg').textContent = `âŒ ${errMsg}`;
   },
   onMatchStarted: (room, lineup) => startOnlineMatchFromRoom(room, lineup),
   onGuestInput: (clientId, pkt) => game.receiveRemoteGuestInput(clientId, pkt),
@@ -100,7 +100,7 @@ const roomClient = new RoomClient({
   onMatchEnd: (res) => handleRemoteMatchEnd(res),
   onPlayerLeft: (clientId) => {
     game.markRemoteClientDisconnected(clientId);
-    game.vfx.spawnText(640, 180, 'Un jugador salió (CPU toma control)', '#fde047', 0.9);
+    game.vfx.spawnText(640, 180, 'Un jugador saliÃ³ (CPU toma control)', '#fde047', 0.9);
   },
   onHostDisconnected: () => {
     if (state.screen === 'battle') {
@@ -109,7 +109,7 @@ const roomClient = new RoomClient({
       modals.online.classList.remove('hidden');
       document.getElementById('onlineConnectView').classList.remove('hidden');
       document.getElementById('onlineLobbyView').classList.add('hidden');
-      document.getElementById('onlineStatusMsg').textContent = '⚠️ El anfitrión cerró la sala.';
+      document.getElementById('onlineStatusMsg').textContent = 'âš ï¸ El anfitriÃ³n cerrÃ³ la sala.';
     }
   },
 });
@@ -126,8 +126,8 @@ const game = new RumbleGame(
     onNetMatchEnd: (res) => roomClient.sendMatchEnd(res),
     onArcadeAdvance: (info) => {
       document.getElementById('arcadeNextTitle').textContent = info.isBoss
-        ? '⚠️ ¡JEFE FINAL!'
-        : `¡VICTORIA! COMBATE ${info.nextFight} DE ${info.totalFights}`;
+        ? 'âš ï¸ Â¡JEFE FINAL!'
+        : `Â¡VICTORIA! COMBATE ${info.nextFight} DE ${info.totalFights}`;
       document.getElementById('arcadeNextDesc').textContent = `Siguiente rival: ${info.nextOpponent.name}`;
       modals.arcadeNext.classList.remove('hidden');
       setTimeout(() => {
@@ -150,12 +150,12 @@ function showVictoryModal(result) {
   const evoBanner = document.getElementById('victoryEvoBanner');
 
   if (result.isArcadeChampion) {
-    tagEl.textContent = '🏆 ¡CAMPEÓN DEL MODO ARCADE! 🏆';
-    titleEl.textContent = `¡${result.winnerFighter.data.name.toUpperCase()} CONQUISTÓ LA LIGA!`;
+    tagEl.textContent = 'ðŸ† Â¡CAMPEÃ“N DEL MODO ARCADE! ðŸ†';
+    titleEl.textContent = `Â¡${result.winnerFighter.data.name.toUpperCase()} CONQUISTÃ“ LA LIGA!`;
   } else if (result.teamSize > 1) {
     const teamLabel = result.winnerTeam === 0 ? 'EQUIPO AZUL' : 'EQUIPO ROJO';
-    tagEl.textContent = `⚡ VICTORIA ${result.teamSize}vs${result.teamSize} ⚡`;
-    titleEl.textContent = `¡GANA ${teamLabel}! (MVP: ${result.winnerFighter.name})`;
+    tagEl.textContent = `âš¡ VICTORIA ${result.teamSize}vs${result.teamSize} âš¡`;
+    titleEl.textContent = `Â¡GANA ${teamLabel}! (MVP: ${result.winnerFighter.name})`;
   } else {
     const slotTag =
       result.mode === 'pvp'
@@ -163,12 +163,12 @@ function showVictoryModal(result) {
         : result.winnerTeam === 0
           ? 'EQUIPO AZUL'
           : 'CPU / ROJO';
-    tagEl.textContent = `⚡ VICTORIA PARA ${slotTag} ⚡`;
-    titleEl.textContent = `¡${result.winnerFighter.name.toUpperCase()} GANA!`;
+    tagEl.textContent = `âš¡ VICTORIA PARA ${slotTag} âš¡`;
+    titleEl.textContent = `Â¡${result.winnerFighter.name.toUpperCase()} GANA!`;
   }
   scoreEl.textContent = `Marcador de Rondas: ${result.wins[0]} - ${result.wins[1]}`;
 
-  // Otorgar XP de evolución al Pokémon usado por el jugador local
+  // Otorgar XP de evoluciÃ³n al PokÃ©mon usado por el jugador local
   if (state.mode !== 'spectate') {
     const usedLineId = result.localFighter?.data?.lineId || state.p1Id;
     const xpRes = progression.recordBattleExperience(usedLineId, {
@@ -180,22 +180,22 @@ function showVictoryModal(result) {
     const parts = [];
     if (xpRes.evolved) {
       parts.push(
-        `✨ <strong>¡EVOLUCIÓN!</strong> ${xpRes.fromForm.name} evolucionó a <strong>${xpRes.toForm.name}</strong> (+${xpRes.xpGained} XP)`
+        `âœ¨ <strong>Â¡EVOLUCIÃ“N!</strong> ${xpRes.fromForm.name} evolucionÃ³ a <strong>${xpRes.toForm.name}</strong> (+${xpRes.xpGained} XP)`
       );
     } else if (xpRes.status.isMaxStage) {
-      parts.push(`⭐ ${xpRes.status.currentForm.name} ganó +${xpRes.xpGained} XP (Fase máxima)`);
+      parts.push(`â­ ${xpRes.status.currentForm.name} ganÃ³ +${xpRes.xpGained} XP (Fase mÃ¡xima)`);
     } else {
       parts.push(
-        `📈 ${xpRes.status.currentForm.name} ganó +${xpRes.xpGained} XP (${xpRes.status.xpCurrentTier}/${xpRes.status.xpTargetTier} para ${xpRes.status.nextForm.name})`
+        `ðŸ“ˆ ${xpRes.status.currentForm.name} ganÃ³ +${xpRes.xpGained} XP (${xpRes.status.xpCurrentTier}/${xpRes.status.xpTargetTier} para ${xpRes.status.nextForm.name})`
       );
     }
 
     if (xpRes.unlockedNewPokemon) {
       parts.push(
-        `🎉 <strong>¡NUEVO POKÉMON DESBLOQUEADO!</strong> Conseguiste a <strong>${xpRes.unlockedNewPokemon.name}</strong> (${xpRes.unlockedToday}/${xpRes.dailyLimit} de hoy)`
+        `ðŸŽ‰ <strong>Â¡NUEVO POKÃ‰MON DESBLOQUEADO!</strong> Conseguiste a <strong>${xpRes.unlockedNewPokemon.name}</strong> (${xpRes.unlockedToday}/${xpRes.dailyLimit} de hoy)`
       );
     } else if (progression.getRemainingToday() > 0) {
-      parts.push(`🎁 Te quedan ${progression.getRemainingToday()} desbloqueos por jugar hoy.`);
+      parts.push(`ðŸŽ Te quedan ${progression.getRemainingToday()} desbloqueos por jugar hoy.`);
     }
 
     evoBanner.innerHTML = parts.join('<br/>');
@@ -247,10 +247,10 @@ function syncTouchControlsVisibility() {
   el.classList.toggle('hidden', !show);
   btn.textContent =
     state.touchMode === 'on'
-      ? '📱 Táctil ON'
+      ? 'ðŸ“± TÃ¡ctil ON'
       : state.touchMode === 'off'
-        ? '📱 Táctil OFF'
-        : '📱 Táctil';
+        ? 'ðŸ“± TÃ¡ctil OFF'
+        : 'ðŸ“± TÃ¡ctil';
   btn.classList.toggle('active', state.touchMode === 'on' || (state.touchMode === 'auto' && isTouchDevice));
 }
 
@@ -295,13 +295,13 @@ function flashLockedNotice(form) {
   const daysLeft = progression.getDaysUntilUnlock(form.lineId);
   const whenTxt =
     remToday > 0
-      ? `¡Juega combates hoy para desbloquear nuevos Pokémon! (te quedan ${remToday} hoy)`
+      ? `Â¡Juega combates hoy para desbloquear nuevos PokÃ©mon! (te quedan ${remToday} hoy)`
       : daysLeft <= 1
-        ? 'Cupo de 5/5 de hoy completo — Vuelve mañana'
-        : `Disponible en ${daysLeft} días (5 por día jugando)`;
+        ? 'Cupo de 5/5 de hoy completo â€” Vuelve maÃ±ana'
+        : `Disponible en ${daysLeft} dÃ­as (5 por dÃ­a jugando)`;
   banner.classList.remove('new-unlock');
   banner.classList.add('warn-lock');
-  txt.textContent = `🔒 ${form.name} bloqueado — ${whenTxt}`;
+  txt.textContent = `ðŸ”’ ${form.name} bloqueado â€” ${whenTxt}`;
 
   if (state.lockNoticeTimer) clearTimeout(state.lockNoticeTimer);
   state.lockNoticeTimer = setTimeout(() => {
@@ -338,16 +338,13 @@ function buildRosterGrid() {
     card.appendChild(meta);
     card.appendChild(badges);
 
-    card.addEventListener('mouseenter', () => audio.play('uiHover'));
     card.addEventListener('click', () => {
       const unlocked = progression.isUnlocked(line.lineId);
       if (!unlocked) {
-        audio.play('guard');
         flashLockedNotice(form);
         return;
       }
 
-      audio.play('uiSelect');
       if (state.activePickSlot === 1) {
         state.p1Id = line.lineId;
         if (roomClient.room) {
@@ -388,11 +385,9 @@ function buildStageGrid() {
       <span class="stage-sub">${st.subtitle}</span>
     `;
     card.addEventListener('mouseenter', () => {
-      audio.play('uiHover');
       renderStagePreview(st);
     });
     card.addEventListener('click', () => {
-      audio.play('uiSelect');
       state.stageId = st.id;
       refreshSelectionUI();
       renderStagePreview(st);
@@ -429,7 +424,7 @@ function renderStagePreview(stageObj = null) {
     badgeEl.style.borderColor = `${st.accent}88`;
   }
   if (nameEl) nameEl.textContent = st.name;
-  if (descEl) descEl.textContent = `${st.subtitle} — ${st.hazardDesc}`;
+  if (descEl) descEl.textContent = `${st.subtitle} â€” ${st.hazardDesc}`;
 
   const p1Form = progression.getCurrentForm(state.p1Id);
   const p2Form = state.p2FormOverride || progression.getCurrentForm(state.p2Id);
@@ -530,7 +525,7 @@ function renderStagePreview(stageObj = null) {
     const mm = stagePreviewState.mockMatch;
     mm.elapsedTime += dt;
 
-    // Simular movimiento vivo de plataformas y poses de los 2 Pokémon en el estadio 3D
+    // Simular movimiento vivo de plataformas y poses de los 2 PokÃ©mon en el estadio 3D
     mm.platforms.forEach((p) => {
       if (p.moveAmpX) p.x = p.baseX + Math.sin(mm.elapsedTime * p.moveSpeed + (p.phase || 0)) * p.moveAmpX;
       if (p.moveAmpY) p.y = p.baseY + Math.sin(mm.elapsedTime * p.moveSpeed + (p.phase || 0)) * p.moveAmpY;
@@ -553,7 +548,7 @@ function renderStagePreview(stageObj = null) {
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(game.renderer3D.canvas, 0, 0, w, h);
 
-    // Dibujar los 2 Pokémon reales en la cancha del estadio 3D
+    // Dibujar los 2 PokÃ©mon reales en la cancha del estadio 3D
     mm.fighters.forEach((f, idx) => {
       const node = game.renderer3D.fighterNodes[idx];
       if (!node || !node.animator) return;
@@ -606,18 +601,18 @@ function renderFighterInfoPanel(containerId, lineOrFormId, playerKey = 'p1', isS
         .map((st, idx) => {
           const unlocked = idx <= evoStatus.maxStage;
           const active = idx === evoStatus.activeStage;
-          return `<button type="button" class="evo-stage-chip ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-evo-line="${evoStatus.lineId}" data-evo-idx="${idx}" title="${unlocked ? `Usar ${st.name}` : `Desbloquea con ${st.xpRequired} XP`}">${unlocked ? '' : '🔒 '}${st.name}</button>`;
+          return `<button type="button" class="evo-stage-chip ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-evo-line="${evoStatus.lineId}" data-evo-idx="${idx}" title="${unlocked ? `Usar ${st.name}` : `Desbloquea con ${st.xpRequired} XP`}">${unlocked ? '' : 'ðŸ”’ '}${st.name}</button>`;
         })
         .join('')
     : '';
 
   const evoXpText = evoStatus.isMaxStage
-    ? `⭐ Fase Final`
-    : `XP ${evoStatus.xpCurrentTier}/${evoStatus.xpTargetTier} → ${evoStatus.nextForm.name}`;
+    ? `â­ Fase Final`
+    : `XP ${evoStatus.xpCurrentTier}/${evoStatus.xpTargetTier} â†’ ${evoStatus.nextForm.name}`;
 
   el.innerHTML = `
     <h3>
-      <span>${poke.name}${isShiny ? ' ✨' : ''}</span>
+      <span>${poke.name}${isShiny ? ' âœ¨' : ''}</span>
       <span class="mini-tag">${poke.typeLabel}</span>
     </h3>
     ${
@@ -630,14 +625,14 @@ function renderFighterInfoPanel(containerId, lineOrFormId, playerKey = 'p1', isS
         : `<div class="preview-role">${poke.role}</div>`
     }
     <div class="simple-stats-pills">
-      <span>❤️ ${poke.hp}</span>
-      <span>⚔️ ${bs.atk}</span>
-      <span>✨ ${bs.spa}</span>
-      <span>⚡ ${bs.spe}</span>
+      <span>â¤ï¸ ${poke.hp}</span>
+      <span>âš”ï¸ ${bs.atk}</span>
+      <span>âœ¨ ${bs.spa}</span>
+      <span>âš¡ ${bs.spe}</span>
     </div>
-    <div class="passive-box" title="${poke.passive.desc}"><strong>✦ ${poke.passive.name}</strong></div>
+    <div class="passive-box" title="${poke.passive.desc}"><strong>âœ¦ ${poke.passive.name}</strong></div>
     <div class="moves-list">
-      <div class="move-row ult" title="${poke.moves.ultimate.desc}"><strong>★ ${poke.moves.ultimate.name}</strong> <span class="move-power-tag">${ultStyleTag}</span></div>
+      <div class="move-row ult" title="${poke.moves.ultimate.desc}"><strong>â˜… ${poke.moves.ultimate.name}</strong> <span class="move-power-tag">${ultStyleTag}</span></div>
     </div>
   `;
 
@@ -648,7 +643,6 @@ function renderFighterInfoPanel(containerId, lineOrFormId, playerKey = 'p1', isS
         const lId = btn.dataset.evoLine;
         const idx = Number(btn.dataset.evoIdx);
         progression.setSelectedStage(lId, idx);
-        audio.play('uiSelect');
         if (roomClient.room) {
           roomClient.updateFighter({ pokeId: progression.getCurrentForm(lId).id, isShiny: state.p1Shiny });
         }
@@ -677,13 +671,13 @@ function refreshSelectionUI() {
   }
 
   const modeNames = {
-    arcade: '🏆 MODO ARCADE',
-    cpu: '⚔️ 1J VS CPU',
-    pvp: '🎮 1J VS 2J LOCAL',
-    spectate: '🍿 CPU VS CPU',
-    online: '🌐 SALA ONLINE',
+    arcade: 'ðŸ† MODO ARCADE',
+    cpu: 'âš”ï¸ 1J VS CPU',
+    pvp: 'ðŸŽ® 1J VS 2J LOCAL',
+    spectate: 'ðŸ¿ CPU VS CPU',
+    online: 'ðŸŒ SALA ONLINE',
   };
-  document.getElementById('selectModeBadge').textContent = modeNames[state.mode] || '⚔️ COMBATE';
+  document.getElementById('selectModeBadge').textContent = modeNames[state.mode] || 'âš”ï¸ COMBATE';
 
   const isArcade = state.mode === 'arcade';
   const isPvp = state.mode === 'pvp';
@@ -714,10 +708,10 @@ function refreshSelectionUI() {
       : `Turno: <strong>${isPvp ? 'J2' : 'RIVAL'}</strong>`;
 
   document.getElementById('btnStartFight').textContent = isOnlinePick
-    ? '✔ CONFIRMAR POKÉMON'
+    ? 'âœ” CONFIRMAR POKÃ‰MON'
     : isArcade
-      ? '⚡ ¡PELEAR! ⚡'
-      : '🏟️ ELEGIR ESTADIO →';
+      ? 'âš¡ Â¡PELEAR! âš¡'
+      : 'ðŸŸï¸ ELEGIR ESTADIO â†’';
 
   document.getElementById('btnPickForP1').classList.toggle('active', state.activePickSlot === 1);
   document.getElementById('btnPickForP2').classList.toggle('active', state.activePickSlot === 2);
@@ -740,7 +734,7 @@ function refreshSelectionUI() {
     const thumbEl = document.getElementById(`thumb-${lineId}`);
     if (thumbEl) thumbEl.src = getGbaPortraitUrl(form.id);
 
-    const lockPillTxt = remToday > 0 ? '🔒 Juega' : `🔒 +${daysLeft}d`;
+    const lockPillTxt = remToday > 0 ? 'ðŸ”’ Juega' : `ðŸ”’ +${daysLeft}d`;
     const metaWrap = document.getElementById(`meta-${lineId}`);
     if (metaWrap) {
       metaWrap.innerHTML = `<span class="poke-name">${form.name}</span>`;
@@ -780,7 +774,6 @@ function refreshSelectionUI() {
 // --- SALA ONLINE (LOBBY + INVITACIONES) ---
 
 function openOnlineModal(prefillRoomCode = '') {
-  audio.play('uiSelect');
   const nickInp = document.getElementById('inpOnlineNick');
   if (!nickInp.value) {
     nickInp.value = progression.getPlayerNick() || `Entrenador${Math.floor(10 + Math.random() * 89)}`;
@@ -820,7 +813,7 @@ function renderOnlineLobby(room) {
   document.getElementById('btnLobbyStart').classList.toggle('hidden', !isHost);
 
   const myForm = progression.getCurrentForm(state.p1Id);
-  document.getElementById('lobbyMyPokeName').textContent = `${myForm.name}${state.p1Shiny ? ' ✨' : ''}`;
+  document.getElementById('lobbyMyPokeName').textContent = `${myForm.name}${state.p1Shiny ? ' âœ¨' : ''}`;
 
   const renderTeamList = (teamIdx, containerId) => {
     const el = document.getElementById(containerId);
@@ -830,18 +823,18 @@ function renderOnlineLobby(room) {
       const m = members[i];
       if (m) {
         const pf = getPokemonById(m.pokeId);
-        const meTag = m.clientId === roomClient.clientId ? ' (Tú)' : '';
-        const hostTag = m.isHost ? ' 👑' : '';
+        const meTag = m.clientId === roomClient.clientId ? ' (TÃº)' : '';
+        const hostTag = m.isHost ? ' ðŸ‘‘' : '';
         items.push(`
           <div class="lobby-slot-item">
             <img src="${getGbaPortraitUrl(pf.id, m.isShiny)}" alt="${pf.name}" />
-            <span><strong>${m.name}${hostTag}${meTag}</strong> — ${pf.name}${m.isShiny ? ' ✨' : ''}</span>
+            <span><strong>${m.name}${hostTag}${meTag}</strong> â€” ${pf.name}${m.isShiny ? ' âœ¨' : ''}</span>
           </div>
         `);
       } else {
         items.push(`
           <div class="lobby-slot-item" style="opacity:0.65">
-            <span>🤖 CPU Aliado (Se llena automático)</span>
+            <span>ðŸ¤– CPU Aliado (Se llena automÃ¡tico)</span>
           </div>
         `);
       }
@@ -905,7 +898,6 @@ function startOnlineMatchFromRoom(room, rawLineup) {
     isLocalPlayer: entry.clientId === roomClient.clientId,
   }));
 
-  audio.play('fightStart');
   refreshDockKeyLabels();
   showScreen('battle');
 
@@ -937,20 +929,20 @@ function refreshGamepadBadges() {
   const welcomeNote = document.getElementById('welcomeGamepadNote');
 
   if (pads.length > 0) {
-    const names = pads.map((p) => p.shortName).join(' • ');
-    topBtn.textContent = `🎮 Mando (${pads.length})`;
+    const names = pads.map((p) => p.shortName).join(' â€¢ ');
+    topBtn.textContent = `ðŸŽ® Mando (${pads.length})`;
     topBtn.classList.add('connected');
-    modalBanner.textContent = `🎮 Joystick activo (${pads.length}): ${names} — Haz clic en cualquier botón morado [🎮] para mapearlo.`;
+    modalBanner.textContent = `ðŸŽ® Joystick activo (${pads.length}): ${names} â€” Haz clic en cualquier botÃ³n morado [ðŸŽ®] para mapearlo.`;
     modalBanner.classList.add('connected');
-    welcomeNote.innerHTML = `🎮 <strong>Mando detectado (${names}):</strong> Listo para jugar o mapear.`;
+    welcomeNote.innerHTML = `ðŸŽ® <strong>Mando detectado (${names}):</strong> Listo para jugar o mapear.`;
   } else {
-    topBtn.textContent = '🎮 Mando';
+    topBtn.textContent = 'ðŸŽ® Mando';
     topBtn.classList.remove('connected');
     modalBanner.textContent =
-      '🎮 Conecta un Joystick USB/Bluetooth y pulsa un botón para detectarlo. Mapea botones, gatillos, cruceta o sticks.';
+      'ðŸŽ® Conecta un Joystick USB/Bluetooth y pulsa un botÃ³n para detectarlo. Mapea botones, gatillos, cruceta o sticks.';
     modalBanner.classList.remove('connected');
     welcomeNote.innerHTML =
-      '🎮 Compatible con PC, Celular táctil y cualquier Joystick USB/Bluetooth.';
+      'ðŸŽ® Compatible con PC, Celular tÃ¡ctil y cualquier Joystick USB/Bluetooth.';
   }
 
   refreshDockKeyLabels();
@@ -962,32 +954,32 @@ function refreshDockKeyLabels() {
   const hasGp = game.input.getConnectedGamepads().length > 0;
 
   document.getElementById('dockMoveKeys').textContent = hasGp
-    ? `${formatKeyCode(c1.left)}${formatKeyCode(c1.up)}${formatKeyCode(c1.down)}${formatKeyCode(c1.right)} / 🎮 Stick`
+    ? `${formatKeyCode(c1.left)}${formatKeyCode(c1.up)}${formatKeyCode(c1.down)}${formatKeyCode(c1.right)} / ðŸŽ® Stick`
     : `${formatKeyCode(c1.left)} ${formatKeyCode(c1.up)} ${formatKeyCode(c1.down)} ${formatKeyCode(c1.right)}`;
   document.getElementById('dockPhysKey').textContent = hasGp
-    ? `${formatKeyCode(c1.physical)} / 🎮 ${formatGamepadBinding(g1.physical)}`
+    ? `${formatKeyCode(c1.physical)} / ðŸŽ® ${formatGamepadBinding(g1.physical)}`
     : formatKeyCode(c1.physical);
   document.getElementById('dockSpecKey').textContent = hasGp
-    ? `${formatKeyCode(c1.special)} / 🎮 ${formatGamepadBinding(g1.special)}`
+    ? `${formatKeyCode(c1.special)} / ðŸŽ® ${formatGamepadBinding(g1.special)}`
     : formatKeyCode(c1.special);
   const grabEl = document.getElementById('dockGrabKey');
   if (grabEl) {
     grabEl.textContent = hasGp
-      ? `${formatKeyCode(c1.grab)} / 🎮 ${formatGamepadBinding(g1.grab)}`
+      ? `${formatKeyCode(c1.grab)} / ðŸŽ® ${formatGamepadBinding(g1.grab)}`
       : formatKeyCode(c1.grab);
   }
   document.getElementById('dockGuardKey').textContent = hasGp
-    ? `${formatKeyCode(c1.guard)} / 🎮 ${formatGamepadBinding(g1.guard)}`
+    ? `${formatKeyCode(c1.guard)} / ðŸŽ® ${formatGamepadBinding(g1.guard)}`
     : formatKeyCode(c1.guard);
   document.getElementById('dockUltKey').textContent = hasGp
-    ? `${formatKeyCode(c1.ultimate)} / 🎮 ${formatGamepadBinding(g1.ultimate)}`
+    ? `${formatKeyCode(c1.ultimate)} / ðŸŽ® ${formatGamepadBinding(g1.ultimate)}`
     : formatKeyCode(c1.ultimate);
 }
 
 function launchBattle() {
   ensureValidUnlockedSelections();
   if (roomClient.room) {
-    // Volver al lobby con el Pokémon seleccionado
+    // Volver al lobby con el PokÃ©mon seleccionado
     roomClient.updateFighter({
       pokeId: progression.getCurrentForm(state.p1Id).id,
       isShiny: state.p1Shiny,
@@ -998,7 +990,6 @@ function launchBattle() {
   }
 
   state.isOnlineMatch = false;
-  audio.play('fightStart');
   refreshDockKeyLabels();
   showScreen('battle');
 
@@ -1007,7 +998,7 @@ function launchBattle() {
   if (state.mode === 'arcade') {
     p2Form = getPokemonById('mewtwo');
   } else if (state.mode === 'cpu' || state.mode === 'spectate') {
-    // Contra CPU: rival aleatorio con fase máxima +1 sobre el jugador (nunca Básico vs Stage 2)
+    // Contra CPU: rival aleatorio con fase mÃ¡xima +1 sobre el jugador (nunca BÃ¡sico vs Stage 2)
     if (state.cpuRandomRival || state.mode === 'spectate') {
       const randPick = pickRandomCpuRival(state.p1Id, p1Form.evoStage || 0);
       state.p2Id = randPick.lineId;
@@ -1073,7 +1064,7 @@ function updateBattleHud(snap) {
   const ultChip = document.getElementById('chipUlt');
   ultChip.classList.toggle('ready', localF.ultReady);
   document.getElementById('lblUlt').textContent = localF.ultReady
-    ? `¡LISTA: ${localF.ultName}!`
+    ? `Â¡LISTA: ${localF.ultName}!`
     : localF.ultUsed
       ? 'Ultimate usada'
       : 'Ultimate (1/4 HP)';
@@ -1092,7 +1083,7 @@ function renderTeamMiniStrip(elId, teamList) {
       const pct = Math.max(0, Math.round((f.hp / f.maxHp) * 100));
       return `
         <div class="team-mini-chip ${f.isFainted ? 'fainted' : ''}">
-          <span>${f.isLocalPlayer ? '★' : ''}${f.name}</span>
+          <span>${f.isLocalPlayer ? 'â˜…' : ''}${f.name}</span>
           <div class="team-mini-bar"><div style="width:${pct}%"></div></div>
         </div>
       `;
@@ -1102,7 +1093,7 @@ function renderTeamMiniStrip(elId, teamList) {
 
 function updateSingleFighterHud(suffix, fSnap, winsCount, roundsToWin, keyHint) {
   if (!fSnap) return;
-  document.getElementById(`hudName${suffix}`).textContent = `${fSnap.name}${fSnap.isShiny ? ' ✨' : ''}`;
+  document.getElementById(`hudName${suffix}`).textContent = `${fSnap.name}${fSnap.isShiny ? ' âœ¨' : ''}`;
   document.getElementById(`hudHpNum${suffix}`).textContent = `${fSnap.hp} / ${fSnap.maxHp}`;
 
   const pKey = `${fSnap.id}_${Boolean(fSnap.isShiny)}`;
@@ -1155,7 +1146,7 @@ function updateSingleFighterHud(suffix, fSnap, winsCount, roundsToWin, keyHint) 
   portraitBox.classList.toggle('ult-glow', fSnap.ultReady);
 
   if (fSnap.ultReady) {
-    ultTxt.textContent = keyHint ? `⚡ ¡LISTA! [${keyHint}]` : '⚡ ¡ULTIMATE LISTA!';
+    ultTxt.textContent = keyHint ? `âš¡ Â¡LISTA! [${keyHint}]` : 'âš¡ Â¡ULTIMATE LISTA!';
   } else if (fSnap.ultUsed) {
     ultTxt.textContent = 'ULTIMATE USADA';
   } else {
@@ -1202,7 +1193,7 @@ function renderControlsRemapUI() {
       const gpBtn = document.createElement('button');
       gpBtn.type = 'button';
       gpBtn.className = 'remap-key-btn gp-btn';
-      gpBtn.textContent = `🎮 ${formatGamepadBinding(gpCfg[item.action])}`;
+      gpBtn.textContent = `ðŸŽ® ${formatGamepadBinding(gpCfg[item.action])}`;
       gpBtn.addEventListener('click', () => startListeningForGamepad(playerKey, item.action, gpBtn));
 
       pair.appendChild(kbBtn);
@@ -1223,7 +1214,7 @@ function startListeningForKey(playerKey, action, btnEl) {
   btnEl.textContent = 'Pulsa tecla...';
 
   const statusEl = document.getElementById('remapStatusText');
-  statusEl.textContent = '⌨️ Presiona la nueva tecla que deseas asignar (o ESC para cancelar)...';
+  statusEl.textContent = 'âŒ¨ï¸ Presiona la nueva tecla que deseas asignar (o ESC para cancelar)...';
   statusEl.classList.add('listening');
 }
 
@@ -1231,20 +1222,19 @@ function startListeningForGamepad(playerKey, action, btnEl) {
   cancelWaitingRemap();
   state.waitingRemap = { device: 'gamepad', playerKey, action, btnEl };
   btnEl.classList.add('waiting');
-  btnEl.textContent = '🎮 Pulsa...';
+  btnEl.textContent = 'ðŸŽ® Pulsa...';
 
   const statusEl = document.getElementById('remapStatusText');
   statusEl.textContent =
-    '🎮 Pulsa cualquier botón, gatillo, cruceta o mueve un stick en tu Joystick para asignarlo (ESC para cancelar)...';
+    'ðŸŽ® Pulsa cualquier botÃ³n, gatillo, cruceta o mueve un stick en tu Joystick para asignarlo (ESC para cancelar)...';
   statusEl.classList.add('listening');
 
   game.input.startGamepadRemap(playerKey, (newBinding) => {
     game.input.setGamepadBinding(playerKey, action, newBinding);
-    audio.play('uiSelect');
     state.waitingRemap = null;
     statusEl.classList.remove('listening');
     statusEl.innerHTML =
-      'Haz clic en una casilla de <strong>⌨️ Teclado</strong> o <strong>🎮 Joystick</strong> para reasignar esa acción. (Doble toque ← o → hace Dash).';
+      'Haz clic en una casilla de <strong>âŒ¨ï¸ Teclado</strong> o <strong>ðŸŽ® Joystick</strong> para reasignar esa acciÃ³n. (Doble toque â† o â†’ hace Dash).';
     renderControlsRemapUI();
     refreshDockKeyLabels();
     if (state.screen === 'select') refreshSelectionUI();
@@ -1260,7 +1250,7 @@ function cancelWaitingRemap() {
   game.input.cancelGamepadRemap();
   const statusEl = document.getElementById('remapStatusText');
   statusEl.innerHTML =
-    'Haz clic en una casilla de <strong>⌨️ Teclado</strong> o <strong>🎮 Joystick</strong> para reasignar esa acción. (Doble toque ← o → hace Dash).';
+    'Haz clic en una casilla de <strong>âŒ¨ï¸ Teclado</strong> o <strong>ðŸŽ® Joystick</strong> para reasignar esa acciÃ³n. (Doble toque â† o â†’ hace Dash).';
   statusEl.classList.remove('listening');
   renderControlsRemapUI();
 }
@@ -1284,7 +1274,6 @@ window.addEventListener(
 
     const { playerKey, action } = state.waitingRemap;
     game.input.setBinding(playerKey, action, e.code);
-    audio.play('uiSelect');
     cancelWaitingRemap();
     refreshDockKeyLabels();
     if (state.screen === 'select') refreshSelectionUI();
@@ -1293,7 +1282,6 @@ window.addEventListener(
 );
 
 function openControlsModal() {
-  audio.play('uiSelect');
   if (state.screen === 'battle' && !game.paused) {
     game.togglePause();
   }
@@ -1303,7 +1291,6 @@ function openControlsModal() {
 
 function closeControlsModal() {
   cancelWaitingRemap();
-  audio.play('uiSelect');
   modals.controls.classList.add('hidden');
   if (state.screen === 'battle' && game.paused && modals.pause.classList.contains('hidden')) {
     game.togglePause();
@@ -1311,7 +1298,6 @@ function closeControlsModal() {
 }
 
 function applyPreset(presetName) {
-  audio.play('uiSelect');
   game.input.applyPresetP1(presetName);
   refreshPresetCardsUI();
   refreshDockKeyLabels();
@@ -1356,7 +1342,6 @@ function bindEvents() {
   document.getElementById('btnInlineWasd').addEventListener('click', () => applyPreset('wasd'));
 
   document.getElementById('btnWelcomePlay').addEventListener('click', () => {
-    audio.play('uiSelect');
     try {
       localStorage.setItem(WELCOME_SEEN_KEY, '1');
     } catch {
@@ -1376,9 +1361,7 @@ function bindEvents() {
   });
 
   document.querySelectorAll('.mode-card').forEach((btn) => {
-    btn.addEventListener('mouseenter', () => audio.play('uiHover'));
     btn.addEventListener('click', () => {
-      audio.play('uiSelect');
       const m = btn.dataset.mode;
       if (m === 'online') {
         openOnlineModal();
@@ -1401,7 +1384,7 @@ function bindEvents() {
 
   // Eventos de Salas Online
   document.getElementById('btnCreateRoom').addEventListener('click', () => {
-    const nick = document.getElementById('inpOnlineNick').value.trim() || 'Anfitrión';
+    const nick = document.getElementById('inpOnlineNick').value.trim() || 'AnfitriÃ³n';
     progression.setPlayerNick(nick);
     const myForm = progression.getCurrentForm(state.p1Id);
     roomClient.createRoom({
@@ -1416,7 +1399,7 @@ function bindEvents() {
   document.getElementById('btnJoinRoom').addEventListener('click', () => {
     const code = document.getElementById('inpRoomCode').value.trim().toUpperCase();
     if (!code) {
-      document.getElementById('onlineStatusMsg').textContent = 'Ingresa el código de la sala.';
+      document.getElementById('onlineStatusMsg').textContent = 'Ingresa el cÃ³digo de la sala.';
       return;
     }
     const nick = document.getElementById('inpOnlineNick').value.trim() || 'Invitado';
@@ -1456,9 +1439,9 @@ function bindEvents() {
     const url = `${location.origin}/?room=${roomClient.room.code}`;
     try {
       await navigator.clipboard.writeText(url);
-      document.getElementById('lobbyHintMsg').textContent = `✅ Link copiado: ${url}`;
+      document.getElementById('lobbyHintMsg').textContent = `âœ… Link copiado: ${url}`;
     } catch {
-      document.getElementById('lobbyHintMsg').textContent = `🔗 Comparte este link: ${url}`;
+      document.getElementById('lobbyHintMsg').textContent = `ðŸ”— Comparte este link: ${url}`;
     }
   });
 
@@ -1476,14 +1459,12 @@ function bindEvents() {
   });
 
   document.getElementById('btnHomeLogo').addEventListener('click', () => {
-    audio.play('uiSelect');
     game.stop();
     roomClient.leaveRoom();
     showScreen('title');
   });
 
   document.getElementById('btnBackToTitle').addEventListener('click', () => {
-    audio.play('uiSelect');
     if (roomClient.room) {
       showScreen('title');
       modals.online.classList.remove('hidden');
@@ -1519,7 +1500,6 @@ function bindEvents() {
   });
 
   document.getElementById('btnShinyP1').addEventListener('click', () => {
-    audio.play('uiSelect');
     state.p1Shiny = !state.p1Shiny;
     if (roomClient.room) {
       roomClient.updateFighter({ pokeId: progression.getCurrentForm(state.p1Id).id, isShiny: state.p1Shiny });
@@ -1528,13 +1508,11 @@ function bindEvents() {
   });
 
   document.getElementById('btnShinyP2').addEventListener('click', () => {
-    audio.play('uiSelect');
     state.p2Shiny = !state.p2Shiny;
     refreshSelectionUI();
   });
 
   document.getElementById('btnRandomFighters').addEventListener('click', () => {
-    audio.play('uiSelect');
     const unlockedIds = progression.getUnlockedIds();
     const r1 = unlockedIds[Math.floor(Math.random() * unlockedIds.length)];
     state.p1Id = r1;
@@ -1552,14 +1530,12 @@ function bindEvents() {
   });
 
   document.getElementById('btnRandomStage').addEventListener('click', () => {
-    audio.play('uiSelect');
     state.stageId = STAGES[Math.floor(Math.random() * STAGES.length)].id;
     refreshSelectionUI();
     renderStagePreview();
   });
 
   document.getElementById('btnBackToSelect').addEventListener('click', () => {
-    audio.play('uiSelect');
     showScreen('select');
   });
 
@@ -1570,14 +1546,13 @@ function bindEvents() {
       launchBattle();
       return;
     }
-    audio.play('uiSelect');
     openStageSelectScreen();
   });
 
   const musicBtn = document.getElementById('btnToggleMusic');
   musicBtn.addEventListener('click', () => {
     const on = audio.toggleMusic();
-    musicBtn.textContent = on ? '🎵' : '🔇';
+    musicBtn.textContent = on ? 'ðŸŽµ' : 'ðŸ”‡';
     musicBtn.classList.toggle('active', on);
     if (on && state.screen !== 'battle') audio.stopMusic();
   });
@@ -1585,7 +1560,7 @@ function bindEvents() {
   const sfxBtn = document.getElementById('btnToggleSfx');
   sfxBtn.addEventListener('click', () => {
     const on = audio.toggleSfx();
-    sfxBtn.textContent = on ? '🔊' : '🔈';
+    sfxBtn.textContent = on ? 'ðŸ”Š' : 'ðŸ”ˆ';
     sfxBtn.classList.toggle('active', on);
   });
 
@@ -1597,7 +1572,6 @@ function bindEvents() {
   document.getElementById('btnResetControls').addEventListener('click', () => {
     cancelWaitingRemap();
     game.input.resetDefaults();
-    audio.play('uiSelect');
     renderControlsRemapUI();
     refreshDockKeyLabels();
     if (state.screen === 'select') refreshSelectionUI();
@@ -1610,7 +1584,7 @@ function bindEvents() {
       return;
     }
     const paused = game.togglePause();
-    document.getElementById('pauseStageLabel').textContent = `${game.stage.name} • Ronda ${game.roundNumber}`;
+    document.getElementById('pauseStageLabel').textContent = `${game.stage.name} â€¢ Ronda ${game.roundNumber}`;
     modals.pause.classList.toggle('hidden', !paused);
   };
   togglePauseModalFn = togglePauseModal;
@@ -1687,7 +1661,7 @@ function init() {
   syncTouchControlsVisibility();
   bindEvents();
 
-  // Si abrió un link de invitación (?room=CODE), abrir directamente el modal de Sala Online
+  // Si abriÃ³ un link de invitaciÃ³n (?room=CODE), abrir directamente el modal de Sala Online
   const params = new URLSearchParams(location.search);
   const inviteCode = params.get('room');
   if (inviteCode) {
@@ -1706,7 +1680,7 @@ function init() {
   initGamepadMenuNavigation();
 }
 
-// Navegación completa de menús y modales con Joystick / Gamepad (Cruceta o Stick Izquierdo + A/B)
+// NavegaciÃ³n completa de menÃºs y modales con Joystick / Gamepad (Cruceta o Stick Izquierdo + A/B)
 function initGamepadMenuNavigation() {
   let focusedEl = null;
   let lastDir = null;
@@ -1753,7 +1727,6 @@ function initGamepadMenuNavigation() {
     if (list.length === 0) return;
     if (!focusedEl || !list.includes(focusedEl)) {
       setFocused(list[0]);
-      audio.play('uiHover');
       return;
     }
 
@@ -1788,7 +1761,6 @@ function initGamepadMenuNavigation() {
 
     if (best) {
       setFocused(best);
-      audio.play('uiHover');
     }
   };
 
@@ -1843,7 +1815,6 @@ function initGamepadMenuNavigation() {
         if (focusedEl.tagName === 'SELECT') {
           focusedEl.selectedIndex = (focusedEl.selectedIndex + 1) % focusedEl.options.length;
           focusedEl.dispatchEvent(new Event('change', { bubbles: true }));
-          audio.play('uiSelect');
         } else {
           focusedEl.click();
         }

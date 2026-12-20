@@ -276,7 +276,6 @@ export class Fighter {
         this.reviveGlowTimer = 0.75;
         this.state = 'idle';
         this.setActionAnim('idle');
-        audio.play('parry');
         match.vfx.spawnShockwave(this.x, this.centerY, 95, '#fef08a', 6, 0.34);
         match.vfx.spawnBurst(this.x, this.centerY, 20, { color: '#fef08a', speedMax: 270 });
       } else {
@@ -361,7 +360,6 @@ export class Fighter {
           this.escapeLastDir = dir;
           this.escapeWiggleCount += 1;
           wiggleOffset = dir * 7;
-          audio.play('uiHover');
           match.vfx.spawnBurst(this.x, this.centerY, 3, { color: '#fde047', speedMax: 120 });
 
           if (this.escapeWiggleCount >= 4) {
@@ -378,7 +376,6 @@ export class Fighter {
             this.vy = -210;
             this.onGround = false;
             this.invulnTimer = 0.28;
-            audio.play('grabBreak');
             match.vfx.spawnShockwave(this.x, this.centerY, 72, '#fde047', 5, 0.24);
             match.vfx.spawnText(this.x, this.y - this.height - 14, '¡LIBRE!', '#fde047', 0.95);
             this.prevGrabDown = Boolean(input.grabDown);
@@ -467,7 +464,6 @@ export class Fighter {
           this.vy = -this.data.jumpForce * 0.88;
           this.onGround = false;
           this.jumpsLeft--;
-          audio.play('jump');
         }
 
         if (!input.grabDown) {
@@ -503,7 +499,6 @@ export class Fighter {
 
     // 1. Cubrirse
     if (input.guardDown && this.attackAnimTimer <= 0) {
-      if (!this.guarding) audio.play('shield');
       this.guarding = true;
       this.crouching = false;
       this.dashTimer = 0;
@@ -529,7 +524,6 @@ export class Fighter {
 
       const kind = this.passiveActive ? this.data.passive?.kind : null;
       if (kind === 'teleport' || kind === 'teleport_shield') {
-        audio.play('psychic');
         match.vfx.spawnShockwave(this.x, this.centerY, 55, this.data.color, 4, 0.2);
         this.x = Math.max(
           match.stage.wallLeft + 24,
@@ -544,7 +538,6 @@ export class Fighter {
         if (kind === 'dodge' || kind === 'drain') {
           this.invulnTimer = 0.22;
         }
-        audio.play('dash');
         match.vfx.spawnBurst(this.x, this.y - 10, 5, { color: kind ? this.data.color : '#e2e8f0', speedMax: 140 });
       }
     }
@@ -592,11 +585,9 @@ export class Fighter {
         this.onGround = false;
         this.crouching = false;
         this.jumpsLeft--;
-        audio.play(isAirJump ? 'doubleJump' : 'jump');
         match.vfx.spawnShockwave(this.x, this.y, isAirJump ? 32 : 24, '#e2e8f0', 3, 0.16);
       } else if (passiveKind === 'teleport' && !this.onGround) {
         input.consume('jump');
-        audio.play('psychic');
         match.vfx.spawnShockwave(this.x, this.centerY, 50, this.data.color, 4, 0.2);
         this.y = Math.max(95, this.y - 115);
         this.x = Math.max(
@@ -684,7 +675,6 @@ export class Fighter {
       best.poiseHits = 0;
       best.hitstunTimer = 0;
 
-      audio.play('grab');
       match.vfx.spawnShockwave(best.x, best.centerY, 54, '#fde047', 4, 0.2);
       match.vfx.spawnBurst(best.x, best.centerY, 10, { color: '#fde047', speedMax: 180 });
       return true;
@@ -697,7 +687,6 @@ export class Fighter {
     this.actionAnim = '';
     this.setActionAnim('attack1');
     this.vx += this.facing * 90;
-    audio.play('dash');
     return false;
   }
 
@@ -770,8 +759,6 @@ export class Fighter {
     this.comboHitsDisplay++;
     this.comboDisplayTimer = 1.8;
 
-    audio.play('throwHurl');
-    if (audio.playPokemonCry) audio.playPokemonCry(this.data.lineId || this.data.id, 'heavy');
     match.triggerHitstop(0.024);
     match.vfx.addShake(9, 0.18);
     if (match.vfx.spawnHitSpark) {
@@ -1628,7 +1615,6 @@ export class Fighter {
       this.syncUltimateBar();
       // Incluso cubriéndose, los ataques a distancia o fuertes empujan ligeramente hacia atrás
       this.vx = (attackInfo.knockX || 0) * 0.34;
-      audio.play('shield');
       match.vfx.spawnShockwave(this.x, this.centerY, 44, '#38bdf8', 4, 0.18);
       match.vfx.spawnText(this.x, this.y - this.height - 12, `BLOQUEO -${blockedDmg}`, '#7dd3fc', 0.85);
       return false;

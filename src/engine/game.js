@@ -386,7 +386,6 @@ export class RumbleGame {
       this.phase = 'countdown';
       this.phaseTimer = anyReviving ? 1.55 : 1.2;
       this.statusNotice = `RONDA ${this.roundNumber} • ¡LISTOS!`;
-      audio.play('countdown');
     }
 
     if (this.callbacks.onRoundStart) {
@@ -750,9 +749,9 @@ export class RumbleGame {
     if (Array.isArray(pkt.cw)) this.crumbleWarn = pkt.cw.map(Boolean);
 
     if (prevPhase !== 'fight' && this.phase === 'fight') {
-      audio.play('fightStart');
+      // Fight start (sin SFX no provocado por ataque/estadio)
     } else if (prevPhase === 'fight' && (this.phase === 'roundEnd' || this.phase === 'matchEnd')) {
-      audio.play('ko');
+      // Round end
     }
     if (this.phase === 'intro' && pkt.is !== undefined && pkt.is !== this.introSlot && pkt.is >= 0) {
       this.startIntroForSlot(pkt.is, true);
@@ -981,7 +980,6 @@ export class RumbleGame {
           this.phase = 'countdown';
           this.phaseTimer = 1.15;
           this.statusNotice = `RONDA ${this.roundNumber} • ¡LISTOS!`;
-          audio.play('countdown');
         }
       }
     } else if (this.phase === 'countdown') {
@@ -990,7 +988,6 @@ export class RumbleGame {
         this.phase = 'fight';
         this.statusNotice = '¡PELEA!';
         this.noticeFade = 0.55;
-        audio.play('fightStart');
       }
     } else if (this.phase === 'fight') {
       if (this.noticeFade > 0) {
@@ -1288,7 +1285,6 @@ export class RumbleGame {
   }
 
   applyItemPickup(fighter, item) {
-    audio.play('pickup');
     this.vfx.spawnBurst(item.x, item.y, 14, { color: item.type.color });
     this.vfx.spawnText(fighter.x, fighter.y - fighter.height - 14, item.type.label, item.type.color, 1.0);
 
@@ -1547,7 +1543,6 @@ export class RumbleGame {
     if (t0Ratio > t1Ratio) winnerTeam = 0;
     else if (t1Ratio > t0Ratio) winnerTeam = 1;
 
-    audio.play('ko');
     this.slowMoTimer = 0.65;
     this.vfx.addShake(14, 0.32);
 
@@ -1588,7 +1583,6 @@ export class RumbleGame {
 
       setTimeout(() => {
         if (!this.running) return;
-        audio.play('victory');
 
         if (this.mode === 'arcade' && matchWinnerTeam === 0 && this.arcadeStageIndex < this.arcadeOpponents.length - 1) {
           this.arcadeStageIndex++;
