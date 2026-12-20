@@ -177,7 +177,14 @@ function showVictoryModal(result) {
       kos: result.localKos || 0,
     });
     evoBanner.classList.remove('hidden');
-    const parts = [];
+    const prevStreak = Number(localStorage.getItem('pba_win_streak') || 0);
+    const nextStreak = result.localWon ? prevStreak + 1 : 0;
+    const bestStreak = Math.max(nextStreak, Number(localStorage.getItem('pba_best_streak') || 0));
+    localStorage.setItem('pba_win_streak', String(nextStreak));
+    localStorage.setItem('pba_best_streak', String(bestStreak));
+    const parts = [
+      `🔥 Racha: <strong>${nextStreak}</strong> (Récord: ${bestStreak}) • 💥 Daño: <strong>${result.localDamageDealt || 0}</strong> • ⚡ Combo Máx: <strong>${result.localMaxCombo || 0}</strong> • 🏆 K.O.s: <strong>${result.localKos || 0}</strong>`,
+    ];
     if (xpRes.evolved) {
       parts.push(
         `âœ¨ <strong>Â¡EVOLUCIÃ“N!</strong> ${xpRes.fromForm.name} evolucionÃ³ a <strong>${xpRes.toForm.name}</strong> (+${xpRes.xpGained} XP)`
@@ -480,13 +487,15 @@ function renderStagePreview(stageObj = null) {
     game.renderer3D.fighterNodes.forEach((node, idx) => {
       const mf = mockFighters[idx];
       if (mf && node.animator) {
-        node.animator.setPokemon(mf.data.id, mf.isShiny);
+        node.animator.loadPokemon(mf.data.id, mf.isShiny);
       }
     });
 
     stagePreviewState = {
       stage: st,
       lastTs: performance.now(),
+      nextShotAt: 0.7,
+      shotTurn: 0,
       mockMatch: {
         stage: st,
         phase: 'fight',
@@ -506,7 +515,7 @@ function renderStagePreview(stageObj = null) {
           teslaPhase: st.hazardType === 'tesla' ? 'active' : 'idle',
           windActive: st.hazardType === 'wind',
           windDir: 1,
-          rocks: st.hazardType === 'rockfall' ? [{ x: 420, y: 280, phase: 'fall' }] : null,
+          rocks: st.hazardType === 'rockfall' ? [{ x: 420, y: 260, phase: 'fall' }, { x: 860, y: 120, phase: 'fall' }] : null,
         },
       },
     };
@@ -524,21 +533,83 @@ function renderStagePreview(stageObj = null) {
     stagePreviewState.lastTs = ts;
     const mm = stagePreviewState.mockMatch;
     mm.elapsedTime += dt;
+    const t = mm.elapsedTime;
 
-    // Simular movimiento vivo de plataformas y poses de los 2 PokÃ©mon en el estadio 3D
+    // Simular movimiento vivo de plataformas y peligros del estadio en tiempo real
     mm.platforms.forEach((p) => {
-      if (p.moveAmpX) p.x = p.baseX + Math.sin(mm.elapsedTime * p.moveSpeed + (p.phase || 0)) * p.moveAmpX;
-      if (p.moveAmpY) p.y = p.baseY + Math.sin(mm.elapsedTime * p.moveSpeed + (p.phase || 0)) * p.moveAmpY;
+      if (p.moveAmpX) p.x = p.baseX + Math.sin(t * p.moveSpeed + (p.phase || 0)) * p.moveAmpX;
+      if (p.moveAmpY) p.y = p.baseY + Math.sin(t * p.moveSpeed + (p.phase || 0)) * p.moveAmpY;
     });
 
-    const t = mm.elapsedTime;
-    mm.fighters[0].x = mm.stage.spawn1.x + Math.sin(t * 1.4) * 55;
-    mm.fighters[0].actionAnim = Math.sin(t * 2.2) > 0.65 ? 'attack1' : 'walk';
-    mm.fighters[0].actionAnimTime += dt;
+    if (mm.hazardState.geysers) {
+      const activePhase = Math.sin(t * 2.2) > -0.2 ? 'active' : 'warn';
+      mm.hazardState.geysers.forEach((g) => {
+        g.phase = activePhase;
+      });
+    }
+    if (mm.stage.hazardType === 'tesla') {
+      mm.hazardState.teslaPhase = Math.sin(t * 2.8) > 0 ? 'active' : 'warn';
+    }
+    if (mm.hazardState.rocks) {
+      mm.hazardState.rocks.forEach((rk, i) => {
+        rk.y = ((t * 290 + i * 260) % (mm.stage.groundY - 40)) + 40;
+      });
+    }
 
-    mm.fighters[1].x = mm.stage.spawn2.x - Math.sin(t * 1.4) * 55;
-    mm.fighters[1].actionAnim = Math.sin(t * 2.2) < -0.65 ? 'shoot' : 'walk';
-    mm.fighters[1].actionAnimTime += dt;
+    // Simular combate dinámico entre los 2 Pokémon elegidos (saltos, proyectiles e impactos 3D)
+    const f0 = mm.fighters[0];
+    const f1 = mm.fighters[1];
+    const jump0 = Math.max(0, Math.sin(t * 2.4)) * 95;
+    const jump1 = Math.max(0, Math.sin(t * 2.4 + Math.PI)) * 95;
+
+    f0.x = mm.stage.spawn1.x + Math.sin(t * 1.55) * 85;
+    f0.y = mm.stage.groundY - jump0;
+    f0.centerY = f0.y - f0.height * 0.5;
+    f0.facing = f1.x >= f0.x ? 1 : -1;
+    f0.actionAnim = jump0 > 12 ? 'jump' : Math.sin(t * 3.1) > 0.62 ? 'attack1' : 'walk';
+    f0.actionAnimTime += dt;
+
+    f1.x = mm.stage.spawn2.x - Math.sin(t * 1.55) * 85;
+    f1.y = mm.stage.groundY - jump1;
+    f1.centerY = f1.y - f1.height * 0.5;
+    f1.facing = f0.x >= f1.x ? 1 : -1;
+    f1.actionAnim = jump1 > 12 ? 'jump' : Math.sin(t * 3.1) < -0.62 ? 'shoot' : 'walk';
+    f1.actionAnimTime += dt;
+
+    if (t >= stagePreviewState.nextShotAt) {
+      stagePreviewState.nextShotAt = t + 1.15;
+      stagePreviewState.shotTurn = 1 - stagePreviewState.shotTurn;
+      const shooter = mm.fighters[stagePreviewState.shotTurn];
+      const target = mm.fighters[1 - stagePreviewState.shotTurn];
+      const dir = target.x >= shooter.x ? 1 : -1;
+      shooter.actionAnim = 'shoot';
+      mm.projectiles.push({
+        x: shooter.x + dir * 28,
+        y: shooter.centerY - 8,
+        vx: dir * 560,
+        vy: 0,
+        radius: 16,
+        color: shooter.data.color || mm.stage.accent,
+        kind: shooter.data.type || 'normal',
+        ownerSlot: shooter.slot,
+        life: 1.2,
+      });
+    }
+
+    for (let i = mm.projectiles.length - 1; i >= 0; i--) {
+      const pr = mm.projectiles[i];
+      pr.x += pr.vx * dt;
+      pr.y += pr.vy * dt;
+      pr.life -= dt;
+      const opp = mm.fighters[1 - pr.ownerSlot];
+      if (opp && Math.abs(pr.x - opp.x) < 34 && Math.abs(pr.y - opp.centerY) < 42) {
+        game.renderer3D.spawnBurst3D(opp.x, opp.centerY, 8, pr.color, 0.8);
+        game.renderer3D.spawnShockwave3D(opp.x, opp.centerY, 55, pr.color);
+        mm.projectiles.splice(i, 1);
+      } else if (pr.life <= 0 || pr.x < mm.stage.wallLeft || pr.x > mm.stage.wallRight) {
+        mm.projectiles.splice(i, 1);
+      }
+    }
 
     game.renderer3D.updateAndRender(dt, mm);
 

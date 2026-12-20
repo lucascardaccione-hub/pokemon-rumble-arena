@@ -1067,13 +1067,17 @@ export class ThreeArenaRenderer {
     });
   }
 
-  buildRockCanyon25D() {
+  buildRockCanyon25D(stage) {
     this.scene.background = new THREE.Color(0x23140b);
-    this.scene.fog = new THREE.FogExp2(0x2e1a0f, 0.016);
+    this.scene.fog = new THREE.FogExp2(0x2e1a0f, 0.015);
 
     const floor = new THREE.Mesh(
       new THREE.BoxGeometry(30, 1.4, 15),
-      new THREE.MeshStandardMaterial({ color: 0x573b26, roughness: 0.85 })
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: this.getStageFloorTexture(stage),
+        roughness: 0.82,
+      })
     );
     floor.position.set(0, -0.74, -2);
     this.stageGroup.add(floor);
@@ -1087,11 +1091,12 @@ export class ThreeArenaRenderer {
     pokeballRing.position.y = 0.03;
     this.stageGroup.add(pokeballRing);
 
-    // Gradas de estadio rocoso, cristales minerales y pilares tipo gimnasio de Roca
+    // Arco rocoso y pilares monolíticos de gimnasio tipo Roca + cristales minerales animados
+    this.stageProps.crystals = [];
     [-11, -5.5, 5.5, 11].forEach((px, idx) => {
       const pillar = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.1, 1.5, 10 + (idx % 2) * 2.5, 7),
-        new THREE.MeshStandardMaterial({ color: 0x44403c, flatShading: true })
+        new THREE.CylinderGeometry(1.1, 1.55, 10 + (idx % 2) * 2.5, 7),
+        new THREE.MeshStandardMaterial({ color: 0x57534e, flatShading: true, roughness: 0.85 })
       );
       pillar.position.set(px, 4.5, -8.5);
       this.stageGroup.add(pillar);
@@ -1104,9 +1109,40 @@ export class ThreeArenaRenderer {
           flatShading: true,
         })
       );
-      crystal.scale.y = 1.7;
-      crystal.position.set(px + (idx % 2 === 0 ? 1.1 : -1.1), 1.8 + (idx % 2) * 0.8, -6.4);
+      crystal.scale.y = 1.75;
+      crystal.position.set(px + (idx % 2 === 0 ? 1.15 : -1.15), 1.9 + (idx % 2) * 0.8, -5.8);
       this.stageGroup.add(crystal);
+      this.stageProps.crystals.push(crystal);
+    });
+
+    // Dintel de roca tallado conectando los pilares centrales
+    const archBeam = new THREE.Mesh(
+      new THREE.BoxGeometry(13.5, 1.5, 2.1),
+      new THREE.MeshStandardMaterial({ color: 0x44403c, flatShading: true, roughness: 0.9 })
+    );
+    archBeam.position.set(0, 9.6, -8.5);
+    this.stageGroup.add(archBeam);
+
+    // Cúmulos de rocas y gemas ámbar en los bordes de la cancha
+    [-11.8, 11.8].forEach((rx, idx) => {
+      const boulder = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(1.05, 0),
+        new THREE.MeshStandardMaterial({ color: 0x78716c, flatShading: true, roughness: 0.9 })
+      );
+      boulder.position.set(rx, 0.55, -3.9);
+      this.stageGroup.add(boulder);
+
+      const gem = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.55, 0),
+        new THREE.MeshStandardMaterial({
+          color: idx === 0 ? 0xfbbf24 : 0xf59e0b,
+          emissive: 0x92400e,
+          flatShading: true,
+        })
+      );
+      gem.position.set(rx * 0.9, 1.2, -3.7);
+      this.stageGroup.add(gem);
+      this.stageProps.crystals.push(gem);
     });
 
     [
@@ -1126,26 +1162,22 @@ export class ThreeArenaRenderer {
     this.stageGroup.add(this.stageProps.rockGroup);
   }
 
-  buildIndigoStadium25D() {
+  buildIndigoStadium25D(stage) {
     this.scene.background = new THREE.Color(0x0b1936);
-    this.scene.fog = new THREE.FogExp2(0x0d1f42, 0.014);
+    this.scene.fog = new THREE.FogExp2(0x0d1f42, 0.013);
 
-    // Plano del suelo con profundidad (z de +4 a -10)
+    // Plano del suelo con textura oficial de Liga Pokémon
     const floor = new THREE.Mesh(
       new THREE.BoxGeometry(30, 1.4, 15),
-      new THREE.MeshStandardMaterial({ color: 0x24344d, metalness: 0.4, roughness: 0.35 })
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: this.getStageFloorTexture(stage),
+        metalness: 0.25,
+        roughness: 0.45,
+      })
     );
     floor.position.set(0, -0.7, -2);
     this.stageGroup.add(floor);
-
-    // Franja del carril de combate (z = 0)
-    const lane = new THREE.Mesh(
-      new THREE.PlaneGeometry(25, 2.8),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.3 })
-    );
-    lane.rotation.x = -Math.PI / 2;
-    lane.position.y = 0.01;
-    this.stageGroup.add(lane);
 
     const ringOuter = new THREE.Mesh(
       new THREE.RingGeometry(3.2, 3.55, 48),
@@ -1162,6 +1194,41 @@ export class ThreeArenaRenderer {
     ringInner.rotation.x = -Math.PI / 2;
     ringInner.position.y = 0.025;
     this.stageGroup.add(ringInner);
+
+    // Esculturas 3D de Pokébola Oficial en pedestales en las esquinas de Liga Índigo
+    this.stageProps.trophyBalls = [];
+    [-10.6, 10.6].forEach((px) => {
+      const ped = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.75, 0.95, 1.5, 16),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.25 })
+      );
+      ped.position.set(px, 0.75, -4.4);
+      this.stageGroup.add(ped);
+
+      const ballGroup = new THREE.Group();
+      const topHalf = new THREE.Mesh(
+        new THREE.SphereGeometry(0.78, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.25, metalness: 0.3 })
+      );
+      const botHalf = new THREE.Mesh(
+        new THREE.SphereGeometry(0.78, 20, 12, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 })
+      );
+      const band = new THREE.Mesh(
+        new THREE.TorusGeometry(0.79, 0.08, 8, 24),
+        new THREE.MeshBasicMaterial({ color: 0x0f172a })
+      );
+      band.rotation.x = Math.PI / 2;
+      const btn = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xfde047 })
+      );
+      btn.position.z = 0.76;
+      ballGroup.add(topHalf, botHalf, band, btn);
+      ballGroup.position.set(px, 2.35, -4.4);
+      this.stageGroup.add(ballGroup);
+      this.stageProps.trophyBalls.push(ballGroup);
+    });
 
     // Segundo plano (z = -7): muro bajo del estadio y pilastras
     const barrier = new THREE.Mesh(
@@ -1246,9 +1313,9 @@ export class ThreeArenaRenderer {
     });
   }
 
-  buildVolcano25D() {
+  buildVolcano25D(stage) {
     this.scene.background = new THREE.Color(0x240905);
-    this.scene.fog = new THREE.FogExp2(0x360d07, 0.018);
+    this.scene.fog = new THREE.FogExp2(0x360d07, 0.016);
 
     const lavaSea = new THREE.Mesh(
       new THREE.PlaneGeometry(90, 60),
@@ -1261,12 +1328,43 @@ export class ThreeArenaRenderer {
 
     const rockBridge = new THREE.Mesh(
       new THREE.BoxGeometry(17.1, 1.6, 7.5),
-      new THREE.MeshStandardMaterial({ color: 0x3f3a36, roughness: 0.85 })
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: this.getStageFloorTexture(stage),
+        roughness: 0.78,
+      })
     );
     rockBridge.position.set(0, -0.8, 0);
     this.stageGroup.add(rockBridge);
 
-    // Rocas de plano intermedio (z = -7) y volcanes lejanos (z = -20)
+    // Cráteres volcánicos con magma incandescente y cristales ígneos en los bordes
+    this.stageProps.torchFlames = this.stageProps.torchFlames || [];
+    [-10.8, 10.8].forEach((vx) => {
+      const crater = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.15, 1.55, 1.1, 10),
+        new THREE.MeshStandardMaterial({ color: 0x292524, flatShading: true })
+      );
+      crater.position.set(vx, 0.45, -4.1);
+      this.stageGroup.add(crater);
+
+      const magmaPool = new THREE.Mesh(
+        new THREE.CircleGeometry(0.95, 16),
+        new THREE.MeshBasicMaterial({ color: 0xfb923c })
+      );
+      magmaPool.rotation.x = -Math.PI / 2;
+      magmaPool.position.set(vx, 1.02, -4.1);
+      this.stageGroup.add(magmaPool);
+
+      const flame = new THREE.Mesh(
+        new THREE.ConeGeometry(0.68, 1.7, 8),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85 })
+      );
+      flame.position.set(vx, 1.85, -4.1);
+      this.stageGroup.add(flame);
+      this.stageProps.torchFlames.push(flame);
+    });
+
+    // Rocas de plano intermedio (z = -7) con vetas de lava y volcanes lejanos (z = -20)
     [-9, 0, 9].forEach((rx, i) => {
       const midRock = new THREE.Mesh(
         new THREE.ConeGeometry(3.2, 6.5 + (i % 2) * 2, 6),
@@ -1274,6 +1372,13 @@ export class ThreeArenaRenderer {
       );
       midRock.position.set(rx, 2.4, -7.5);
       this.stageGroup.add(midRock);
+
+      const lavaVein = new THREE.Mesh(
+        new THREE.BoxGeometry(0.45, 5.2, 0.45),
+        new THREE.MeshBasicMaterial({ color: 0xf97316 })
+      );
+      lavaVein.position.set(rx, 2.2, -5.8);
+      this.stageGroup.add(lavaVein);
     });
 
     [
@@ -1294,9 +1399,9 @@ export class ThreeArenaRenderer {
 
     // Brasas 3D flotando desde el volcán
     this.stageProps.embers = [];
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 28; i++) {
       const emb = new THREE.Mesh(
-        new THREE.BoxGeometry(0.14, 0.14, 0.14),
+        new THREE.BoxGeometry(0.16, 0.16, 0.16),
         new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xfde047 : 0xf97316 })
       );
       emb.position.set((Math.random() - 0.5) * 26, Math.random() * 10, -2 - Math.random() * 10);
@@ -1305,13 +1410,18 @@ export class ThreeArenaRenderer {
     }
   }
 
-  buildPowerPlant25D() {
+  buildPowerPlant25D(stage) {
     this.scene.background = new THREE.Color(0x071024);
-    this.scene.fog = new THREE.FogExp2(0x0a1631, 0.018);
+    this.scene.fog = new THREE.FogExp2(0x0a1631, 0.016);
 
     const floor = new THREE.Mesh(
       new THREE.BoxGeometry(30, 1.4, 16),
-      new THREE.MeshStandardMaterial({ color: 0x152238, metalness: 0.7, roughness: 0.25 })
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: this.getStageFloorTexture(stage),
+        metalness: 0.65,
+        roughness: 0.28,
+      })
     );
     floor.position.set(0, -0.7, -2);
     this.stageGroup.add(floor);
@@ -1319,6 +1429,30 @@ export class ThreeArenaRenderer {
     const grid = new THREE.GridHelper(36, 28, 0xfacc15, 0x0284c7);
     grid.position.y = 0.02;
     this.stageGroup.add(grid);
+
+    // Turbinas generadoras giratorias de la Central Eléctrica de Kanto
+    this.stageProps.turbines = [];
+    [-5.2, 5.2].forEach((tx) => {
+      const frame = new THREE.Mesh(
+        new THREE.TorusGeometry(1.75, 0.22, 10, 24),
+        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.2 })
+      );
+      frame.position.set(tx, 2.3, -5.8);
+      this.stageGroup.add(frame);
+
+      const rotor = new THREE.Group();
+      for (let b = 0; b < 3; b++) {
+        const blade = new THREE.Mesh(
+          new THREE.BoxGeometry(0.32, 3.0, 0.12),
+          new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+        );
+        blade.rotation.z = (b * Math.PI) / 3;
+        rotor.add(blade);
+      }
+      rotor.position.set(tx, 2.3, -5.8);
+      this.stageGroup.add(rotor);
+      this.stageProps.turbines.push(rotor);
+    });
 
     this.stageProps.teslaOrbs = [];
     [-9.5, 9.5].forEach((tx) => {
@@ -1337,6 +1471,16 @@ export class ThreeArenaRenderer {
       this.stageGroup.add(orb);
       this.stageProps.teslaOrbs.push(orb);
     });
+
+    // Arco eléctrico aéreo conectando ambas bobinas Tesla
+    const arcBar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.12, 0.12, 19.0, 8),
+      new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.72 })
+    );
+    arcBar.rotation.z = Math.PI / 2;
+    arcBar.position.set(0, 9.6, -5.5);
+    this.stageGroup.add(arcBar);
+    this.stageProps.lightningArc = arcBar;
 
     // Edificios reactores en plano lejano (z = -16)
     [-14, -4, 4, 14].forEach((bx, idx) => {
@@ -1418,10 +1562,37 @@ export class ThreeArenaRenderer {
 
     const floor = new THREE.Mesh(
       new THREE.BoxGeometry(26, 1.4, 10),
-      new THREE.MeshStandardMaterial({ color: 0x4c1d95, metalness: 0.6, roughness: 0.25 })
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: this.getStageFloorTexture(stage),
+        metalness: 0.55,
+        roughness: 0.25,
+      })
     );
     floor.position.set(0, -0.7, -0.5);
     this.stageGroup.add(floor);
+
+    // Orbes espectrales / energía psíquica flotando alrededor de la arena Distorsión
+    this.stageProps.spiritOrbs = [];
+    for (let i = 0; i < 10; i++) {
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32 + (i % 3) * 0.1, 14, 12),
+        new THREE.MeshBasicMaterial({
+          color: i % 2 === 0 ? 0xd946ef : 0x38bdf8,
+          transparent: true,
+          opacity: 0.78,
+        })
+      );
+      orb.userData = {
+        baseX: -10 + i * 2.2,
+        baseY: 1.5 + (i % 3) * 1.4,
+        baseZ: -2.2 - (i % 4) * 1.2,
+        phase: i * 0.9,
+      };
+      orb.position.set(orb.userData.baseX, orb.userData.baseY, orb.userData.baseZ);
+      this.stageGroup.add(orb);
+      this.stageProps.spiritOrbs.push(orb);
+    }
 
     this.stageProps.gyroRings = [];
     [8.5, 12.5, 16.5].forEach((rad, idx) => {
@@ -1860,6 +2031,33 @@ export class ThreeArenaRenderer {
       const charging = hs.teslaPhase === 'warn' || hs.teslaPhase === 'active';
       this.stageProps.teslaOrbs.forEach((orb) => {
         orb.material.color.setHex(charging ? 0xfde047 : 0x38bdf8);
+      });
+    }
+
+    if (this.stageProps.turbines) {
+      this.stageProps.turbines.forEach((rot, idx) => {
+        rot.rotation.z = t * (idx % 2 === 0 ? 5.5 : -5.5);
+      });
+    }
+
+    if (this.stageProps.lightningArc) {
+      const activeArc = hs.teslaPhase === 'active';
+      this.stageProps.lightningArc.material.opacity = activeArc ? 0.95 : 0.28 + Math.abs(Math.sin(t * 14)) * 0.35;
+      const sy = activeArc ? 1.8 + Math.sin(t * 45) * 0.5 : 0.7;
+      this.stageProps.lightningArc.scale.set(1, sy, sy);
+    }
+
+    if (this.stageProps.trophyBalls) {
+      this.stageProps.trophyBalls.forEach((tb, idx) => {
+        tb.rotation.y = t * (idx === 0 ? 1.1 : -1.1);
+        tb.position.y = 2.35 + Math.sin(t * 2.5 + idx) * 0.14;
+      });
+    }
+
+    if (this.stageProps.spiritOrbs) {
+      this.stageProps.spiritOrbs.forEach((orb) => {
+        orb.position.y = orb.userData.baseY + Math.sin(t * 2.2 + orb.userData.phase) * 0.55;
+        orb.position.x = orb.userData.baseX + Math.cos(t * 1.4 + orb.userData.phase) * 0.45;
       });
     }
 

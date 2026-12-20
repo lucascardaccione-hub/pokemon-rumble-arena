@@ -65,6 +65,7 @@ export class Fighter {
     this.onGround = false;
     this.crouching = false;
     this.guarding = false;
+    this.justGuardWindow = 0;
     this.jumpsLeft = this.data.maxJumps;
     this.dropThroughTimer = 0;
 
@@ -72,6 +73,8 @@ export class Fighter {
     this.comboResetTimer = 0;
     this.comboHitsDisplay = 0;
     this.comboDisplayTimer = 0;
+    this.maxCombo = 0;
+    this.totalDamageDealt = 0;
 
     this.physicalCooldown = 0;
     this.specialCooldown = 0;
@@ -497,8 +500,13 @@ export class Fighter {
       return;
     }
 
-    // 1. Cubrirse
+    // 1. Cubrirse (con ventana de Escudo Perfecto / Just-Guard en los primeros 0.20s)
     if (input.guardDown && this.attackAnimTimer <= 0) {
+      if (!this.guarding) {
+        this.justGuardWindow = 0.2;
+      } else if (this.justGuardWindow > 0) {
+        this.justGuardWindow = Math.max(0, this.justGuardWindow - dt);
+      }
       this.guarding = true;
       this.crouching = false;
       this.dashTimer = 0;
@@ -507,6 +515,7 @@ export class Fighter {
       return;
     } else {
       this.guarding = false;
+      this.justGuardWindow = 0;
     }
 
     // 2. Ultimate (disponible a 1/4 de vida)
@@ -1610,6 +1619,21 @@ export class Fighter {
       attackInfo.damage * GLOBAL_RESILIENCE * statRatio * atkMult * typeMult * defPassiveMult;
 
     if (this.guarding) {
+      if (this.justGuardWindow > 0) {
+        // ¡ESCUDO PERFECTO! (Just-Guard: 0 daño, onda dorada y retroceso al atacante)
+        this.invulnTimer = Math.max(this.invulnTimer, 0.25);
+        this.justGuardWindow = 0;
+        if (attacker && attacker !== this) {
+          const pushDir = Math.sign(attacker.x - this.x) || -this.facing;
+          attacker.vx = pushDir * 280;
+          attacker.hitstunTimer = Math.max(attacker.hitstunTimer, 0.22);
+        }
+        match.triggerHitstop(0.032);
+        match.vfx.spawnShockwave(this.x, this.centerY, 85, '#fde047', 6, 0.26);
+        match.vfx.spawnBurst(this.x, this.centerY, 14, { color: '#fde047', speedMax: 280 });
+        match.vfx.spawnText(this.x, this.y - this.height - 16, '¡ESCUDO PERFECTO!', '#fde047', 1.12);
+        return false;
+      }
       const blockedDmg = Math.max(3, Math.round(rawScaledDmg * 0.2));
       this.hp = Math.max(1, this.hp - blockedDmg);
       this.syncUltimateBar();
@@ -1620,10 +1644,15 @@ export class Fighter {
       return false;
     }
 
-    const finalDmg = Math.max(5, Math.round(rawScaledDmg));
+    const isCrit = Boolean(attackInfo.heavy && attackInfo.damage >= 115) || Math.random() < 0.1;
+    const critMult = isCrit ? 1.35 : 1.0;
+    const finalDmg = Math.max(5, Math.round(rawScaledDmg * critMult));
     this.hp = Math.max(0, this.hp - finalDmg);
     this.syncUltimateBar();
     this.hitFlash = 1.0;
+    if (attacker) {
+      attacker.totalDamageDealt = (attacker.totalDamageDealt || 0) + finalDmg;
+    }
 
     // Pasiva de Gengar: absorbe vida con Bola Sombra
     if (attacker && attacker.passiveActive && attacker.data.passive?.kind === 'drain' && category === 'special') {
@@ -1642,6 +1671,22 @@ export class Fighter {
     if (attacker) {
       attacker.comboHitsDisplay++;
       attacker.comboDisplayTimer = 1.8;
+      attacker.maxCombo = Math.max(attacker.maxCombo || 0, attacker.comboHitsDisplay);
+      const cHits = attacker.comboHitsDisplay;
+      if (cHits === 3 || cHits === 6 || cHits === 10 || cHits === 15) {
+        const hype =
+          cHits >= 15
+            ? '¡LEYENDA!'
+            : cHits >= 10
+              ? '¡IMPARABLE!'
+              : cHits >= 6
+                ? '¡BRUTAL!'
+                : '¡GENIAL!';
+        match.vfx.spawnText(attacker.x, attacker.y - attacker.height - 26, `${cHits} HITS • ${hype}`, '#fde047', 1.05);
+      }
+    }
+    if (isCrit) {
+      match.vfx.spawnText(this.x, this.y - this.height - 28, '¡CRÍTICO!', '#facc15', 1.0);
     }
 
     // Sistema de Tolerancia de 3 Golpes (Poise):

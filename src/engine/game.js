@@ -1617,6 +1617,8 @@ export class RumbleGame {
           localWon: localF ? localF.team === matchWinnerTeam : matchWinnerTeam === 0,
           localRoundsWon: localF ? this.wins[localF.team] : this.wins[0],
           localKos: localF ? localF.koCount || 0 : 0,
+          localMaxCombo: localF ? localF.maxCombo || 0 : 0,
+          localDamageDealt: localF ? Math.round(localF.totalDamageDealt || 0) : 0,
           wins: [...this.wins],
           isArcadeChampion: this.mode === 'arcade' && matchWinnerTeam === 0,
           mode: this.mode,
