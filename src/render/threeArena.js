@@ -2003,6 +2003,20 @@ export class ThreeArenaRenderer {
     const shakeX = shake.x * SCALE * 0.55;
     const shakeY = shake.y * SCALE * 0.55;
 
+    // Primer plano 3D dinámico exclusivamente durante la cinemática de presentación
+    if (match.phase === 'intro' && match.introSlot >= 0 && match.fighters[match.introSlot]) {
+      const focusF = match.fighters[match.introSlot];
+      const fx = to3DX(focusF.x);
+      const fy = to3DY(focusF.centerY);
+      const targetPos = new THREE.Vector3(fx + (focusF.facing || 1) * 2.15, Math.max(1.3, fy + 0.65), 6.2);
+      const targetLook = new THREE.Vector3(fx, Math.max(0.85, fy + 0.22), 0);
+      this.camPos.lerp(targetPos, Math.min(1, dt * 7.5));
+      this.camLook.lerp(targetLook, Math.min(1, dt * 9.0));
+      this.camera.position.set(this.camPos.x + shakeX, this.camPos.y + shakeY, this.camPos.z);
+      this.camera.lookAt(this.camLook);
+      return;
+    }
+
     let minX = Infinity;
     let maxX = -Infinity;
     let minY = Infinity;

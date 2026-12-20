@@ -53,13 +53,27 @@ class ArcadeAudio {
 
     this.musicFilter = this.ctx.createBiquadFilter();
     this.musicFilter.type = 'lowpass';
-    this.musicFilter.frequency.value = 2500;
+    this.musicFilter.frequency.value = 2700;
     this.musicFilter.Q.value = 0.75;
 
     this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = 0.1; // Volumen de fondo agradable y discreto
+    this.musicGain.gain.value = 0.11; // Volumen de fondo agradable y con cuerpo
     this.musicGain.connect(this.musicFilter);
     this.musicFilter.connect(this.masterGain);
+
+    // Eco/Reverb espacial de estadio para dar profundidad a los instrumentos musicales
+    this.musicEcho = this.ctx.createDelay(0.5);
+    this.musicEcho.delayTime.value = 0.19;
+    this.musicEchoFeedback = this.ctx.createGain();
+    this.musicEchoFeedback.gain.value = 0.24;
+    this.musicEchoWet = this.ctx.createGain();
+    this.musicEchoWet.gain.value = 0.22;
+    this.musicEcho.connect(this.musicEchoFeedback);
+    this.musicEchoFeedback.connect(this.musicEcho);
+    this.musicEcho.connect(this.musicEchoWet);
+    this.musicEchoWet.connect(this.musicFilter);
+    this.musicGain.connect(this.musicEcho);
+    this.trackIndex = 0;
   }
 
   setBattleIntensity(level = 0) {
@@ -491,34 +505,55 @@ class ArcadeAudio {
     osc.stop(now + duration + 0.03);
   }
 
+  playBellAccent(freq, duration = 0.25, vol = 0.11) {
+    if (!this.ctx || !this.musicGain) return;
+    this.playMusicVoice(freq, duration, 'sine', vol, 0.004, 0);
+    this.playMusicVoice(freq * 2, duration * 0.65, 'triangle', vol * 0.45, 0.003, 7);
+  }
+
   playFilteredLead(freq, duration, vol = 0.16, slideFrom = 0) {
     if (!this.ctx || !this.musicGain) return;
     const now = this.ctx.currentTime;
 
     const flt = this.ctx.createBiquadFilter();
     flt.type = 'lowpass';
-    flt.Q.value = 2.2;
-    flt.frequency.setValueAtTime(Math.min(5400, freq * 5.5), now);
-    flt.frequency.exponentialRampToValueAtTime(Math.max(420, freq * 2.1), now + duration);
+    flt.Q.value = 2.4;
+    flt.frequency.setValueAtTime(Math.min(5800, freq * 6.0), now);
+    flt.frequency.exponentialRampToValueAtTime(Math.max(460, freq * 2.3), now + duration);
 
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.linearRampToValueAtTime(vol, now + 0.012);
-    gain.gain.setValueAtTime(vol * 0.82, now + duration * 0.65);
+    gain.gain.setValueAtTime(vol * 0.85, now + duration * 0.68);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     flt.connect(gain);
     gain.connect(this.musicGain);
 
+    // LFO de vibrato sutil en notas sostenidas para mayor expresividad de instrumento real
+    let lfo = null;
+    let lfoGain = null;
+    if (duration >= 0.24) {
+      lfo = this.ctx.createOscillator();
+      lfo.frequency.value = 5.8;
+      lfoGain = this.ctx.createGain();
+      lfoGain.gain.value = 14;
+      lfo.connect(lfoGain);
+      lfo.start(now);
+      lfo.stop(now + duration + 0.03);
+    }
+
     [
-      { type: 'sawtooth', detune: -7, mul: 1 },
-      { type: 'square', detune: 7, mul: 1 },
+      { type: 'sawtooth', detune: -8, mul: 1 },
+      { type: 'sawtooth', detune: 8, mul: 1 },
+      { type: 'triangle', detune: 0, mul: 0.5 },
     ].forEach((cfg) => {
       const osc = this.ctx.createOscillator();
       osc.type = cfg.type;
       osc.detune.setValueAtTime(cfg.detune, now);
+      if (lfoGain) lfoGain.connect(osc.detune);
       if (slideFrom > 0) {
-        osc.frequency.setValueAtTime(Math.max(30, slideFrom), now);
+        osc.frequency.setValueAtTime(Math.max(30, slideFrom * cfg.mul), now);
         osc.frequency.exponentialRampToValueAtTime(Math.max(30, freq * cfg.mul), now + 0.045);
       } else {
         osc.frequency.setValueAtTime(Math.max(30, freq * cfg.mul), now);
@@ -614,10 +649,18 @@ class ArcadeAudio {
     }
   }
 
-  startBattleMusic() {
+  startBattleMusic(forceTrack = null) {
     this.init();
     this.stopMusic();
     if (!this.musicEnabled || !this.ctx) return;
+
+    // Alternar entre 3 Soundtracks distintos para que cada combate tenga identidad musical propia
+    const selectedTrack = forceTrack !== null ? forceTrack % 3 : this.trackIndex % 3;
+    this.trackIndex = (selectedTrack + 1) % 3;
+    // Transposición y tempo propios por Soundtrack:
+    // Track 0: Em (Torneo Liga) | Track 1: Dm rápido (Duelo Rival) | Track 2: F#m épico (Campeón Astral)
+    const trackKeyScale = selectedTrack === 1 ? 0.8909 : selectedTrack === 2 ? 1.12246 : 1.0;
+    const trackBaseMs = selectedTrack === 1 ? 100 : selectedTrack === 2 ? 106 : 112;
 
     // 24 compases con groove sincopado, guitarra/brass filtrado, cortes y estribillo explosivo
     const prog24 = [
@@ -692,7 +735,7 @@ class ArcadeAudio {
     const tick = () => {
       if (!this.musicRunning || !this.musicEnabled) return;
       const lvl = this.battleIntensity;
-      const stepMs = lvl === 2 ? 92 : lvl === 1 ? 100 : 112;
+      const stepMs = lvl === 2 ? trackBaseMs - 18 : lvl === 1 ? trackBaseMs - 10 : trackBaseMs;
 
       if (this.ctx && this.ctx.state === 'running') {
         const totalSteps = 24 * 16;
@@ -701,7 +744,11 @@ class ArcadeAudio {
         const s = idx % 16;
         const info = prog24[bar];
         const sec = info.sec;
-        const shift = lvl === 2 ? 1.1892 : lvl === 1 ? 1.12246 : 1.0;
+        const shift = trackKeyScale * (lvl === 2 ? 1.12246 : lvl === 1 ? 1.05946 : 1.0);
+
+        if (selectedTrack === 2 && (s === 0 || s === 6 || s === 12)) {
+          this.playBellAccent(info.chord[s % info.chord.length] * 2 * shift, 0.24, 0.085);
+        }
 
         // 1. Power chords sincopados (guitarra/synth rock)
         const hitChord =

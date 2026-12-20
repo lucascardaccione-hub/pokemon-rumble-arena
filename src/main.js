@@ -227,6 +227,9 @@ function handleRemoteMatchEnd(res) {
 }
 
 function showScreen(name) {
+  if (name !== 'stage') {
+    stopStagePreviewLoop();
+  }
   state.screen = name;
   Object.entries(screens).forEach(([key, el]) => {
     el.classList.toggle('active', key === name);
@@ -401,13 +404,24 @@ function buildStageGrid() {
   lobbyStageSel.innerHTML = STAGES.map((st) => `<option value="${st.id}">${st.name}</option>`).join('');
 }
 
+let stagePreviewRaf = null;
+let stagePreviewState = null;
+
+function stopStagePreviewLoop() {
+  if (stagePreviewRaf) {
+    cancelAnimationFrame(stagePreviewRaf);
+    stagePreviewRaf = null;
+  }
+  stagePreviewState = null;
+}
+
 function renderStagePreview(stageObj = null) {
   const st = stageObj || STAGES.find((s) => s.id === state.stageId) || STAGES[0];
   const badgeEl = document.getElementById('stagePreviewBadge');
   const nameEl = document.getElementById('stagePreviewName');
   const descEl = document.getElementById('stagePreviewDesc');
   const canvas = document.getElementById('stagePreviewCanvas');
-  if (!canvas) return;
+  if (!canvas || !game.renderer3D) return;
 
   if (badgeEl) {
     badgeEl.textContent = st.badge;
@@ -417,109 +431,150 @@ function renderStagePreview(stageObj = null) {
   if (nameEl) nameEl.textContent = st.name;
   if (descEl) descEl.textContent = `${st.subtitle} — ${st.hazardDesc}`;
 
-  const ctx = canvas.getContext('2d');
-  const w = canvas.width;
-  const h = canvas.height;
-  ctx.clearRect(0, 0, w, h);
+  const p1Form = progression.getCurrentForm(state.p1Id);
+  const p2Form = state.p2FormOverride || progression.getCurrentForm(state.p2Id);
 
-  // 1. Panorama de fondo del estadio
-  const panoTex = game.renderer3D?.getStagePanoramaTexture?.(st);
-  if (panoTex && panoTex.image) {
-    ctx.drawImage(panoTex.image, 0, 0, w, h * 0.72);
-  } else {
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#071330');
-    bg.addColorStop(1, '#050914');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
+  if (!stagePreviewState || stagePreviewState.stage.id !== st.id) {
+    game.renderer3D.buildStage(st);
+    const platforms = st.platforms.map((p) => ({ ...p, baseX: p.x, baseY: p.y, dx: 0 }));
+    const mockFighters = [
+      {
+        slot: 0,
+        team: 0,
+        data: p1Form,
+        isShiny: state.p1Shiny,
+        x: st.spawn1.x,
+        y: st.groundY,
+        centerY: st.groundY - p1Form.height * 0.5,
+        width: p1Form.width,
+        height: p1Form.height,
+        facing: 1,
+        actionAnim: 'idle',
+        actionAnimTime: 0,
+        isFainted: false,
+        hp: p1Form.hp,
+        maxHp: p1Form.hp,
+        guarding: false,
+        ultimateUnlocked: false,
+        ultimateUsed: false,
+        passiveActive: false,
+      },
+      {
+        slot: 1,
+        team: 1,
+        data: p2Form,
+        isShiny: state.p2Shiny,
+        x: st.spawn2.x,
+        y: st.groundY,
+        centerY: st.groundY - p2Form.height * 0.5,
+        width: p2Form.width,
+        height: p2Form.height,
+        facing: -1,
+        actionAnim: 'idle',
+        actionAnimTime: 0,
+        isFainted: false,
+        hp: p2Form.hp,
+        maxHp: p2Form.hp,
+        guarding: false,
+        ultimateUnlocked: false,
+        ultimateUsed: false,
+        passiveActive: false,
+      },
+    ];
+
+    game.renderer3D.fighterNodes.forEach((node, idx) => {
+      const mf = mockFighters[idx];
+      if (mf && node.animator) {
+        node.animator.setPokemon(mf.data.id, mf.isShiny);
+      }
+    });
+
+    stagePreviewState = {
+      stage: st,
+      lastTs: performance.now(),
+      mockMatch: {
+        stage: st,
+        phase: 'fight',
+        introSlot: -1,
+        elapsedTime: 0,
+        platforms,
+        fighters: mockFighters,
+        projectiles: [],
+        items: [],
+        crumbleMask: [],
+        crumbleWarn: [],
+        activeCutscene: null,
+        vfx: game.vfx,
+        hazardState: {
+          timer: 2.0,
+          geysers: st.hazardType === 'geysers' ? [{ x: 380, phase: 'active' }, { x: 900, phase: 'active' }] : null,
+          teslaPhase: st.hazardType === 'tesla' ? 'active' : 'idle',
+          windActive: st.hazardType === 'wind',
+          windDir: 1,
+          rocks: st.hazardType === 'rockfall' ? [{ x: 420, y: 280, phase: 'fall' }] : null,
+        },
+      },
+    };
   }
 
-  // 2. Tribunas curvas con público y cinta LED del estadio
-  ctx.fillStyle = 'rgba(10, 18, 38, 0.85)';
-  ctx.beginPath();
-  ctx.moveTo(0, h * 0.42);
-  ctx.quadraticCurveTo(w * 0.5, h * 0.56, w, h * 0.42);
-  ctx.lineTo(w, h * 0.68);
-  ctx.lineTo(0, h * 0.68);
-  ctx.closePath();
-  ctx.fill();
+  if (stagePreviewRaf) return;
 
-  ctx.strokeStyle = st.accent || '#38bdf8';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(0, h * 0.54);
-  ctx.quadraticCurveTo(w * 0.5, h * 0.66, w, h * 0.54);
-  ctx.stroke();
+  const tickPreview = (ts) => {
+    if (state.screen !== 'stage' || !stagePreviewState) {
+      stopStagePreviewLoop();
+      return;
+    }
 
-  // 3. Jumbotron central suspendido
-  ctx.fillStyle = '#090d1a';
-  ctx.strokeStyle = st.accent || '#38bdf8';
-  ctx.lineWidth = 3;
-  ctx.fillRect(w * 0.36, 18, w * 0.28, 64);
-  ctx.strokeRect(w * 0.36, 18, w * 0.28, 64);
-  ctx.fillStyle = '#fde047';
-  ctx.font = '900 13px "Segoe UI", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('POKE-BATTLEARENA', w * 0.5, 44);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '800 11px "Segoe UI", sans-serif';
-  ctx.fillText(st.name.toUpperCase(), w * 0.5, 65);
+    const dt = Math.min(0.05, Math.max(0.001, (ts - stagePreviewState.lastTs) / 1000));
+    stagePreviewState.lastTs = ts;
+    const mm = stagePreviewState.mockMatch;
+    mm.elapsedTime += dt;
 
-  // 4. Pista / Cancha elemental con Pokébola central
-  const floorTex = game.renderer3D?.getStageFloorTexture?.(st);
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(w * 0.5, h * 0.84, w * 0.44, h * 0.19, 0, 0, Math.PI * 2);
-  ctx.clip();
-  if (floorTex && floorTex.image) {
-    ctx.drawImage(floorTex.image, w * 0.06, h * 0.64, w * 0.88, h * 0.4);
-  } else {
-    ctx.fillStyle = '#1e3a5f';
-    ctx.fillRect(0, h * 0.64, w, h * 0.36);
-  }
-  ctx.restore();
+    // Simular movimiento vivo de plataformas y poses de los 2 Pokémon en el estadio 3D
+    mm.platforms.forEach((p) => {
+      if (p.moveAmpX) p.x = p.baseX + Math.sin(mm.elapsedTime * p.moveSpeed + (p.phase || 0)) * p.moveAmpX;
+      if (p.moveAmpY) p.y = p.baseY + Math.sin(mm.elapsedTime * p.moveSpeed + (p.phase || 0)) * p.moveAmpY;
+    });
 
-  ctx.strokeStyle = st.accent || '#38bdf8';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.ellipse(w * 0.5, h * 0.84, w * 0.44, h * 0.19, 0, 0, Math.PI * 2);
-  ctx.stroke();
+    const t = mm.elapsedTime;
+    mm.fighters[0].x = mm.stage.spawn1.x + Math.sin(t * 1.4) * 55;
+    mm.fighters[0].actionAnim = Math.sin(t * 2.2) > 0.65 ? 'attack1' : 'walk';
+    mm.fighters[0].actionAnimTime += dt;
 
-  // Pokébola central en perspectiva
-  ctx.save();
-  ctx.translate(w * 0.5, h * 0.84);
-  ctx.scale(1, 0.42);
-  ctx.fillStyle = st.accent || '#38bdf8';
-  ctx.beginPath();
-  ctx.arc(0, 0, 56, Math.PI, 0);
-  ctx.fill();
-  ctx.fillStyle = '#f8fafc';
-  ctx.beginPath();
-  ctx.arc(0, 0, 56, 0, Math.PI);
-  ctx.fill();
-  ctx.strokeStyle = '#090d1a';
-  ctx.lineWidth = 7;
-  ctx.beginPath();
-  ctx.moveTo(-56, 0);
-  ctx.lineTo(56, 0);
-  ctx.stroke();
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(0, 0, 14, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+    mm.fighters[1].x = mm.stage.spawn2.x - Math.sin(t * 1.4) * 55;
+    mm.fighters[1].actionAnim = Math.sin(t * 2.2) < -0.65 ? 'shoot' : 'walk';
+    mm.fighters[1].actionAnimTime += dt;
 
-  // 5. Plataformas flotantes del estadio
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-  ctx.strokeStyle = st.accent || '#38bdf8';
-  ctx.lineWidth = 2.5;
-  (st.platforms || []).forEach((p) => {
-    const px = (p.x / 1280) * w;
-    const pw = (p.w / 1280) * w;
-    const py = (p.y / 720) * h;
-    ctx.fillRect(px, py, pw, 8);
-    ctx.strokeRect(px, py, pw, 8);
-  });
+    game.renderer3D.updateAndRender(dt, mm);
+
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(game.renderer3D.canvas, 0, 0, w, h);
+
+    // Dibujar los 2 Pokémon reales en la cancha del estadio 3D
+    mm.fighters.forEach((f, idx) => {
+      const node = game.renderer3D.fighterNodes[idx];
+      if (!node || !node.animator) return;
+      const frame = node.animator.getFrameRect(f.actionAnim, f.actionAnimTime);
+      if (!frame) return;
+      const footPt = game.vfx.projectToScreen(f.x, f.y, 0, w, h);
+      const topPt = game.vfx.projectToScreen(f.x, f.y - f.height * 2.85, 0, w, h);
+      const drawSize = Math.max(42, Math.abs(footPt.y - topPt.y));
+
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.translate(footPt.x, footPt.y + drawSize * frame.anchorYRatio);
+      ctx.scale(f.facing, 1);
+      ctx.drawImage(frame.image, frame.sx, frame.sy, frame.sw, frame.sh, -drawSize / 2, -drawSize, drawSize, drawSize);
+      ctx.restore();
+    });
+
+    stagePreviewRaf = requestAnimationFrame(tickPreview);
+  };
+
+  stagePreviewRaf = requestAnimationFrame(tickPreview);
 }
 
 function openStageSelectScreen() {
@@ -535,8 +590,8 @@ function openStageSelectScreen() {
       <img src="${getGbaPortraitUrl(p2Form.id, state.p2Shiny)}" alt="${p2Form.name}" />
     `;
   }
-  renderStagePreview();
   showScreen('stage');
+  renderStagePreview();
 }
 
 function renderFighterInfoPanel(containerId, lineOrFormId, playerKey = 'p1', isShiny = false, allowEvoPick = true) {
