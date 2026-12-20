@@ -244,33 +244,63 @@ class ArcadeAudio {
         this.playNoise(0.32, 900, 0.24, 'bandpass', 0.02, 2600, 1.6);
         break;
       case 'electric':
-        this.playTone(1150, 310, 0.13, 'sawtooth', 0.24);
-        this.playTone(1580, 520, 0.11, 'triangle', 0.2, 0.03, null, 14);
-        this.playNoise(0.14, 3800, 0.24, 'bandpass', 0, 1600, 2.2);
+        // Rayo anime: chispazo inicial + ráfaga crepitante de alto voltaje + trueno seco
+        this.playNoise(0.06, 5200, 0.34, 'highpass', 0, 2200);
+        [0, 0.045, 0.095].forEach((d, i) => {
+          this.playTone(1450 - i * 180, 420 + i * 90, 0.065, 'sawtooth', 0.24, d, null, (i - 1) * 18);
+          this.playNoise(0.055, 4400, 0.26, 'bandpass', d, 1900, 2.8);
+        });
+        this.playTone(185, 58, 0.16, 'triangle', 0.22, 0.03);
         break;
       case 'fire':
-        this.playNoise(0.28, 920, 0.38, 'lowpass', 0, 280, 1.4);
-        this.playNoise(0.2, 1800, 0.2, 'bandpass', 0.02, 600, 1.8);
-        this.playTone(195, 72, 0.22, 'sawtooth', 0.22);
+        // Lanzallamas / Bola de fuego anime: ignición explosiva + chorro rugiente de llamas
+        this.playTone(240, 62, 0.16, 'sawtooth', 0.28);
+        this.playNoise(0.32, 980, 0.42, 'lowpass', 0, 240, 1.5);
+        this.playNoise(0.24, 2100, 0.26, 'bandpass', 0.025, 580, 1.9);
+        this.playNoise(0.14, 3400, 0.16, 'highpass', 0.04, 1200);
         break;
       case 'water':
-        this.playNoise(0.18, 2200, 0.25, 'bandpass', 0, 950, 2.4);
-        this.playTone(480, 920, 0.13, 'sine', 0.22);
-        this.playTone(680, 1240, 0.1, 'triangle', 0.14, 0.035);
+        // Chorros de agua / Hidrobomba anime: presión acuática + estallido de burbujas
+        this.playNoise(0.24, 2500, 0.32, 'bandpass', 0, 780, 2.6);
+        this.playTone(460, 980, 0.12, 'sine', 0.24);
+        this.playTone(720, 1380, 0.09, 'triangle', 0.16, 0.04);
+        this.playNoise(0.12, 4200, 0.18, 'highpass', 0.05, 1600);
+        break;
+      case 'grass':
+      case 'leaf':
+        // Hoja Afilada / Látigo Cepa: cortes velozes de aire + chasquido vegetal
+        this.playNoise(0.11, 3600, 0.28, 'bandpass', 0, 1300, 2.5);
+        this.playTone(980, 420, 0.08, 'triangle', 0.2);
+        this.playNoise(0.09, 4100, 0.22, 'highpass', 0.055, 1800);
+        break;
+      case 'slash':
+        // Tajo metálico / Garra anime: filo cortando el viento + timbre agudo
+        this.playNoise(0.14, 3900, 0.32, 'bandpass', 0, 950, 2.6);
+        this.playTone(1320, 560, 0.09, 'triangle', 0.22);
+        this.playTone(1960, 880, 0.07, 'sine', 0.14, 0.015);
+        break;
+      case 'punchSwing':
+        // Viento de puñetazo rápido anime
+        this.playNoise(0.1, 2200, 0.26, 'bandpass', 0, 520, 1.8);
+        this.playTone(290, 95, 0.08, 'triangle', 0.18);
         break;
       case 'psychic':
-        this.playTone(620, 1040, 0.22, 'sine', 0.24);
-        this.playTone(930, 490, 0.24, 'triangle', 0.18, 0.035, null, 10);
+        // Onda Psíquica anime: modulación resonante etérea
+        this.playTone(640, 1180, 0.22, 'sine', 0.26);
+        this.playTone(960, 480, 0.24, 'triangle', 0.2, 0.03, null, 14);
+        this.playTone(1280, 840, 0.18, 'sine', 0.14, 0.06, null, -12);
         break;
       case 'ghost':
-        this.playTone(290, 185, 0.28, 'sawtooth', 0.2, 0, null, -12);
-        this.playTone(435, 620, 0.24, 'sine', 0.2, 0.04, null, 12);
-        this.playNoise(0.22, 1100, 0.14, 'bandpass', 0, 450, 2.0);
+        // Bola Sombra: vibración espectral oscura + eco hueco
+        this.playTone(260, 155, 0.28, 'sawtooth', 0.24, 0, null, -14);
+        this.playTone(390, 620, 0.24, 'sine', 0.22, 0.04, null, 14);
+        this.playNoise(0.24, 980, 0.18, 'bandpass', 0, 380, 2.2);
         break;
       case 'aura':
-        this.playTone(320, 880, 0.22, 'sawtooth', 0.24);
-        this.playTone(480, 1180, 0.2, 'triangle', 0.18, 0.02);
-        this.playNoise(0.18, 1750, 0.22, 'bandpass', 0, 900, 1.8);
+        // Esfera Aural / Energía Ki: carga resonante + disparo concentrado
+        this.playTone(280, 880, 0.22, 'sawtooth', 0.26);
+        this.playTone(560, 1320, 0.2, 'triangle', 0.2, 0.02);
+        this.playNoise(0.2, 1950, 0.26, 'bandpass', 0, 850, 2.0);
         break;
       case 'pickup':
         this.playTone(587.33, 587.33, 0.08, 'triangle', 0.22, 0);
@@ -313,6 +343,29 @@ class ArcadeAudio {
           this.playTone(n * 0.5, n * 0.5, idx === 3 ? 0.48 : 0.14, 'sine', 0.14, idx * 0.12);
         });
         break;
+    }
+  }
+
+  // Capa elemental al impactar un ataque según su tipo (fuego, rayo, agua, planta, psíquico, etc.)
+  playElementalHit(type, isHeavy = false) {
+    this.init();
+    if (!this.sfxEnabled || !this.ctx) return;
+    const m = isHeavy ? 1.25 : 0.9;
+    if (type === 'electric') {
+      this.playTone(1380, 380, 0.09, 'sawtooth', 0.2 * m);
+      this.playNoise(0.08, 4600, 0.22 * m, 'highpass', 0, 1800);
+    } else if (type === 'fire' || type === 'dragon') {
+      this.playNoise(0.16, 1100, 0.28 * m, 'lowpass', 0, 260);
+      this.playTone(180, 55, 0.14, 'sawtooth', 0.2 * m);
+    } else if (type === 'water') {
+      this.playNoise(0.14, 2400, 0.22 * m, 'bandpass', 0, 750, 2.2);
+      this.playTone(540, 240, 0.1, 'sine', 0.18 * m);
+    } else if (type === 'grass' || type === 'bug') {
+      this.playNoise(0.1, 3600, 0.22 * m, 'bandpass', 0, 1400, 2.4);
+    } else if (type === 'psychic' || type === 'fairy') {
+      this.playTone(880, 1480, 0.12, 'sine', 0.18 * m);
+    } else if (type === 'ghost') {
+      this.playTone(320, 140, 0.16, 'sawtooth', 0.18 * m, 0, null, -12);
     }
   }
 

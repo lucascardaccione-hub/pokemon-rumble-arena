@@ -814,6 +814,11 @@ export class Fighter {
     this.state = isFinisher ? 'attack2' : 'attack1';
     this.actionAnim = '';
     this.setActionAnim(this.state);
+    if (this.data.type === 'bug' || this.data.type === 'grass' || this.data.type === 'dragon' || this.data.type === 'water') {
+      audio.play('slash');
+    } else {
+      audio.play('punchSwing');
+    }
     if (audio.playPokemonCry && (isFinisher || isCharged || Math.random() < 0.55)) {
       audio.playPokemonCry(this.data.lineId || this.data.id, isFinisher || isCharged ? 'heavy' : 'light');
     }
@@ -978,7 +983,7 @@ export class Fighter {
         life: 1.5,
       });
     } else if (id === 'venusaur') {
-      audio.play('water');
+      audio.play('grass');
       [0, 1].forEach((idx) => {
         setTimeout(() => {
           if (match.isDisposed || this.hp <= 0) return;
@@ -1117,7 +1122,7 @@ export class Fighter {
         });
       });
     } else if (id === 'scizor') {
-      audio.play('dash');
+      audio.play('slash');
       match.spawnProjectile(this, {
         kind: 'shuriken',
         category: cat,
@@ -1136,7 +1141,7 @@ export class Fighter {
         life: 1.3,
       });
     } else if (id === 'sceptile') {
-      audio.play('aura');
+      audio.play('grass');
       match.spawnProjectile(this, {
         kind: 'leaf',
         category: cat,
@@ -1690,6 +1695,9 @@ export class Fighter {
 
       const isBig = attackInfo.heavy || finalDmg >= 85 || incomingPoise >= 4;
       audio.play(isBig ? 'hitHeavy' : 'poiseBreak');
+      if (audio.playElementalHit && attackInfo.type) {
+        audio.playElementalHit(attackInfo.type, isBig);
+      }
       match.triggerHitstop(isBig ? 0.026 : 0.016);
       match.vfx.addShake(isBig ? 9 : 6, isBig ? 0.16 : 0.11);
 
