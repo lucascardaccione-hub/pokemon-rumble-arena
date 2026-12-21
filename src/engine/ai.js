@@ -8,25 +8,28 @@ export class AIController {
     this.wiggleTimer = 0;
     this.wiggleSide = 1;
     this.grabReleaseTimer = 0;
+    this.comboChainLeft = 0;
+    this.chargeHoldTimer = 0;
+    this.chargeHoldKind = null;
   }
 
   setDifficulty(difficulty) {
     this.difficulty = difficulty;
     if (difficulty === 'easy') {
-      this.reactionInterval = 0.28;
-      this.aggression = 0.42;
+      this.reactionInterval = 0.32;
+      this.aggression = 0.4;
       this.guardChance = 0.15;
-      this.wiggleInterval = 0.36;
+      this.wiggleInterval = 0.38;
     } else if (difficulty === 'hard') {
-      this.reactionInterval = 0.09;
-      this.aggression = 0.88;
-      this.guardChance = 0.52;
-      this.wiggleInterval = 0.19;
+      this.reactionInterval = 0.11;
+      this.aggression = 0.84;
+      this.guardChance = 0.5;
+      this.wiggleInterval = 0.2;
     } else {
-      this.reactionInterval = 0.16;
-      this.aggression = 0.68;
+      this.reactionInterval = 0.19;
+      this.aggression = 0.64;
       this.guardChance = 0.32;
-      this.wiggleInterval = 0.27;
+      this.wiggleInterval = 0.28;
     }
   }
 
@@ -162,13 +165,27 @@ export class AIController {
     const rivalAbsDx = Math.abs(rival.x - self.x);
     const rivalAbsDy = Math.abs(rival.centerY - self.centerY);
 
-    if (self.signatureCooldown <= 0 && rivalAbsDx < 320 && rivalAbsDy < 95 && Math.random() < this.aggression * 0.28) {
+    // Mantener ataque cargado breve si la IA inició una carga
+    if (this.chargeHoldTimer > 0 && this.chargeHoldKind) {
+      this.chargeHoldTimer -= dt;
+      if (rival.x >= self.x) out.right = rivalAbsDx > 64;
+      else out.left = rivalAbsDx > 64;
+      if (this.chargeHoldTimer > 0) {
+        if (this.chargeHoldKind === 'physical') out.physicalDown = true;
+        else out.specialDown = true;
+        return out;
+      }
+      this.chargeHoldKind = null;
+      return out;
+    }
+
+    if (self.signatureCooldown <= 0 && rivalAbsDx < 300 && rivalAbsDy < 90 && Math.random() < this.aggression * 0.24) {
       out.signatureBuffered = true;
       return out;
     }
 
-    if (rivalAbsDx < 85 && rivalAbsDy < 68) {
-      if (rival.guarding && rivalAbsDx < 58 && self.grabCooldown <= 0 && Math.random() < this.aggression * 0.35) {
+    if (rivalAbsDx < 86 && rivalAbsDy < 68) {
+      if (rival.guarding && rivalAbsDx < 60 && self.grabCooldown <= 0 && Math.random() < this.aggression * 0.36) {
         out.grabDown = true;
         out.grabBuffered = true;
         this.grabReleaseTimer = 0.72 + Math.random() * 0.45;
@@ -178,13 +195,33 @@ export class AIController {
         out.guardDown = true;
         return out;
       }
-      if (self.physicalCooldown <= 0 && Math.random() < this.aggression * 0.48) {
-        if (rival.y < self.y - 45) out.up = true;
-        out.physicalBuffered = true;
+      if (self.physicalCooldown <= 0) {
+        if (this.comboChainLeft > 0) {
+          this.comboChainLeft--;
+          out.physicalBuffered = true;
+        } else if (Math.random() < this.aggression * 0.14 && this.difficulty !== 'easy') {
+          this.chargeHoldKind = 'physical';
+          this.chargeHoldTimer = 0.42 + Math.random() * 0.26;
+          out.physicalDown = true;
+        } else if (Math.random() < this.aggression * 0.46) {
+          if (rival.y < self.y - 48) {
+            out.up = true;
+          } else {
+            this.comboChainLeft = this.difficulty === 'hard' ? 2 + Math.floor(Math.random() * 2) : 1 + Math.floor(Math.random() * 2);
+          }
+          out.physicalBuffered = true;
+        }
       }
-    } else if (rivalAbsDx >= 105 && rivalAbsDy < 90) {
-      if (self.specialCooldown <= 0 && Math.random() < this.aggression * 0.24) {
-        out.specialBuffered = true;
+    } else if (rivalAbsDx >= 110 && rivalAbsDy < 90) {
+      this.comboChainLeft = 0;
+      if (self.specialCooldown <= 0 && Math.random() < this.aggression * 0.22) {
+        if (rivalAbsDx > 210 && Math.random() < 0.22 && this.difficulty !== 'easy') {
+          this.chargeHoldKind = 'special';
+          this.chargeHoldTimer = 0.45 + Math.random() * 0.28;
+          out.specialDown = true;
+        } else {
+          out.specialBuffered = true;
+        }
       }
     }
 

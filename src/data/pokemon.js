@@ -98,10 +98,10 @@ export function getTypeMatchupSummary(primaryType, secondaryType = null) {
 function withDerivedStats(poke) {
   const s = poke.baseStats;
   const hp = Math.round(1380 + s.hp * 6.8);
-  const speed = Math.round(248 + s.spe * 1.52);
-  const atkSpeed = Number((0.46 + (s.spe / 95) * 0.66).toFixed(2));
-  const physInterval = Number(Math.max(0.24, 0.34 / atkSpeed).toFixed(3));
-  const specCooldown = Number(Math.max(0.46, (poke.moves.special.baseCd * 0.68) / (0.7 + s.spe / 260)).toFixed(2));
+  const speed = Math.round(226 + s.spe * 1.38);
+  const atkSpeed = Number((0.46 + (s.spe / 95) * 0.64).toFixed(2));
+  const physInterval = Number(Math.max(0.26, 0.36 / atkSpeed).toFixed(3));
+  const specCooldown = Number(Math.max(0.5, (poke.moves.special.baseCd * 0.72) / (0.7 + s.spe / 260)).toFixed(2));
 
   const estPhysDmg = Math.round(poke.moves.physical.power * 0.88 * (s.atk / 92));
   const estSpecDmg = Math.round(

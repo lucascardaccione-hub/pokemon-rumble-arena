@@ -488,6 +488,37 @@ export class RumbleGame {
     this.hitstopTimer = Math.max(this.hitstopTimer, duration);
   }
 
+  triggerBattleEvolutionCutscene(fighter, prevName = '', newName = '', prevSpriteId = null, fromNet = false) {
+    if (!fighter || (this.activeCutscene && this.activeCutscene.kind === 'ultHit')) return;
+    audio.play('passiveAwaken');
+    if (audio.playPokemonCry) {
+      audio.playPokemonCry(fighter.data.id, 'ult');
+    }
+    if (this.vfx.preloadHdSprites) {
+      this.vfx.preloadHdSprites([fighter]);
+    }
+    this.vfx.spawnShockwave(fighter.x, fighter.centerY, 155, '#38bdf8', 7, 0.52, true);
+    this.vfx.spawnBurst(fighter.x, fighter.centerY, 28, { color: '#fef08a', speedMax: 330 }, true);
+    this.vfx.addShake(9, 0.22);
+    this.activeCutscene = {
+      kind: 'battleEvo',
+      fighter,
+      prevName: prevName || 'Básico',
+      newName: newName || fighter.name,
+      prevSpriteId: prevSpriteId || fighter.data.id,
+      timer: 1.12,
+      maxTimer: 1.12,
+    };
+    if (!fromNet && this.netRole === 'host') {
+      this.pendingNetVfx.push({
+        t: 'csEvo',
+        slot: fighter.slot,
+        formId: fighter.data.id,
+        prevId: prevSpriteId || fighter.data.id,
+      });
+    }
+  }
+
   triggerTransformationCutscene(fighter, transformKind = 'mega', spec = null, fromNet = false) {
     if (!fighter || (this.activeCutscene && this.activeCutscene.kind === 'ultHit')) return;
     audio.play('passiveAwaken');
@@ -534,13 +565,33 @@ export class RumbleGame {
     if (audio.playPokemonCry) {
       audio.playPokemonCry(attacker.data.id, 'ult');
     }
+    const dir = defender.x >= attacker.x ? 1 : -1;
+    attacker.facing = dir;
+    defender.facing = -dir;
+    attacker.vx = 0;
+    attacker.vy = 0;
+    defender.vx = 0;
+    defender.vy = 0;
+
+    const lineId = attacker.data.lineId || attacker.data.id;
+    const isMelee =
+      attacker.data.moves?.ultimate?.style === 'melee' ||
+      ['machamp', 'blaziken', 'scizor', 'garchomp', 'metagross', 'groudon', 'rayquaza'].includes(lineId);
+
     this.activeCutscene = {
       kind: 'ultHit',
       attacker,
       defender,
       attackInfo,
-      timer: 1.65,
-      maxTimer: 1.65,
+      isMelee,
+      dir,
+      startAtkX: attacker.x,
+      startAtkY: attacker.y,
+      baseDefX: defender.x,
+      baseDefY: defender.y,
+      lastRushStep: -1,
+      timer: 1.48,
+      maxTimer: 1.48,
       impactApplied: false,
     };
     if (!fromNet && this.netRole === 'host') {
@@ -552,41 +603,131 @@ export class RumbleGame {
     if (!this.activeCutscene) return false;
     const cs = this.activeCutscene;
     cs.timer -= rawDt;
+    const prog = Math.max(0, Math.min(1, 1 - cs.timer / Math.max(0.01, cs.maxTimer)));
 
-    // Cámara lenta real (0.14x) durante la cinemática de Ultimate para que se aprecie el ataque
-    const slowDt = cs.kind === 'ultHit' ? rawDt * 0.14 : rawDt * 0.08;
+    const slowDt = cs.kind === 'ultHit' ? rawDt * 0.22 : rawDt * 0.08;
     this.elapsedTime += slowDt;
     this.updatePlatforms();
 
-    if (cs.fighter) cs.fighter.actionAnimTime += rawDt * 1.35;
-    if (cs.attacker) cs.attacker.actionAnimTime += rawDt * 1.65;
-    if (cs.defender) cs.defender.actionAnimTime += rawDt * 0.85;
+    if (cs.fighter) cs.fighter.actionAnimTime += rawDt * 1.45;
 
-    if (cs.kind === 'ultHit' && cs.impactApplied && cs.defender && this.netRole !== 'guest') {
-      cs.defender.x += cs.defender.vx * slowDt;
-      cs.defender.y += cs.defender.vy * slowDt;
-      cs.defender.x = Math.max(
-        this.stage.wallLeft + 28,
-        Math.min(this.stage.wallRight - 28, cs.defender.x)
-      );
+    // Coreografía real en el estadio desde el sprite original del Pokémon
+    if (cs.kind === 'ultHit' && cs.attacker && cs.defender) {
+      const atk = cs.attacker;
+      const def = cs.defender;
+      const dir = cs.dir || (def.x >= atk.x ? 1 : -1);
+      const clampX = (xv) => Math.max(this.stage.wallLeft + 28, Math.min(this.stage.wallRight - 28, xv));
+
+      if (prog < 0.22) {
+        // Acto 1: Preparación / Carga visible en el sprite original
+        const cFrac = prog / 0.22;
+        atk.facing = dir;
+        atk.x = clampX(cs.startAtkX - dir * 14 * Math.sin(cFrac * Math.PI * 0.5));
+        atk.setActionAnim(cs.isMelee ? 'guard' : 'shoot');
+        atk.actionAnimTime += rawDt * 1.85;
+        def.setActionAnim('idle');
+        def.actionAnimTime += rawDt * 0.8;
+      } else if (!cs.impactApplied) {
+        // Acto 2: El Pokémon ejecuta gráficamente su movimiento desde su propio sprite en la arena
+        const fProg = Math.min(1, (prog - 0.22) / 0.54);
+        if (cs.isMelee) {
+          const strikeBaseX = clampX(cs.baseDefX - dir * 50);
+          if (fProg < 0.22) {
+            const dashT = fProg / 0.22;
+            const prevX = atk.x;
+            atk.x = cs.startAtkX + (strikeBaseX - cs.startAtkX) * (1 - Math.pow(1 - dashT, 2));
+            if (Math.abs(atk.x - prevX) > 4) {
+              atk.afterimages.push({
+                x: prevX,
+                y: atk.y,
+                anim: 'attack1',
+                animTime: atk.actionAnimTime,
+                facing: dir,
+                color: atk.data.color,
+                life: 0.14,
+                maxLife: 0.14,
+              });
+              if (atk.afterimages.length > 6) atk.afterimages.shift();
+            }
+            atk.setActionAnim('attack1');
+            atk.actionAnimTime += rawDt * 3.6;
+          } else {
+            const flurryT = (fProg - 0.22) / 0.78;
+            const step = Math.min(5, Math.floor(flurryT * 6));
+            const hopOffsets = [
+              { dx: -48, dy: 0, anim: 'attack1', face: 1 },
+              { dx: -38, dy: -14, anim: 'attack2', face: 1 },
+              { dx: 44, dy: -8, anim: 'attack1', face: -1 },
+              { dx: -44, dy: -24, anim: 'attack2', face: 1 },
+              { dx: 40, dy: 0, anim: 'attack1', face: -1 },
+              { dx: -36, dy: -10, anim: 'attack2', face: 1 },
+            ];
+            const pose = hopOffsets[step];
+            atk.facing = dir * pose.face;
+            atk.x = clampX(cs.baseDefX + dir * pose.dx);
+            atk.y = cs.baseDefY + pose.dy;
+            atk.setActionAnim(pose.anim);
+            atk.actionAnimTime += rawDt * 4.2;
+            if (step !== cs.lastRushStep) {
+              cs.lastRushStep = step;
+              def.hitFlash = 0.9;
+              this.vfx.addShake(5, 0.08);
+            }
+          }
+          def.x = clampX(cs.baseDefX + Math.sin(fProg * 42) * 5);
+          def.setActionAnim('hurt');
+          def.actionAnimTime += rawDt * 1.4;
+        } else {
+          // Ataque de Rango: el sprite original se impulsa en pose de disparo lanzando el poder
+          const thrust = Math.sin(Math.min(1, fProg * 2.4) * Math.PI * 0.5);
+          atk.facing = dir;
+          atk.x = clampX(cs.startAtkX + dir * 12 * thrust);
+          atk.setActionAnim('shoot');
+          atk.actionAnimTime += rawDt * 2.7;
+          if (fProg > 0.24) {
+            def.x = clampX(cs.baseDefX + dir * fProg * 14 + Math.sin(fProg * 46) * 4);
+            def.hitFlash = 0.85;
+            def.setActionAnim('hurt');
+          }
+          def.actionAnimTime += rawDt * 1.2;
+        }
+      } else {
+        // Acto 3: Impacto final aplicado — el rival sale despedido por el estadio
+        atk.setActionAnim(cs.isMelee ? 'attack2' : 'shoot');
+        atk.actionAnimTime += rawDt * 1.2;
+        if (cs.isMelee) {
+          atk.y += (cs.baseDefY - atk.y) * Math.min(1, rawDt * 12);
+        }
+        if (this.netRole !== 'guest') {
+          const launchDt = rawDt * 0.34;
+          def.vy += 1500 * launchDt;
+          def.x = clampX(def.x + def.vx * launchDt);
+          def.y = Math.min(this.stage.groundY, def.y + def.vy * launchDt);
+        }
+        def.setActionAnim('hurt');
+      }
     }
 
-    this.vfx.update(rawDt * 0.28);
+    this.vfx.update(rawDt * 0.32);
 
-    if (cs.kind === 'ultHit' && !cs.impactApplied && cs.timer <= 0.42) {
+    if (cs.kind === 'ultHit' && !cs.impactApplied && cs.timer <= 0.36) {
       cs.impactApplied = true;
+      if (cs.isMelee && cs.attacker) {
+        cs.attacker.facing = cs.dir || 1;
+        cs.attacker.y = cs.baseDefY;
+      }
       if (this.netRole !== 'guest' && cs.defender && cs.attackInfo) {
         cs.attacker.isExecutingUltHit = true;
         this.applyAttackHit(cs.attacker, cs.defender, cs.attackInfo);
         cs.attacker.isExecutingUltHit = false;
-        this.vfx.spawnShockwave(cs.defender.x, cs.defender.centerY, 175, cs.attacker.data.color, 8, 0.42);
-        this.vfx.spawnBurst(cs.defender.x, cs.defender.centerY, 26, {
+        this.vfx.spawnShockwave(cs.defender.x, cs.defender.centerY, 155, cs.attacker.data.color, 7, 0.38);
+        this.vfx.spawnBurst(cs.defender.x, cs.defender.centerY, 22, {
           color: cs.attacker.data.color,
-          speedMax: 380,
+          speedMax: 350,
         });
-        this.vfx.addShake(14, 0.28);
+        this.vfx.addShake(12, 0.24);
       } else {
-        this.vfx.addShake(13, 0.25);
+        this.vfx.addShake(11, 0.22);
       }
     }
 
@@ -812,6 +953,10 @@ export class RumbleGame {
         tr: f.transformReady ? 1 : 0,
         tm: f.transformedMode || '',
         as: f.activeSpriteId || f.data.id,
+        fid: f.data.id,
+        mhp: f.maxHp,
+        evc: Math.round(f.battleEvoCharge || 0),
+        ibe: f.inBattleEvolved ? 1 : 0,
         vs: Math.round((f.visualScaleMult || 1) * 100) / 100,
         pz: Math.round((f.paralyzeTimer || 0) * 100) / 100,
         pzs: f.paralyzeStyle || '',
@@ -895,6 +1040,20 @@ export class RumbleGame {
         f.signatureCooldown = sf.sc || 0;
         f.transformReady = Boolean(sf.tr);
         f.transformedMode = sf.tm || null;
+        if (sf.fid && sf.fid !== f.data.id) {
+          const nextBase = getPokemonById(sf.fid);
+          if (nextBase) {
+            f.data = Fighter.buildDataForForm(nextBase, f.buildConfig);
+            f.width = nextBase.width;
+            f.height = nextBase.height;
+          }
+        }
+        if (sf.mhp) f.maxHp = sf.mhp;
+        if (sf.evc !== undefined) f.battleEvoCharge = sf.evc;
+        if (sf.ibe !== undefined) {
+          f.inBattleEvolved = Boolean(sf.ibe);
+          if (f.inBattleEvolved) f.canBattleEvolve = false;
+        }
         f.activeSpriteId = sf.as || f.data.id;
         if (sf.vs) f.visualScaleMult = sf.vs;
         f.paralyzeTimer = sf.pz || 0;
@@ -952,6 +1111,19 @@ export class RumbleGame {
           this.triggerUltHitCutscene(this.fighters[ev.a], this.fighters[ev.d], null, true);
         } else if (ev.t === 'csTrans' && this.fighters[ev.slot]) {
           this.triggerTransformationCutscene(this.fighters[ev.slot], ev.k || 'mega', null, true);
+        } else if (ev.t === 'csEvo' && this.fighters[ev.slot]) {
+          const ef = this.fighters[ev.slot];
+          const prevName = ef.name;
+          if (ev.formId && ef.data.id !== ev.formId) {
+            const nb = getPokemonById(ev.formId);
+            if (nb) {
+              ef.data = Fighter.buildDataForForm(nb, ef.buildConfig);
+              ef.activeSpriteId = nb.id;
+              ef.inBattleEvolved = true;
+              ef.canBattleEvolve = false;
+            }
+          }
+          this.triggerBattleEvolutionCutscene(ef, prevName, ef.name, ev.prevId || ef.data.id, true);
         } else if (ev.t === 'vine') {
           this.vfx.spawnVineLash(ev.x1, ev.y1, ev.x2, ev.y2, ev.col, true);
         }
@@ -1066,7 +1238,7 @@ export class RumbleGame {
       return;
     }
 
-    const BASE_COMBAT_PACE = 0.89;
+    const BASE_COMBAT_PACE = 0.78;
     if (this.slowMoTimer > 0) {
       this.slowMoTimer -= rawDt;
       this.timeScale = this.slowMoTimer > 0 ? 0.32 : BASE_COMBAT_PACE;
@@ -1544,6 +1716,7 @@ export class RumbleGame {
   updateProjectiles(dt) {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
+      if (!p) continue;
       p.age += dt;
       p.life -= dt;
       if (p.life <= 0) {
@@ -1592,6 +1765,36 @@ export class RumbleGame {
         this.projectiles.splice(i, 1);
         continue;
       }
+
+      // Choque épico de poderes en el aire cuando dos proyectiles rivales colisionan (los disparos Ultimate atraviesan proyectiles normales)
+      let clashed = false;
+      if (!p.isUltimateShot) {
+        for (let j = i - 1; j >= 0; j--) {
+          const q = this.projectiles[j];
+          if (!q || !q.owner || !p.owner || q.owner.team === p.owner.team) continue;
+          const distPQ = Math.hypot(p.x - q.x, p.y - q.y);
+          if (distPQ <= (p.radius + q.radius) * 0.86) {
+            const midX = (p.x + q.x) * 0.5;
+            const midY = (p.y + q.y) * 0.5;
+            this.vfx.spawnShockwave(midX, midY, 56, '#fde047', 4, 0.22);
+            this.vfx.spawnBurst(midX, midY, 10, { color: p.color || '#fde047', speedMax: 190 });
+            if (q.isUltimateShot || q.damage >= p.damage * 1.45) {
+              this.projectiles.splice(i, 1);
+              clashed = true;
+            } else if (p.damage >= q.damage * 1.45) {
+              this.projectiles.splice(j, 1);
+              i--;
+            } else {
+              this.projectiles.splice(i, 1);
+              this.projectiles.splice(j, 1);
+              i--;
+              clashed = true;
+            }
+            break;
+          }
+        }
+      }
+      if (clashed) continue;
 
       const enemies = this.getEnemiesOf(p.owner);
       let hitTarget = null;
@@ -1833,6 +2036,9 @@ export class RumbleGame {
       transformBadge: f.transformSpec?.badge || '🧬 MEGA',
       transformTitle: f.transformSpec?.title || 'Transformar',
       transformedMode: f.transformedMode || null,
+      canBattleEvolve: Boolean(f.canBattleEvolve && !f.inBattleEvolved && !f.isFainted),
+      inBattleEvolved: Boolean(f.inBattleEvolved),
+      battleEvoCharge: Math.round(f.battleEvoCharge || 0),
       isDelta: Boolean(f.data.isDelta),
       combo: f.comboHitsDisplay,
     };

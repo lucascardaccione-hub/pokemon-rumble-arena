@@ -2072,674 +2072,867 @@ export class VFXManager {
       return;
     }
 
-    if (cs.kind === 'ultHit' && cs.attacker) {
-      const atk = cs.attacker;
-      const def = cs.defender;
-      const atkNode = fighterNodes[atk.slot];
-      const defNode = def ? fighterNodes[def.slot] : null;
-      const dir = atk.facing || 1;
-      const col = atk.data.color || '#f97316';
-      const isMelee = atk.data.moves?.ultimate?.style === 'melee';
-      const moveName = (atk.data.moves?.ultimate?.name || 'ULTIMATE').toUpperCase();
-      const lineId = atk.data.lineId || atk.data.id;
-
-      const fadeIn = Math.min(1, prog / 0.08);
-      const fadeOut = prog > 0.88 ? Math.max(0, (1 - prog) / 0.12) : 1;
-      const alpha = fadeIn * fadeOut;
-
-      // Impact Frame auténtico de anime (50ms de inversión monocromática/dorada en el clímax exacto del impacto)
-      const isImpactFrame = prog >= 0.725 && prog <= 0.768;
+    if (cs.kind === 'battleEvo' && cs.fighter) {
+      // Evolución en Combate (+1 Fase Evolutiva para Pokémon Básicos) directamente sobre su sprite en el estadio
+      const f = cs.fighter;
+      const zOff = ((f.slot % 3) - 1) * 0.08 + (f.team === 0 ? 0.03 : -0.03);
+      const footPt = this.projectToScreen(f.x, f.y, zOff, width, height);
+      const topPt = this.projectToScreen(f.x, f.y - f.height * 2.85, zOff, width, height);
+      const dh = Math.max(68, Math.abs(footPt.y - topPt.y));
+      const cx = footPt.x;
+      const cy = footPt.y - dh * 0.45;
+      const env = prog < 0.12 ? prog / 0.12 : prog > 0.85 ? (1 - prog) / 0.15 : 1;
 
       ctx.save();
-
-      if (isImpactFrame) {
-        const impX = dir > 0 ? width * 0.73 : width * 0.27;
-        const impY = height * 0.54;
-        ctx.fillStyle = '#05070e';
-        ctx.fillRect(0, 0, width, height);
-        ctx.strokeStyle = '#ffffff';
-        ctx.fillStyle = '#ffffff';
-        for (let r = 0; r < 36; r++) {
-          const ang = (r / 36) * Math.PI * 2;
-          const inner = 35 + (r % 3) * 28;
-          const outer = 980;
-          ctx.lineWidth = r % 2 === 0 ? 11 : 4;
-          ctx.strokeStyle = r % 4 === 0 ? '#fde047' : '#ffffff';
-          ctx.beginPath();
-          ctx.moveTo(impX + Math.cos(ang) * inner, impY + Math.sin(ang) * inner);
-          ctx.lineTo(impX + Math.cos(ang) * outer, impY + Math.sin(ang) * outer);
-          ctx.stroke();
-        }
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(impX, impY, 128, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#05070e';
-        ctx.beginPath();
-        ctx.arc(impX, impY, 54, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-        return;
-      }
-
-      // 1. Atmósfera dramática que oscurece la arena conservando el estadio 3D en movimiento detrás
-      const bgGrad = ctx.createRadialGradient(width * 0.5, height * 0.52, 90, width * 0.5, height * 0.52, width * 0.75);
-      bgGrad.addColorStop(0, hexToRgba(col, 0.26 * alpha));
-      bgGrad.addColorStop(0.55, `rgba(4, 8, 22, ${0.78 * alpha})`);
-      bgGrad.addColorStop(1, `rgba(2, 4, 12, ${0.9 * alpha})`);
-      ctx.fillStyle = bgGrad;
+      const vig = ctx.createRadialGradient(cx, cy, 45, cx, cy, 520);
+      vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      vig.addColorStop(0.55, `rgba(14, 165, 233, ${0.18 * env})`);
+      vig.addColorStop(1, `rgba(4, 8, 20, ${0.52 * env})`);
+      ctx.fillStyle = vig;
       ctx.fillRect(0, 0, width, height);
 
-      // 2. Rayos radiales y líneas de velocidad hiper-dinámicas estilo Dragon Ball FighterZ
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = alpha * 0.88;
-      for (let i = 0; i < 32; i++) {
-        const yLine = 62 + ((i * 19 + Math.floor(nowT * 520)) % (height - 135));
-        const speedShift = ((nowT * 2400 + i * 167) % (width + 420)) - 210;
-        const lx = dir > 0 ? speedShift : width - speedShift;
-        const len = 150 + (i % 5) * 85;
-        ctx.strokeStyle = i % 4 === 0 ? '#ffffff' : i % 2 === 0 ? '#fde047' : col;
-        ctx.lineWidth = i % 5 === 0 ? 4.2 : 2.0;
+      // Resplandor evolutivo clásico estilo GBA/Nintendo envolviendo al sprite real
+      const flashCurve = prog < 0.55 ? Math.sin((prog / 0.55) * Math.PI * 0.5) : Math.max(0, 1 - (prog - 0.55) / 0.35);
+      if (flashCurve > 0.04) {
+        const evoGlow = ctx.createRadialGradient(cx, cy, 6, cx, cy, dh * 0.85);
+        evoGlow.addColorStop(0, `rgba(255, 255, 255, ${0.92 * flashCurve * env})`);
+        evoGlow.addColorStop(0.45, `rgba(125, 211, 252, ${0.68 * flashCurve * env})`);
+        evoGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = evoGlow;
         ctx.beginPath();
-        ctx.moveTo(lx, yLine);
-        ctx.lineTo(lx - dir * len, yLine - 5);
+        ctx.arc(cx, cy, dh * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Anillos ascendentes de energía evolutiva alrededor del cuerpo
+      for (let r = 0; r < 4; r++) {
+        const rPhase = (prog * 2.2 + r * 0.25) % 1;
+        const ry = footPt.y - 6 - rPhase * dh * 0.92;
+        const rx = (dwOr(dh) * 0.48) * (1 - rPhase * 0.28);
+        ctx.strokeStyle = r % 2 === 0 ? `rgba(254, 240, 138, ${(1 - rPhase) * 0.9 * env})` : `rgba(56, 189, 248, ${(1 - rPhase) * 0.9 * env})`;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.ellipse(cx, ry, rx, rx * 0.28, 0, 0, Math.PI * 2);
         ctx.stroke();
+      }
+      function dwOr(v) {
+        return Math.max(64, v);
+      }
+
+      // 12 esferas de luz evolutiva elevándose desde la base
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2 + prog * 5.2;
+        const rad = (prog < 0.5 ? (1 - prog * 1.4) * 95 + 18 : (prog - 0.5) * 190 + 18);
+        const mx = cx + Math.cos(ang) * rad;
+        const my = cy + Math.sin(ang) * rad * 0.72;
+        ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#fde047';
+        ctx.globalAlpha = env * 0.9;
+        ctx.beginPath();
+        ctx.arc(mx, my, 4.5, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
 
-      const chargePhase = prog < 0.28;
-      const chargeFrac = chargePhase ? prog / 0.28 : 1;
-      const fireProg = chargePhase ? 0 : Math.min(1, (prog - 0.28) / 0.58);
-
-      // 3. ACTO I (prog 0.00 -> 0.42): PANEL MANGA CUT-IN DIAGONAL CON ARTWORK HD EN ZOOM DINÁMICO
-      if (prog < 0.44) {
-        const cutEnv = prog < 0.09 ? prog / 0.09 : prog > 0.32 ? Math.max(0, (0.44 - prog) / 0.12) : 1;
-        const hdAtkImg = this.getHdSprite(atk.data, Boolean(atk.isShiny));
-        ctx.save();
-        ctx.globalAlpha = alpha * cutEnv;
-        ctx.beginPath();
-        if (dir > 0) {
-          ctx.moveTo(0, 56);
-          ctx.lineTo(width * 0.62, 56);
-          ctx.lineTo(width * 0.48, 305);
-          ctx.lineTo(0, 335);
-        } else {
-          ctx.moveTo(width, 56);
-          ctx.lineTo(width * 0.38, 56);
-          ctx.lineTo(width * 0.52, 305);
-          ctx.lineTo(width, 335);
-        }
-        ctx.closePath();
-        ctx.save();
-        ctx.clip();
-
-        const pGrad = ctx.createLinearGradient(0, 56, width * 0.6, 330);
-        pGrad.addColorStop(0, '#050816');
-        pGrad.addColorStop(0.55, hexToRgba(col, 0.82));
-        pGrad.addColorStop(1, '#fde047');
-        ctx.fillStyle = pGrad;
-        ctx.fillRect(0, 50, width, 300);
-
-        // Ráfagas diagonales dentro del panel Cut-In
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-        for (let s = 0; s < 14; s++) {
-          ctx.lineWidth = s % 2 === 0 ? 4 : 1.8;
-          ctx.beginPath();
-          const sy = 65 + s * 20;
-          ctx.moveTo(0, sy);
-          ctx.lineTo(width, sy - 38);
-          ctx.stroke();
-        }
-
-        const portX = dir > 0 ? width * (0.18 + cutEnv * 0.06) : width * (0.82 - cutEnv * 0.06);
-        const portY = 205;
-        if (hdAtkImg) {
-          const pSize = 275 * (0.92 + prog * 0.35);
-          ctx.save();
-          ctx.translate(portX, portY);
-          ctx.scale(-dir, 1);
-          ctx.drawImage(hdAtkImg, -pSize / 2, -pSize / 2, pSize, pSize);
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = 0.32 * cutEnv;
-          ctx.drawImage(hdAtkImg, -pSize / 2, -pSize / 2, pSize, pSize);
-          ctx.restore();
-        }
-        ctx.restore();
-
-        ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 4.5;
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // 4. ACTO II: COREOGRAFÍA ANIMADA EN PRIMER PLANO CON EL SPRITE GBA MULTI-FRAME REAL
-      const defBaseX = dir > 0 ? width * 0.74 : width * 0.26;
-      const defRecoil = !chargePhase ? dir * (24 + Math.pow(fireProg, 1.5) * 44) : 0;
-      const defX = defBaseX + defRecoil;
-      const defFootY = height * 0.73 - (!chargePhase ? Math.sin(fireProg * Math.PI) * 24 : 0);
-      const defTilt = !chargePhase ? dir * (0.14 + fireProg * 0.16) : 0;
-      const defSize = 224;
-
-      let atkX = dir > 0 ? width * 0.25 : width * 0.75;
-      let atkFootY = height * 0.75;
-      let atkTilt = 0;
-      let atkFacing = dir;
-      let atkAnimKey = chargePhase ? 'guard' : isMelee ? 'attack2' : 'shoot';
-      const atkSize = 285;
-
-      // Posiciones de asalto omnidireccional para Ultimates MELEE (7 golpes relámpago alrededor del rival)
-      const rushOffsets = [
-        { ox: -105, oy: 0, f: 1, tilt: 0.16, anim: 'attack1' },
-        { ox: 105, oy: -38, f: -1, tilt: -0.22, anim: 'attack2' },
-        { ox: -92, oy: -68, f: 1, tilt: 0.28, anim: 'attack1' },
-        { ox: 98, oy: 8, f: -1, tilt: -0.18, anim: 'attack2' },
-        { ox: -18, oy: -115, f: 1, tilt: 0.42, anim: 'attack2' },
-        { ox: -115, oy: -16, f: 1, tilt: -0.25, anim: 'attack1' },
-        { ox: -68, oy: -8, f: 1, tilt: 0.24, anim: 'attack2' },
-      ];
-
-      let activeRushIdx = 0;
-      if (isMelee) {
-        if (chargePhase) {
-          atkX -= dir * 32 * chargeFrac;
-          atkFootY += 8 * chargeFrac;
-          atkTilt = -dir * 0.12 * chargeFrac;
-        } else {
-          activeRushIdx = Math.min(rushOffsets.length - 1, Math.floor(fireProg * rushOffsets.length));
-          const ro = rushOffsets[activeRushIdx];
-          const subProg = (fireProg * rushOffsets.length) % 1;
-          atkX = defX + dir * ro.ox + dir * ro.f * subProg * 28;
-          atkFootY = defFootY + ro.oy;
-          atkFacing = dir * ro.f;
-          atkTilt = atkFacing * ro.tilt;
-          atkAnimKey = ro.anim;
-        }
-      } else {
-        if (chargePhase) {
-          atkX -= dir * 24 * chargeFrac;
-          atkTilt = -dir * 0.08 * chargeFrac;
-        } else {
-          atkX += dir * (34 * Math.sin(fireProg * Math.PI) - Math.sin(nowT * 48) * 6);
-          atkFootY -= 16 * Math.sin(fireProg * Math.PI);
-          atkTilt = dir * 0.1 * Math.sin(fireProg * Math.PI);
-        }
-      }
-
-      // Sello mágico elemental giratorio y aura bajo/alrededor del atacante
+      // Cartel limpio bajo el Pokémon indicando el salto de Fase Básica a Fase 1
       ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = alpha;
-      const auraCx = atkX;
-      const auraCy = atkFootY - atkSize * 0.42;
-      const bigAura = ctx.createRadialGradient(auraCx, auraCy, 14, auraCx, auraCy, 210);
-      bigAura.addColorStop(0, 'rgba(255, 255, 255, 0.86)');
-      bigAura.addColorStop(0.38, hexToRgba(col, 0.72));
-      bigAura.addColorStop(0.75, hexToRgba('#fde047', 0.3));
-      bigAura.addColorStop(1, hexToRgba(col, 0));
-      ctx.fillStyle = bigAura;
+      ctx.globalAlpha = env;
+      const boxW = 350;
+      const boxH = 54;
+      const bx = Math.max(20, Math.min(width - boxW - 20, cx - boxW * 0.5));
+      const by = Math.min(height - 92, footPt.y + 14);
+      ctx.fillStyle = 'rgba(5, 9, 20, 0.92)';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(auraCx, auraCy, 210, 0, Math.PI * 2);
+      ctx.roundRect(bx, by, boxW, boxH, 12);
       ctx.fill();
+      ctx.stroke();
 
-      // Doble anillo rúnico giratorio alrededor del atacante al canalizar
-      for (let r = 0; r < 2; r++) {
-        ctx.save();
-        ctx.translate(auraCx, atkFootY - 10);
-        ctx.scale(1, 0.32);
-        ctx.rotate(nowT * (r === 0 ? 5 : -7));
-        ctx.strokeStyle = r === 0 ? '#fde047' : col;
-        ctx.lineWidth = 4;
-        ctx.setLineDash([18, 10]);
-        ctx.beginPath();
-        ctx.arc(0, 0, 105 + r * 28, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
+      ctx.textAlign = 'center';
+      ctx.font = '900 12px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillText('🧬 ¡EVOLUCIÓN EN COMBATE (+1 FASE)!', bx + boxW * 0.5, by + 18);
+
+      ctx.font = 'italic 900 17px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(
+        `${(cs.prevName || '').toUpperCase()}  ➜  ${(cs.newName || f.name).toUpperCase()}`,
+        bx + boxW * 0.5,
+        by + 41
+      );
+      ctx.restore();
+      return;
+    }
+
+    if (cs.kind === 'ultHit' && cs.attacker) {
+      // ULTIMATE 100% GRÁFICA Y LEGIBLE EN EL ESTADIO:
+      // Sin pantalla negra ni duplicados gigantes — el Pokémon ejecuta el ataque directamente desde su sprite original en la arena.
+      const atk = cs.attacker;
+      const def = cs.defender;
+      const dir = cs.dir || atk.facing || 1;
+      const col = atk.data.color || '#f97316';
+      const lineId = atk.data.lineId || atk.data.id;
+      const effType = atk.data.isDelta ? atk.data.type : atk.data.type || 'normal';
+      const isMelee =
+        cs.isMelee !== undefined
+          ? cs.isMelee
+          : atk.data.moves?.ultimate?.style === 'melee' ||
+            ['machamp', 'blaziken', 'scizor', 'garchomp', 'metagross', 'groudon', 'rayquaza'].includes(lineId);
+      const moveName = (atk.data.moves?.ultimate?.name || 'ULTIMATE').toUpperCase();
+
+      const fadeIn = Math.min(1, prog / 0.08);
+      const fadeOut = prog > 0.9 ? Math.max(0, (1 - prog) / 0.1) : 1;
+      const alpha = fadeIn * fadeOut;
+
+      const zAtk = ((atk.slot % 3) - 1) * 0.08 + (atk.team === 0 ? 0.03 : -0.03);
+      const zDef = def ? ((def.slot % 3) - 1) * 0.08 + (def.team === 0 ? 0.03 : -0.03) : zAtk;
+
+      const atkFoot = this.projectToScreen(atk.x, atk.y, zAtk, width, height);
+      const atkCenter = this.projectToScreen(atk.x, atk.centerY, zAtk, width, height);
+      const atkMuzzle = this.projectToScreen(
+        atk.x + (atk.facing || dir) * (atk.width * 0.56),
+        atk.y - (atk.data.muzzleY || atk.height * 0.58),
+        zAtk,
+        width,
+        height
+      );
+
+      const defFoot = def
+        ? this.projectToScreen(def.x, def.y, zDef, width, height)
+        : { x: atkFoot.x + dir * 240, y: atkFoot.y };
+      const defCenter = def
+        ? this.projectToScreen(def.x, def.centerY, zDef, width, height)
+        : { x: atkCenter.x + dir * 240, y: atkCenter.y };
+
+      const chargePhase = prog < 0.22;
+      const chargeFrac = chargePhase ? prog / 0.22 : 1;
+      const fireProg = chargePhase ? 0 : Math.min(1, (prog - 0.22) / 0.62);
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      // 1. Viñeta periférica transparente en el centro para que el estadio 3D y ambos sprites originales se vean con nitidez total
+      const midScreenX = (atkCenter.x + defCenter.x) * 0.5;
+      const midScreenY = (atkCenter.y + defCenter.y) * 0.5;
+      const vig = ctx.createRadialGradient(midScreenX, midScreenY, Math.min(width, height) * 0.34, midScreenX, midScreenY, width * 0.78);
+      vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      vig.addColorStop(0.65, 'rgba(4, 8, 20, 0.14)');
+      vig.addColorStop(1, 'rgba(3, 6, 16, 0.44)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, width, height);
+
+      // 2. Anillo elemental en el suelo bajo el sprite original del atacante (sin tapar su cuerpo)
+      ctx.save();
+      ctx.translate(atkFoot.x, atkFoot.y - 3);
+      ctx.scale(1, 0.3);
+      ctx.rotate(nowT * 5 * dir);
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3.5;
+      ctx.setLineDash([14, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 56 + chargeFrac * 16, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 40 + chargeFrac * 10, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
 
-      // 5. Dibujar al Rival recibiendo la furia del ataque (con sacudida intensa y flash de impacto)
-      if (defNode && defNode.animator && def) {
-        const dFrame =
-          defNode.animator.getFrameRect(chargePhase ? 'idle' : 'hurt', nowT * 2.2) ||
-          defNode.animator.getFrameRect('idle', nowT);
-        if (dFrame) {
-          const shakeX = !chargePhase ? Math.sin(nowT * 110) * 14 : 0;
-          const shakeY = !chargePhase ? Math.cos(nowT * 96) * 10 : 0;
-          ctx.save();
-          ctx.imageSmoothingEnabled = false;
-          ctx.globalAlpha = alpha * 0.98;
-          ctx.translate(defX + shakeX, defFootY + shakeY + defSize * dFrame.anchorYRatio - defSize * 0.42);
-          ctx.rotate(defTilt);
-          ctx.scale(-dir, 1);
-          ctx.drawImage(dFrame.image, dFrame.sx, dFrame.sy, dFrame.sw, dFrame.sh, -defSize / 2, -defSize * 0.58, defSize, defSize);
-          if (!chargePhase) {
-            ctx.globalCompositeOperation = 'lighter';
-            ctx.globalAlpha = alpha * (0.45 + Math.sin(nowT * 60) * 0.28);
-            ctx.drawImage(dFrame.image, dFrame.sx, dFrame.sy, dFrame.sw, dFrame.sh, -defSize / 2, -defSize * 0.58, defSize, defSize);
-          }
-          ctx.restore();
+      // Durante los primeros 0.22s el sprite original concentra energía elemental visible en sus manos/boca
+      if (chargePhase) {
+        const focusPt = isMelee ? atkCenter : atkMuzzle;
+        for (let i = 0; i < 10; i++) {
+          const ang = (i / 10) * Math.PI * 2 + prog * 8;
+          const dist = (1 - chargeFrac) * 76 + 10;
+          const mx = focusPt.x + Math.cos(ang) * dist;
+          const my = focusPt.y + Math.sin(ang) * dist * 0.8;
+          this.drawElementalMote(ctx, effType, mx, my, 7.5, i % 2 === 0 ? '#fde047' : col, ang);
         }
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(focusPt.x, focusPt.y, Math.max(8, 54 * (1 - chargeFrac * 0.7)), 0, Math.PI * 2);
+        ctx.stroke();
       }
 
-      // 6. Dibujar al Atacante con su Sprite Multi-Frame GBA ANIMADO en vivo (+ clones fantasma en Melee Rush)
-      if (atkNode && atkNode.animator) {
-        if (isMelee && !chargePhase) {
-          // Dibujar estelas de los golpes previos del Rush Omnidireccional alrededor del rival
-          for (let g = 1; g <= 2; g++) {
-            const prevIdx = Math.max(0, activeRushIdx - g);
-            const pro = rushOffsets[prevIdx];
-            const pFrame =
-              atkNode.animator.getFrameRect(pro.anim, nowT * 3.2 + prevIdx * 0.15) ||
-              atkNode.animator.getFrameRect('attack1', nowT * 3.2);
-            if (pFrame) {
-              const gx = defX + dir * pro.ox;
-              const gy = defFootY + pro.oy;
-              ctx.save();
-              ctx.imageSmoothingEnabled = false;
-              ctx.globalCompositeOperation = 'lighter';
-              ctx.globalAlpha = alpha * (0.38 / g);
-              ctx.translate(gx, gy + atkSize * pFrame.anchorYRatio - atkSize * 0.42);
-              ctx.rotate(dir * pro.f * pro.tilt);
-              ctx.scale(dir * pro.f, 1);
-              ctx.drawImage(pFrame.image, pFrame.sx, pFrame.sy, pFrame.sw, pFrame.sh, -atkSize / 2, -atkSize * 0.58, atkSize, atkSize);
-              ctx.restore();
-            }
-          }
-        }
-
-        const liveAnimTime = chargePhase ? prog * 1.4 : (prog - 0.28) * (isMelee ? 4.8 : 2.1);
-        const frame =
-          atkNode.animator.getFrameRect(atkAnimKey, liveAnimTime) ||
-          atkNode.animator.getFrameRect('idle', nowT);
-        if (frame) {
-          ctx.save();
-          ctx.imageSmoothingEnabled = false;
-          ctx.globalAlpha = alpha;
-          ctx.translate(atkX, atkFootY + atkSize * frame.anchorYRatio - atkSize * 0.42);
-          ctx.rotate(atkTilt);
-          ctx.scale(atkFacing, 1);
-          ctx.drawImage(frame.image, frame.sx, frame.sy, frame.sw, frame.sh, -atkSize / 2, -atkSize * 0.58, atkSize, atkSize);
-
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = alpha * (chargePhase ? 0.34 : 0.46);
-          ctx.drawImage(frame.image, frame.sx, frame.sy, frame.sw, frame.sh, -atkSize / 2, -atkSize * 0.58, atkSize, atkSize);
-          ctx.restore();
-        }
-      }
-
-      // 7. ESPECTÁCULO ELEMENTAL PERSONALIZADO DE MÁXIMO DETALLE POR POKÉMON
+      // 3. EJECUCIÓN GRÁFICA Y EXPLÍCITA DEL ATAQUE DESDE EL SPRITE ORIGINAL HASTA EL RIVAL
       if (!chargePhase) {
-        const muzzleX = atkX + dir * 82;
-        const muzzleY = atkFootY - atkSize * 0.45;
-        const hitX = defX;
-        const hitY = defFootY - defSize * 0.45;
+        const sx = atkMuzzle.x;
+        const sy = atkMuzzle.y;
+        const tx = defCenter.x;
+        const ty = defCenter.y;
+        const dx = tx - sx;
+        const dy = ty - sy;
+        const angToDef = Math.atan2(dy, dx);
+        const reach = Math.min(1, fireProg * 2.3);
+        const curX = sx + dx * reach;
+        const curY = sy + dy * reach;
 
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = alpha;
+        const useCustomDelta = Boolean(atk.data.isDelta);
 
-        // Sello arcano vertical en el punto de disparo para ataques de Rango
-        if (!isMelee) {
-          ctx.save();
-          ctx.translate(muzzleX, muzzleY);
-          ctx.scale(0.42, 1);
-          ctx.rotate(nowT * 9);
-          ctx.strokeStyle = '#fde047';
-          ctx.lineWidth = 4;
-          ctx.setLineDash([14, 8]);
-          ctx.beginPath();
-          ctx.arc(0, 0, 88, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.strokeStyle = col;
-          ctx.beginPath();
-          ctx.arc(0, 0, 62, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-        }
-
-        if (lineId === 'pikachu') {
-          // Tormenta Celestial: 5 relámpagos ramificados cayendo del cielo + domo de plasma eléctrico
-          for (let b = 0; b < 5; b++) {
-            const bx = hitX + (b - 2) * 44;
-            const jit = Math.sin(nowT * 65 + b * 2.1) * 24;
-            ctx.strokeStyle = b === 2 ? '#ffffff' : b % 2 === 0 ? '#fde047' : '#38bdf8';
-            ctx.lineWidth = b === 2 ? 16 : 9;
+        if ((!useCustomDelta && lineId === 'charizard') || (!isMelee && effType === 'fire')) {
+          // 🔥 CHORRO DE FUEGO REAL DESDE LA BOCA DEL POKÉMON + 3 COLUMNAS VOLCÁNICAS DE FUEGO BAJO EL RIVAL
+          const tongues = 18;
+          for (let i = 0; i <= tongues; i++) {
+            const f = (i / tongues) * reach;
+            const px = sx + dx * f;
+            const py = sy + dy * f + Math.sin(f * 13 - nowT * 28) * (6 + f * 14);
+            const rOuter = 12 + f * 36;
+            ctx.fillStyle = i % 3 === 0 ? '#b91c1c' : '#dc2626';
             ctx.beginPath();
-            ctx.moveTo(bx - jit * 0.6, 48);
-            ctx.lineTo(bx + jit, hitY * 0.38);
-            ctx.lineTo(bx - jit * 1.1, hitY * 0.68);
-            ctx.lineTo(bx + jit * 0.5, hitY * 0.9);
-            ctx.lineTo(hitX + (b - 2) * 14, hitY + 28);
-            ctx.stroke();
-          }
-          const domeR = 70 + fireProg * 135;
-          ctx.strokeStyle = '#fde047';
-          ctx.lineWidth = 6;
-          ctx.beginPath();
-          ctx.arc(hitX, hitY + 12, domeR, Math.PI, 0);
-          ctx.stroke();
-        } else if (lineId === 'charizard' || lineId === 'blaziken') {
-          // Tornado espiral de Fuego Dragón + sello ígneo bajo el rival
-          ctx.save();
-          ctx.translate(hitX, defFootY - 6);
-          ctx.scale(1, 0.3);
-          ctx.rotate(nowT * 8);
-          ctx.strokeStyle = '#fde047';
-          ctx.lineWidth = 6;
-          ctx.beginPath();
-          ctx.arc(0, 0, 145, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-
-          for (let s = 0; s < 18; s++) {
-            const hFrac = s / 18;
-            const py = defFootY + 10 - hFrac * (390 * Math.min(1, fireProg * 1.5));
-            const swirlR = (42 + hFrac * 78) * (0.85 + Math.sin(nowT * 20 + s) * 0.15);
-            const ang = nowT * 14 + s * 0.7;
-            const px = hitX + Math.cos(ang) * swirlR;
-            const orbR = 26 + (1 - hFrac) * 22;
-            const fg = ctx.createRadialGradient(px, py, 2, px, py, orbR);
-            fg.addColorStop(0, '#ffffff');
-            fg.addColorStop(0.4, '#fde047');
-            fg.addColorStop(0.8, '#f97316');
-            fg.addColorStop(1, 'rgba(239, 68, 68, 0)');
-            ctx.fillStyle = fg;
-            ctx.beginPath();
-            ctx.arc(px, py, orbR, 0, Math.PI * 2);
+            ctx.arc(px, py, rOuter, 0, Math.PI * 2);
             ctx.fill();
           }
-        } else if (lineId === 'venusaur' || lineId === 'sceptile') {
-          // Rayo Solar colosal + Lianas Esmeralda espinosas emergiendo de la tierra + tempestad de hojas
-          const reachX = muzzleX + (hitX - muzzleX) * Math.min(1, fireProg * 2.0);
-          const reachY = muzzleY + (hitY - muzzleY) * Math.min(1, fireProg * 2.0);
-          ctx.strokeStyle = 'rgba(74, 222, 128, 0.72)';
-          ctx.lineWidth = 82;
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(muzzleX, muzzleY);
-          ctx.lineTo(reachX, reachY);
-          ctx.stroke();
-          ctx.strokeStyle = '#fef08a';
-          ctx.lineWidth = 34;
-          ctx.stroke();
+          for (let i = 0; i <= tongues; i++) {
+            const f = (i / tongues) * reach;
+            const px = sx + dx * f;
+            const py = sy + dy * f + Math.sin(f * 13 - nowT * 28) * (4 + f * 9);
+            const rMid = 8 + f * 24;
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.arc(px, py, rMid, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(px, py, rMid * 0.48, 0, Math.PI * 2);
+            ctx.fill();
+          }
 
-          for (let v = -1; v <= 1; v++) {
-            ctx.strokeStyle = v === 0 ? '#86efac' : '#22c55e';
-            ctx.lineWidth = 11;
-            ctx.beginPath();
-            ctx.moveTo(hitX + v * 75, defFootY + 24);
-            ctx.bezierCurveTo(
-              hitX + v * 125,
-              hitY + 60,
-              hitX - v * 95,
-              hitY - 40,
-              hitX + v * 28,
-              hitY - 125 * Math.min(1, fireProg * 1.6)
-            );
-            ctx.stroke();
+          if (reach >= 0.85) {
+            const pilProg = Math.min(1, (fireProg - 0.3) * 1.8);
+            [-46, 0, 46].forEach((ox, idx) => {
+              const pH = (idx === 1 ? 185 : 135) * Math.max(0.15, pilProg);
+              const pW = idx === 1 ? 34 : 24;
+              const bx = defFoot.x + ox;
+              const by = defFoot.y + 4;
+              const sway = Math.sin(nowT * 26 + idx * 2) * 10;
+
+              ctx.fillStyle = '#dc2626';
+              ctx.beginPath();
+              ctx.moveTo(bx - pW, by);
+              ctx.quadraticCurveTo(bx - pW * 0.8 + sway, by - pH * 0.55, bx + sway * 1.2, by - pH);
+              ctx.quadraticCurveTo(bx + pW * 0.8 + sway, by - pH * 0.55, bx + pW, by);
+              ctx.closePath();
+              ctx.fill();
+
+              ctx.fillStyle = '#f97316';
+              ctx.beginPath();
+              ctx.moveTo(bx - pW * 0.65, by);
+              ctx.quadraticCurveTo(bx + sway * 0.7, by - pH * 0.5, bx + sway, by - pH * 0.82);
+              ctx.quadraticCurveTo(bx + pW * 0.5 + sway * 0.7, by - pH * 0.5, bx + pW * 0.65, by);
+              ctx.closePath();
+              ctx.fill();
+
+              ctx.fillStyle = '#fef08a';
+              ctx.beginPath();
+              ctx.ellipse(bx, by - pH * 0.25, pW * 0.36, pH * 0.26, 0, 0, Math.PI * 2);
+              ctx.fill();
+            });
           }
-        } else if (lineId === 'blastoise') {
-          // Hidrocañón Doble Helicoidal + vórtice de marea impactando
-          const reachX = muzzleX + (hitX - muzzleX) * Math.min(1, fireProg * 2.0);
-          for (const streamSign of [-1, 1]) {
-            ctx.strokeStyle = streamSign > 0 ? '#38bdf8' : '#60a5fa';
-            ctx.lineWidth = 36;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            for (let step = 0; step <= 18; step++) {
-              const f = step / 18;
-              const sx = muzzleX + (reachX - muzzleX) * f;
-              const sy = muzzleY + (hitY - muzzleY) * f + Math.sin(f * 10 - nowT * 26) * 28 * streamSign;
-              if (step === 0) ctx.moveTo(sx, sy);
-              else ctx.lineTo(sx, sy);
-            }
-            ctx.stroke();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 12;
-            ctx.stroke();
-          }
-        } else if (lineId === 'greninja') {
-          // Shuriken de Agua Colosal de 6 aspas + 4 clones satélite cortando al rival
-          const travel = Math.min(1, fireProg * 1.45);
-          const sx = muzzleX + (hitX - muzzleX) * travel;
-          const sy = muzzleY + (hitY - muzzleY) * travel;
-          const drawHydroStar = (cx, cy, rad, rot, blades = 4) => {
+        } else if ((!useCustomDelta && lineId === 'blaziken') || (isMelee && effType === 'fire')) {
+          // 🔥 PATADAS ÍGNEAS Y RUEDA DE LLAMAS ENVOLVIENDO AL SPRITE ORIGINAL EN PLENO ASALTO
+          for (let k = 0; k < 3; k++) {
+            const rot = nowT * 16 * dir + k * 2.1;
             ctx.save();
-            ctx.translate(cx, cy);
+            ctx.translate(tx, ty);
             ctx.rotate(rot);
-            ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 3.5;
-            ctx.beginPath();
-            for (let k = 0; k < blades; k++) {
-              const a = (k * Math.PI * 2) / blades;
-              ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
-              ctx.lineTo(Math.cos(a + Math.PI / blades) * rad * 0.3, Math.sin(a + Math.PI / blades) * rad * 0.3);
-            }
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-            ctx.restore();
-          };
-          drawHydroStar(sx, sy, 128, nowT * 26 * dir, 6);
-          for (let c = 0; c < 4; c++) {
-            const ca = nowT * 9 + (c * Math.PI) / 2;
-            drawHydroStar(sx + Math.cos(ca) * 115, sy + Math.sin(ca) * 72, 46, -nowT * 30, 4);
-          }
-        } else if (lineId === 'gengar') {
-          // Espectro Gigante Sonriente emergiendo detrás del rival + vórtice abismal
-          const phY = hitY - 25 - Math.sin(fireProg * Math.PI) * 28;
-          const phGrad = ctx.createRadialGradient(hitX, phY, 15, hitX, phY, 185);
-          phGrad.addColorStop(0, 'rgba(88, 28, 135, 0.95)');
-          phGrad.addColorStop(0.6, 'rgba(168, 85, 247, 0.6)');
-          phGrad.addColorStop(1, 'rgba(88, 28, 135, 0)');
-          ctx.fillStyle = phGrad;
-          ctx.beginPath();
-          ctx.arc(hitX, phY, 185, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Ojos carmesí luminosos y sonrisa espectral gigante
-          ctx.fillStyle = '#f43f5e';
-          for (const side of [-1, 1]) {
-            ctx.beginPath();
-            ctx.moveTo(hitX + side * 24, phY - 22);
-            ctx.lineTo(hitX + side * 68, phY - 42);
-            ctx.lineTo(hitX + side * 52, phY - 8);
-            ctx.closePath();
-            ctx.fill();
-          }
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 5;
-          ctx.beginPath();
-          ctx.arc(hitX, phY + 6, 56, 0.15 * Math.PI, 0.85 * Math.PI);
-          ctx.stroke();
-        } else if (lineId === 'alakazam' || lineId === 'mewtwo' || lineId === 'gardevoir') {
-          // Singularidad Psíquica Cósmica + 6 lanzas orbitales colapsando sobre el rival
-          for (let r = 0; r < 4; r++) {
-            ctx.save();
-            ctx.translate(hitX, hitY);
-            ctx.rotate(nowT * (r % 2 === 0 ? 5 : -6) + r);
-            ctx.strokeStyle = r % 2 === 0 ? col : '#fde047';
-            ctx.lineWidth = 5;
-            ctx.beginPath();
-            ctx.ellipse(0, 0, 75 + r * 36, 36 + r * 18, 0, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
-          }
-          for (let l = 0; l < 6; l++) {
-            const la = (l / 6) * Math.PI * 2 + nowT * 4;
-            const dist = 190 * (1 - Math.min(0.82, fireProg * 0.9));
-            ctx.strokeStyle = l % 2 === 0 ? '#ffffff' : col;
-            ctx.lineWidth = 7;
-            ctx.beginPath();
-            ctx.moveTo(hitX + Math.cos(la) * (dist + 75), hitY + Math.sin(la) * (dist + 75));
-            ctx.lineTo(hitX + Math.cos(la) * Math.max(12, dist - 20), hitY + Math.sin(la) * Math.max(12, dist - 20));
-            ctx.stroke();
-          }
-        } else if (lineId === 'dragonite' || (!isMelee && lineId === 'garchomp')) {
-          // Lluvia de Meteoros Dracónicos ardientes cayendo en diagonal
-          for (let m = 0; m < 6; m++) {
-            const mp = ((fireProg * 1.6 + m * 0.18) % 1);
-            const mx = hitX - dir * 210 + dir * mp * 260 + (m - 2.5) * 34;
-            const my = 40 + mp * (hitY - 15);
-            ctx.strokeStyle = m % 2 === 0 ? '#38bdf8' : '#fb923c';
+            ctx.strokeStyle = '#dc2626';
             ctx.lineWidth = 18;
             ctx.lineCap = 'round';
             ctx.beginPath();
-            ctx.moveTo(mx - dir * 95, my - 110);
-            ctx.lineTo(mx, my);
+            ctx.arc(0, 0, 58 + k * 12, -0.3, Math.PI * 0.85);
             ctx.stroke();
+            ctx.strokeStyle = '#f97316';
+            ctx.lineWidth = 11;
+            ctx.stroke();
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 4.5;
+            ctx.stroke();
+            ctx.restore();
+          }
+          for (let e = 0; e < 10; e++) {
+            const ea = (e / 10) * Math.PI * 2 + nowT * 9;
+            const er = 30 + ((nowT * 140 + e * 19) % 68);
+            this.drawElementalMote(ctx, 'fire', tx + Math.cos(ea) * er, ty + Math.sin(ea) * er, 10, '#f97316', ea);
+          }
+        } else if (!useCustomDelta && lineId === 'greninja') {
+          // 💧 SHURIKEN DE AGUA GIGANTE NÍTIDO DE 4 ASPAS LANZADO DESDE EL SPRITE ORIGINAL
+          const shProg = Math.min(1, fireProg * 1.65);
+          const shX = sx + dx * shProg;
+          const shY = sy + dy * shProg;
+          const drawCrispWaterShuriken = (cx, cy, rad, rot) => {
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(rot);
+            ctx.fillStyle = 'rgba(2, 132, 199, 0.92)';
+            ctx.strokeStyle = '#e0f2fe';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            for (let b = 0; b < 4; b++) {
+              const a = (b * Math.PI) / 2;
+              const aMid = a + Math.PI / 4;
+              if (b === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+              else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+              ctx.lineTo(Math.cos(aMid) * rad * 0.28, Math.sin(aMid) * rad * 0.28);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            for (let b = 0; b < 4; b++) {
+              const a = (b * Math.PI) / 2;
+              const aMid = a + Math.PI / 4;
+              if (b === 0) ctx.moveTo(Math.cos(a) * rad * 0.72, Math.sin(a) * rad * 0.72);
+              else ctx.lineTo(Math.cos(a) * rad * 0.72, Math.sin(a) * rad * 0.72);
+              ctx.lineTo(Math.cos(aMid) * rad * 0.18, Math.sin(aMid) * rad * 0.18);
+            }
+            ctx.closePath();
+            ctx.fill();
+
             ctx.fillStyle = '#ffffff';
             ctx.beginPath();
-            ctx.arc(mx, my, 16, 0, Math.PI * 2);
+            ctx.arc(0, 0, rad * 0.16, 0, Math.PI * 2);
             ctx.fill();
-          }
-        } else if (!isMelee) {
-          // Onda Aural / Kamehameha Espiral Gigante (Lucario y demás atacantes de Rango)
-          const reachX = muzzleX + (hitX - muzzleX) * Math.min(1, fireProg * 2.1);
-          const reachY = muzzleY + (hitY - muzzleY) * Math.min(1, fireProg * 2.1);
-          const beamW = 96 + Math.sin(nowT * 50) * 16;
-
-          ctx.strokeStyle = hexToRgba(col, 0.78);
-          ctx.lineWidth = beamW;
+            ctx.restore();
+          };
+          // Estela de agua cortante detrás del shuriken
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+          ctx.lineWidth = 14;
           ctx.lineCap = 'round';
           ctx.beginPath();
-          ctx.moveTo(muzzleX, muzzleY);
-          ctx.lineTo(reachX, reachY);
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(shX, shY);
           ctx.stroke();
 
-          ctx.strokeStyle = hexToRgba('#fde047', 0.88);
-          ctx.lineWidth = beamW * 0.52;
-          ctx.stroke();
-
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = beamW * 0.25;
-          ctx.stroke();
-
-          // Hélice envolviendo el cañón de energía
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 5;
-          ctx.beginPath();
-          for (let h = 0; h <= 20; h++) {
-            const hf = h / 20;
-            const hx = muzzleX + (reachX - muzzleX) * hf;
-            const hy = muzzleY + (reachY - muzzleY) * hf + Math.sin(hf * 14 - nowT * 32) * (beamW * 0.48);
-            if (h === 0) ctx.moveTo(hx, hy);
-            else ctx.lineTo(hx, hy);
+          drawCrispWaterShuriken(shX, shY, 74, nowT * 24 * dir);
+          if (shProg >= 0.85) {
+            for (const ang of [-0.65, 0.65]) {
+              ctx.save();
+              ctx.translate(tx, ty);
+              ctx.rotate(ang);
+              ctx.strokeStyle = '#e0f2fe';
+              ctx.lineWidth = 6;
+              ctx.beginPath();
+              ctx.moveTo(-88, 0);
+              ctx.lineTo(88, 0);
+              ctx.stroke();
+              ctx.restore();
+            }
           }
+        } else if ((!useCustomDelta && (lineId === 'blastoise' || lineId === 'kyogre')) || effType === 'water') {
+          // 💧 HIDROCAÑÓN A PRESIÓN Y OLA DE MAREA CON ESPUMA BLANCA Y GOTAS DE AGUA
+          for (const streamSign of [-1, 1]) {
+            const offY = lineId === 'blastoise' ? streamSign * 11 : streamSign * 6;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = '#0369a1';
+            ctx.lineWidth = 26;
+            ctx.beginPath();
+            for (let s = 0; s <= 16; s++) {
+              const f = s / 16;
+              const wx = sx + (curX - sx) * f;
+              const wy = sy + offY + (curY - (sy + offY)) * f + Math.sin(f * 9 - nowT * 24) * 9 * streamSign;
+              if (s === 0) ctx.moveTo(wx, wy);
+              else ctx.lineTo(wx, wy);
+            }
+            ctx.stroke();
+
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 15;
+            ctx.stroke();
+
+            ctx.strokeStyle = '#e0f2fe';
+            ctx.lineWidth = 6;
+            ctx.stroke();
+          }
+
+          if (reach >= 0.85) {
+            // Cresta de ola y salpicaduras de agua real al impactar al rival
+            const splashR = 46 + Math.sin(fireProg * Math.PI) * 32;
+            ctx.fillStyle = 'rgba(14, 165, 233, 0.45)';
+            ctx.strokeStyle = '#e0f2fe';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.arc(tx, ty, splashR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            for (let d = 0; d < 12; d++) {
+              const da = (d / 12) * Math.PI * 2 + nowT * 5;
+              const dr = splashR + ((nowT * 150 + d * 17) % 45);
+              const wx = tx + Math.cos(da) * dr;
+              const wy = ty + Math.sin(da) * dr * 0.75;
+              ctx.fillStyle = d % 2 === 0 ? '#e0f2fe' : '#38bdf8';
+              ctx.beginPath();
+              ctx.arc(wx, wy, 5.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        } else if ((!useCustomDelta && (lineId === 'venusaur' || lineId === 'sceptile')) || effType === 'grass') {
+          // 🌿 RAYO SOLAR NÍTIDO + LIANAS CON HOJAS Y ESPINAS EMERGIENDO DEL SUELO ALREDEDOR DEL RIVAL
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = '#15803d';
+          ctx.lineWidth = 34;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(curX, curY);
           ctx.stroke();
-        }
 
-        if (isMelee) {
-          // Ráfaga de medias lunas gigantes cruzadas y destellos de impacto omnidireccionales
-          for (let s = -2; s <= 2; s++) {
-            const ang = s * 0.62 + activeRushIdx * 0.85;
-            const slashR = 135 + (s % 2) * 22;
+          ctx.strokeStyle = '#4ade80';
+          ctx.lineWidth = 22;
+          ctx.stroke();
+
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 10;
+          ctx.stroke();
+
+          // Hojas giratorias viajando por el rayo solar
+          for (let l = 0; l < 8; l++) {
+            const lf = ((l / 8 + nowT * 2.4) % 1) * reach;
+            const lx = sx + dx * lf;
+            const ly = sy + dy * lf + Math.sin(lf * 14 + nowT * 20 + l) * 18;
+            this.drawElementalMote(ctx, 'grass', lx, ly, 10, '#22c55e', nowT * 12 + l);
+          }
+
+          if (reach >= 0.75) {
+            const vGrow = Math.min(1, (fireProg - 0.2) * 1.9);
+            [-48, -18, 18, 48].forEach((vxOff, idx) => {
+              const baseVx = defFoot.x + vxOff;
+              const baseVy = defFoot.y + 6;
+              const topVy = baseVy - (125 + (idx % 2) * 28) * vGrow;
+              const curveX = tx + (idx < 2 ? 26 : -26);
+              ctx.strokeStyle = idx % 2 === 0 ? '#15803d' : '#22c55e';
+              ctx.lineWidth = 8;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(baseVx, baseVy);
+              ctx.quadraticCurveTo(curveX, (baseVy + topVy) * 0.5, tx + (idx - 1.5) * 18, topVy);
+              ctx.stroke();
+
+              // Hojas brotando de cada liana
+              ctx.fillStyle = '#86efac';
+              ctx.beginPath();
+              ctx.ellipse(
+                (baseVx + curveX) * 0.5,
+                (baseVy + topVy) * 0.55,
+                10,
+                5,
+                idx % 2 === 0 ? 0.5 : -0.5,
+                0,
+                Math.PI * 2
+              );
+              ctx.fill();
+            });
+          }
+        } else if ((!useCustomDelta && (lineId === 'pikachu' || lineId === 'rotom')) || effType === 'electric') {
+          // ⚡ RELÁMPAGO DIRECTO DESDE EL POKÉMON + 3 TRUENOS CELESTES CAYENDO DEL CIELO SOBRE EL RIVAL
+          const drawCrispBolt = (x1, y1, x2, y2, segs, wOuter, seed) => {
+            const pts = [];
+            for (let s = 0; s <= segs; s++) {
+              const f = s / segs;
+              const j = s === 0 || s === segs ? 0 : Math.sin(nowT * 62 + s * 2.7 + seed) * 18;
+              const perpX = -Math.sin(Math.atan2(y2 - y1, x2 - x1)) * j;
+              const perpY = Math.cos(Math.atan2(y2 - y1, x2 - x1)) * j;
+              pts.push([x1 + (x2 - x1) * f + perpX, y1 + (y2 - y1) * f + perpY]);
+            }
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'miter';
+            ctx.strokeStyle = '#eab308';
+            ctx.lineWidth = wOuter;
+            ctx.beginPath();
+            pts.forEach(([px, py], idx) => (idx === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+            ctx.stroke();
+
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = wOuter * 0.62;
+            ctx.stroke();
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = wOuter * 0.28;
+            ctx.stroke();
+          };
+
+          drawCrispBolt(sx, sy, curX, curY, 8, 16, 0);
+
+          if (reach >= 0.8) {
+            [-36, 0, 36].forEach((bxOff, bIdx) => {
+              drawCrispBolt(tx + bxOff * 1.3, 44, tx + bxOff * 0.35, defFoot.y - 8, 7, bIdx === 1 ? 20 : 12, bIdx * 3.1);
+            });
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.ellipse(defFoot.x, defFoot.y - 3, 66, 18, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        } else if ((!useCustomDelta && lineId === 'machamp') || (isMelee && effType === 'fighting')) {
+          // 👊 RÁFAGA DE PUÑOS MARCIALES GRÁFICOS GOLPEANDO AL RIVAL A BOCAJARRO + ONDA SÍSMICA
+          const drawGraphicPunch = (px, py, pScale, pDir, colFill) => {
             ctx.save();
-            ctx.translate(hitX, hitY);
-            ctx.rotate(ang);
-            ctx.fillStyle = s === 0 ? '#fde047' : col;
+            ctx.translate(px, py);
+            ctx.scale(pDir * pScale, pScale);
+            // Estela de velocidad detrás del puño
+            ctx.strokeStyle = 'rgba(254, 240, 138, 0.8)';
+            ctx.lineWidth = 4;
             ctx.beginPath();
-            ctx.moveTo(0, -slashR);
-            ctx.quadraticCurveTo(slashR + 34, 0, 0, slashR);
-            ctx.quadraticCurveTo(slashR - 10, 0, 0, -slashR);
+            ctx.moveTo(-38, -6);
+            ctx.lineTo(-14, -6);
+            ctx.moveTo(-44, 4);
+            ctx.lineTo(-14, 4);
+            ctx.stroke();
+
+            ctx.fillStyle = colFill;
+            ctx.strokeStyle = '#1c1917';
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.roundRect(-14, -13, 26, 26, 7);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#fde68a';
+            for (let n = 0; n < 4; n++) {
+              ctx.beginPath();
+              ctx.roundRect(7, -11 + n * 5.8, 9, 5.2, 2.5);
+              ctx.fill();
+              ctx.stroke();
+            }
+            ctx.restore();
+          };
+
+          for (let p = 0; p < 6; p++) {
+            const pPhase = (fireProg * 3.4 + p * 0.17) % 1;
+            const side = p % 2 === 0 ? dir : -dir;
+            const startPx = tx - side * 72;
+            const punchX = startPx + side * 66 * pPhase;
+            const punchY = ty + ((p % 3) - 1) * 22;
+            drawGraphicPunch(punchX, punchY, 1.12, side, p % 2 === 0 ? '#f59e0b' : '#ef4444');
+          }
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          ctx.ellipse(defFoot.x, defFoot.y - 2, 54 + fireProg * 42, 14 + fireProg * 10, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (!useCustomDelta && (lineId === 'scizor' || (isMelee && effType === 'bug'))) {
+          // ✂️ TIJERA X CARMESÍ Y ACERO CORTANDO EN CRUZ SOBRE EL RIVAL
+          for (const slashAng of [-0.62, 0.62]) {
+            ctx.save();
+            ctx.translate(tx, ty);
+            ctx.rotate(slashAng);
+            const bladeLen = 108 * Math.min(1, fireProg * 2.2);
+            ctx.fillStyle = '#991b1b';
+            ctx.beginPath();
+            ctx.moveTo(-bladeLen, 0);
+            ctx.quadraticCurveTo(0, -18, bladeLen, 0);
+            ctx.quadraticCurveTo(0, 18, -bladeLen, 0);
+            ctx.fill();
+
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.moveTo(-bladeLen * 0.9, 0);
+            ctx.quadraticCurveTo(0, -10, bladeLen * 0.9, 0);
+            ctx.quadraticCurveTo(0, 10, -bladeLen * 0.9, 0);
+            ctx.fill();
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.moveTo(-bladeLen * 0.85, 0);
+            ctx.lineTo(bladeLen * 0.85, 0);
+            ctx.stroke();
+            ctx.restore();
+          }
+        } else if ((!useCustomDelta && lineId === 'metagross') || (isMelee && effType === 'steel')) {
+          // ⚙️ PUÑO METEORO DE ACERO CROMADO EN X + ESQUIRLAS METÁLICAS
+          for (const ang of [-0.75, 0.75, 0, Math.PI * 0.5]) {
+            ctx.save();
+            ctx.translate(tx, ty);
+            ctx.rotate(ang);
+            const len = (ang === 0 || ang > 1 ? 68 : 96) * Math.min(1, fireProg * 2);
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 14;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-len, 0);
+            ctx.lineTo(len, 0);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 7;
+            ctx.stroke();
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+            ctx.restore();
+          }
+        } else if (
+          (!useCustomDelta && (lineId === 'garchomp' || lineId === 'groudon')) ||
+          effType === 'ground' ||
+          effType === 'rock'
+        ) {
+          // 🪨 TERREMOTO TECTÓNICO: HILERA DE ESTALAGMITAS DE ROCA 3D EMERGIENDO DEL SUELO HASTA EL RIVAL
+          const spikeOriginX = isMelee ? tx - dir * 135 : atkFoot.x + dir * 24;
+          const spikeSpan = defFoot.x + dir * 32 - spikeOriginX;
+          const totalSpikes = 6;
+          for (let s = 0; s < totalSpikes; s++) {
+            const sThreshold = (s / totalSpikes) * 0.65;
+            if (fireProg < sThreshold) continue;
+            const localGrow = Math.min(1, (fireProg - sThreshold) * 3.2);
+            const frac = (s + 1) / totalSpikes;
+            const rx = spikeOriginX + spikeSpan * frac;
+            const ry = defFoot.y + 6;
+            const rW = (16 + frac * 18) * localGrow;
+            const rH = (48 + frac * 88) * localGrow;
+            const tiltX = dir * (8 + frac * 14);
+
+            // Cara sombreada de piedra
+            ctx.fillStyle = '#451a03';
+            ctx.strokeStyle = '#1c1008';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(rx - rW, ry);
+            ctx.lineTo(rx + tiltX, ry - rH);
+            ctx.lineTo(rx + rW, ry);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Faceta iluminada ocre/lava
+            ctx.fillStyle = lineId === 'groudon' ? '#ea580c' : '#b45309';
+            ctx.beginPath();
+            ctx.moveTo(rx - rW * 0.25, ry);
+            ctx.lineTo(rx + tiltX, ry - rH);
+            ctx.lineTo(rx + rW, ry);
             ctx.closePath();
             ctx.fill();
 
-            ctx.fillStyle = '#ffffff';
+            ctx.fillStyle = '#fbbf24';
             ctx.beginPath();
-            ctx.moveTo(6, -slashR * 0.85);
-            ctx.quadraticCurveTo(slashR + 14, 0, 6, slashR * 0.85);
-            ctx.quadraticCurveTo(slashR - 2, 0, 6, -slashR * 0.85);
+            ctx.moveTo(rx + tiltX * 0.35, ry - rH * 0.45);
+            ctx.lineTo(rx + tiltX, ry - rH);
+            ctx.lineTo(rx + rW * 0.55, ry - rH * 0.3);
             ctx.closePath();
             ctx.fill();
+          }
+        } else if ((!useCustomDelta && lineId === 'gengar') || effType === 'ghost' || effType === 'dark') {
+          // 👻 SOMBRA QUE REPTA POR EL PISO DESDE EL POKÉMON + GARRAS Y FAUCES ESPECTRALES MORDIENDO AL RIVAL
+          const shadowEndX = atkFoot.x + (defFoot.x - atkFoot.x) * reach;
+          ctx.strokeStyle = 'rgba(88, 28, 135, 0.85)';
+          ctx.lineWidth = 18;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(atkFoot.x, atkFoot.y - 2);
+          ctx.quadraticCurveTo((atkFoot.x + shadowEndX) * 0.5, defFoot.y + 12, shadowEndX, defFoot.y - 2);
+          ctx.stroke();
+
+          if (reach >= 0.75) {
+            const bite = Math.sin(Math.min(1, (fireProg - 0.2) * 1.8) * Math.PI * 0.5);
+            // Garras espectrales izquierda y derecha cerrándose sobre el rival
+            for (const side of [-1, 1]) {
+              const clawX = tx + side * (78 - bite * 36);
+              ctx.fillStyle = 'rgba(59, 7, 100, 0.92)';
+              ctx.strokeStyle = '#c084fc';
+              ctx.lineWidth = 2.8;
+              ctx.beginPath();
+              ctx.moveTo(clawX + side * 26, ty + 38);
+              ctx.quadraticCurveTo(clawX + side * 34, ty - 18, clawX - side * 12, ty - 46);
+              ctx.lineTo(clawX - side * 4, ty - 16);
+              ctx.lineTo(clawX - side * 18, ty - 6);
+              ctx.lineTo(clawX - side * 4, ty + 10);
+              ctx.lineTo(clawX - side * 16, ty + 24);
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+            }
+            // Ojos carmesí brillantes sobre la sombra del rival
+            ctx.fillStyle = '#f43f5e';
+            for (const side of [-1, 1]) {
+              ctx.beginPath();
+              ctx.moveTo(tx + side * 12, ty - 34);
+              ctx.lineTo(tx + side * 36, ty - 46);
+              ctx.lineTo(tx + side * 28, ty - 26);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+        } else if (
+          (!useCustomDelta && (lineId === 'alakazam' || lineId === 'mewtwo' || lineId === 'gardevoir' || lineId === 'lugia')) ||
+          effType === 'psychic' ||
+          effType === 'fairy'
+        ) {
+          // 🔮 ONDAS TELEQUINÉTICAS DESDE EL POKÉMON + CAMPO DE GRAVEDAD Y 6 LANZAS PSÍQUICAS CLAVÁNDOSE EN EL RIVAL
+          const ringCount = 5;
+          for (let r = 1; r <= ringCount; r++) {
+            const rf = (r / ringCount) * reach;
+            const rx = sx + dx * rf;
+            const ry = sy + dy * rf;
+            ctx.save();
+            ctx.translate(rx, ry);
+            ctx.rotate(angToDef);
+            ctx.strokeStyle = r % 2 === 0 ? '#fde047' : col;
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 8, 22 + r * 5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          if (reach >= 0.75) {
+            ctx.fillStyle = hexToRgba(col, 0.22);
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.arc(tx, ty, 54, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            const collapse = Math.min(0.78, Math.max(0, (fireProg - 0.22) * 1.35));
+            for (let l = 0; l < 6; l++) {
+              const la = (l / 6) * Math.PI * 2 + nowT * 2.6;
+              const tipDist = 96 * (1 - collapse);
+              const tailDist = tipDist + 52;
+              const xTip = tx + Math.cos(la) * tipDist;
+              const yTip = ty + Math.sin(la) * tipDist;
+              const xTail = tx + Math.cos(la) * tailDist;
+              const yTail = ty + Math.sin(la) * tailDist;
+
+              ctx.strokeStyle = l % 2 === 0 ? col : '#f472b6';
+              ctx.lineWidth = 8;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(xTail, yTail);
+              ctx.lineTo(xTip, yTip);
+              ctx.stroke();
+
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = 3;
+              ctx.stroke();
+            }
+          }
+        } else if ((!useCustomDelta && (lineId === 'dragonite' || lineId === 'rayquaza')) || effType === 'dragon') {
+          // 🐉 PULSO DRACÓNICO + METEOROS ARDIENTES CAYENDO DEL CIELO SOBRE EL RIVAL
+          if (!isMelee) {
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = '#4338ca';
+            ctx.lineWidth = 28;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(curX, curY);
+            ctx.stroke();
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 14;
+            ctx.stroke();
+          }
+          for (let m = 0; m < 5; m++) {
+            const mp = (fireProg * 1.7 + m * 0.2) % 1;
+            const mx = tx - dir * 130 + dir * mp * 145 + (m - 2) * 26;
+            const my = 48 + mp * (ty - 36);
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = '#f97316';
+            ctx.lineWidth = 16;
+            ctx.beginPath();
+            ctx.moveTo(mx - dir * 68, my - 78);
+            ctx.lineTo(mx, my);
+            ctx.stroke();
+
+            ctx.fillStyle = '#78350f';
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(mx, my, 12, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        } else {
+          // ✨ ESFERA Y CAÑÓN AURAL (Lucario y demás movimientos especiales de energía)
+          // Esfera Aural concentrada en las palmas del sprite original
+          ctx.fillStyle = '#0284c7';
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = hexToRgba(col, 0.9);
+          ctx.lineWidth = 32;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(curX, curY);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#7dd3fc';
+          ctx.lineWidth = 18;
+          ctx.stroke();
+
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 8;
+          ctx.stroke();
+
+          // Anillos espirales nítidos recorriendo el cañón aural
+          for (let r = 1; r <= 4; r++) {
+            const rf = ((r / 4 + nowT * 3) % 1) * reach;
+            const rx = sx + dx * rf;
+            const ry = sy + dy * rf;
+            ctx.save();
+            ctx.translate(rx, ry);
+            ctx.rotate(angToDef);
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 6, 22, 0, 0, Math.PI * 2);
+            ctx.stroke();
             ctx.restore();
           }
         }
 
-        // Explosión y anillos de choque expansivos sobre el rival
-        for (let k = 0; k < 14; k++) {
-          const t = ((k / 14 + nowT * 3.8) % 1) * Math.min(1, fireProg * 2.0);
-          const px = isMelee
-            ? hitX + Math.cos(k * 1.1 + nowT * 10) * (35 + t * 145)
-            : muzzleX + (hitX - muzzleX) * t;
-          const py = isMelee
-            ? hitY + Math.sin(k * 1.1 + nowT * 10) * (35 + t * 115)
-            : muzzleY + (hitY - muzzleY) * t + Math.sin(t * 14 + nowT * 28 + k) * 28;
-          this.drawElementalMote(ctx, atk.data.type, px, py, 15, k % 2 === 0 ? '#fde047' : col, nowT * 14 + k);
-        }
-
-        if (fireProg > 0.2) {
-          const burstR = 65 + fireProg * 165;
-          const imp = ctx.createRadialGradient(hitX, hitY, 10, hitX, hitY, burstR);
-          imp.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
-          imp.addColorStop(0.38, hexToRgba('#fde047', 0.82));
-          imp.addColorStop(0.74, hexToRgba(col, 0.55));
-          imp.addColorStop(1, hexToRgba(col, 0));
-          ctx.fillStyle = imp;
+        // Anillo limpio de impacto sobre el rival en el clímax (sin tapar la pantalla con blanco)
+        if (prog >= 0.72) {
+          const impFrac = Math.min(1, (prog - 0.72) / 0.26);
+          const ringR = 28 + impFrac * 105;
+          ctx.strokeStyle = `rgba(254, 240, 138, ${1 - impFrac})`;
+          ctx.lineWidth = Math.max(2, 7 * (1 - impFrac));
           ctx.beginPath();
-          ctx.arc(hitX, hitY, burstR, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 5 * (1 - fireProg * 0.5);
-          ctx.beginPath();
-          ctx.arc(hitX, hitY, burstR * 0.92, 0, Math.PI * 2);
+          ctx.arc(tx, ty, ringR, 0, Math.PI * 2);
           ctx.stroke();
         }
-        ctx.restore();
       }
 
-      // 8. Barras Cinemáticas Widescreen + Tipografía Cinética Anime con Nombre y Estilo (Melee / Rango)
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = '#03050b';
-      ctx.fillRect(0, 0, width, 54);
-      ctx.fillRect(0, height - 74, width, 74);
+      // 4. Cartel compacto estilo anime en la zona superior central (debajo del reloj, sin tocar el dock inferior ni tapar la arena)
+      const moveDesc = atk.data.moves?.ultimate?.desc || '';
+      const rangeBadge = isMelee ? '⚔️ ULTIMATE MELEE' : '✨ ULTIMATE DE RANGO';
+      const badgeColor = isMelee ? '#fb923c' : '#38bdf8';
+      const pillW = 440;
+      const pillH = moveDesc ? 62 : 48;
+      const pillX = (width - pillW) * 0.5;
+      const pillY = 92;
 
+      ctx.fillStyle = 'rgba(4, 8, 20, 0.9)';
       ctx.strokeStyle = '#fde047';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.moveTo(0, 54);
-      ctx.lineTo(width, 54);
-      ctx.moveTo(0, height - 74);
-      ctx.lineTo(width, height - 74);
+      ctx.roundRect(pillX, pillY, pillW, pillH, 14);
+      ctx.fill();
       ctx.stroke();
 
-      const moveDesc = atk.data.moves?.ultimate?.desc || '';
-      const rangeBadge = isMelee ? '⚔️ ASALTO MELEE (CUERPO A CUERPO)' : '✨ CAÑÓN DE RANGO (A DISTANCIA)';
-      const badgeColor = isMelee ? '#fb923c' : '#38bdf8';
-
-      const slideIn = Math.min(1, prog / 0.14);
-      const slideOffset = (1 - slideIn) * 90 * -dir;
-      ctx.textAlign = dir > 0 ? 'left' : 'right';
-      const tx = (dir > 0 ? 44 : width - 44) + slideOffset;
-
-      ctx.font = 'italic 900 14px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.font = 'italic 900 11px "Segoe UI", system-ui, sans-serif';
       ctx.fillStyle = badgeColor;
-      ctx.fillText(`${atk.name.toUpperCase()}  •  ${rangeBadge}`, tx, height - 47);
+      ctx.fillText(`${atk.name.toUpperCase()}  •  ${rangeBadge}`, width * 0.5, pillY + 16);
 
-      ctx.font = 'italic 900 30px "Segoe UI", system-ui, sans-serif';
-      ctx.lineWidth = 6;
+      ctx.font = 'italic 900 21px "Segoe UI", system-ui, sans-serif';
+      ctx.lineWidth = 4.5;
       ctx.strokeStyle = '#050811';
-      ctx.strokeText(`★ ¡${moveName}! ★`, tx, height - 13);
+      ctx.strokeText(`★ ¡${moveName}! ★`, width * 0.5, pillY + 38);
       ctx.fillStyle = '#fde047';
-      ctx.fillText(`★ ¡${moveName}! ★`, tx, height - 13);
+      ctx.fillText(`★ ¡${moveName}! ★`, width * 0.5, pillY + 38);
 
       if (moveDesc) {
-        ctx.textAlign = dir > 0 ? 'right' : 'left';
-        ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
-        ctx.fillStyle = '#e2e8f0';
-        ctx.fillText(moveDesc, dir > 0 ? width - 44 : 44, height - 25);
-      }
-      ctx.restore();
-
-      // Destello climático blanco-dorado tras el Impact Frame
-      if (prog > 0.77) {
-        const flashA = Math.sin(((prog - 0.77) / 0.23) * Math.PI) * 0.55;
-        ctx.fillStyle = `rgba(254, 249, 195, ${Math.max(0, flashA)})`;
-        ctx.fillRect(0, 0, width, height);
+        ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText(moveDesc, width * 0.5, pillY + 54);
       }
 
       ctx.restore();

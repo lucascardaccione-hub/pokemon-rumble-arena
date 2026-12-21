@@ -34,8 +34,8 @@ export const SHOP_PRICES = {
   pokemon: 240,
   shiny: 180,
   delta: 220,
-  tm: 120,
-  signatureMoves: 90,
+  tm: 1800,
+  signatureMoves: 850,
 };
 
 function randomInt(maxExclusive) {
@@ -327,8 +327,9 @@ class DailyAndEvolutionProgression {
     if (this.buildsData.unlockedTms.includes(tm.id)) {
       return { ok: false, msg: 'Ya posees esta MT.' };
     }
-    if (!this.spendCoins(SHOP_PRICES.tm)) {
-      return { ok: false, msg: `Necesitas ${SHOP_PRICES.tm} 🪙 Monedas Arcade.` };
+    const cost = tm.price || SHOP_PRICES.tm;
+    if (!this.spendCoins(cost)) {
+      return { ok: false, msg: `Necesitas ${cost} 🪙 Monedas Arcade para esta MT de élite.` };
     }
     this.buildsData.unlockedTms.push(tm.id);
     this.saveBuildsData();
@@ -341,13 +342,13 @@ class DailyAndEvolutionProgression {
       return { ok: false, msg: 'Primero debes desbloquear a este Pokémon.' };
     }
     const entry = this.ensureEvoEntry(line.lineId);
-    if (entry.battles >= 6) {
+    if (entry.battles >= 18) {
       return { ok: false, msg: 'Ya desbloqueaste todos sus ataques propios.' };
     }
     if (!this.spendCoins(SHOP_PRICES.signatureMoves)) {
       return { ok: false, msg: `Necesitas ${SHOP_PRICES.signatureMoves} 🪙 Monedas Arcade.` };
     }
-    entry.battles = 6;
+    entry.battles = 18;
     this.saveEvoProgress();
     return { ok: true, msg: `¡Desbloqueaste todos los ataques de ${this.getCurrentForm(line.lineId).name}!` };
   }
@@ -369,7 +370,7 @@ class DailyAndEvolutionProgression {
     const entry = this.ensureEvoEntry(line.lineId);
     const maxThresh = line.xpThresholds[line.xpThresholds.length - 1] || 0;
     entry.xp = Math.max(entry.xp, maxThresh);
-    entry.battles = Math.max(entry.battles, 6);
+    entry.battles = Math.max(entry.battles, 18);
     if (stageIdx >= 0) {
       entry.selectedStage = stageIdx;
     }
@@ -386,7 +387,7 @@ class DailyAndEvolutionProgression {
       const entry = this.ensureEvoEntry(line.lineId);
       const maxThresh = line.xpThresholds[line.xpThresholds.length - 1] || 0;
       entry.xp = Math.max(entry.xp, maxThresh);
-      entry.battles = Math.max(entry.battles, 6);
+      entry.battles = Math.max(entry.battles, 18);
       this.buildsData.shinyLines[line.lineId] = true;
       if (!this.buildsData.deltaLines[line.lineId]) {
         this.buildsData.deltaLines[line.lineId] = rollRandomDeltaTypeForPokemon(line.basicForm);
@@ -813,7 +814,10 @@ class DailyAndEvolutionProgression {
     };
   }
 
-  recordBattleExperience(lineOrFormId, { won = false, roundsWon = 0, kos = 0, wildShinySeen = false } = {}) {
+  recordBattleExperience(
+    lineOrFormId,
+    { won = false, roundsWon = 0, kos = 0, wildShinySeen = false, isBossWin = false } = {}
+  ) {
     const line = getLineById(lineOrFormId);
     const entry = this.ensureEvoEntry(line.lineId);
     const prevMaxStage = this.getMaxUnlockedStage(line.lineId);
@@ -835,10 +839,11 @@ class DailyAndEvolutionProgression {
       (m) => prevBattles < m.reqBattles && entry.battles >= m.reqBattles
     );
 
-    // 2. Drop aleatorio de Máquina Técnica (MT) jugando combates (100% al ganar, 60% al jugar)
+    // 2. Drop MUY RARO de Máquina Técnica (MT): 0% al perder, ~4% en victoria normal y ~11% al derrotar Jefe Legendario
     let unlockedTm = null;
     const missingTms = TM_CATALOG.filter((tm) => !this.buildsData.unlockedTms.includes(tm.id));
-    if (missingTms.length > 0 && (won || randomFloat() < 0.6)) {
+    const tmDropChance = isBossWin ? 0.11 : 0.04;
+    if (missingTms.length > 0 && won && randomFloat() < tmDropChance) {
       unlockedTm = missingTms[randomInt(missingTms.length)];
       this.buildsData.unlockedTms.push(unlockedTm.id);
     }

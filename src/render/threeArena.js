@@ -2315,28 +2315,41 @@ export class ThreeArenaRenderer {
         this.camera.lookAt(this.camLook);
         return;
       }
+      if (cs.kind === 'battleEvo' && cs.fighter) {
+        const fx = to3DX(cs.fighter.x);
+        const fy = to3DY(cs.fighter.centerY);
+        const targetPos = new THREE.Vector3(fx + (cs.fighter.facing || 1) * 1.4, Math.max(1.35, fy + 0.55), 7.4);
+        const targetLook = new THREE.Vector3(fx, Math.max(0.88, fy + 0.24), 0);
+        this.camPos.lerp(targetPos, Math.min(1, dt * 11));
+        this.camLook.lerp(targetLook, Math.min(1, dt * 13));
+        this.camera.position.set(this.camPos.x + shakeX, this.camPos.y + shakeY, this.camPos.z);
+        this.camera.lookAt(this.camLook);
+        return;
+      }
       if (cs.kind === 'ultReady' && cs.fighter) {
         const fx = to3DX(cs.fighter.x);
         const fy = to3DY(cs.fighter.centerY);
         const targetPos = new THREE.Vector3(fx, Math.max(1.4, fy + 0.5), 9.4);
-        const targetLook = new THREE.Vector3(fx, Math.max(0.9, fy + 0.2), 0);
+        this.camLook.lerp(new THREE.Vector3(fx, Math.max(0.9, fy + 0.2), 0), Math.min(1, dt * 12));
         this.camPos.lerp(targetPos, Math.min(1, dt * 10));
-        this.camLook.lerp(targetLook, Math.min(1, dt * 12));
         this.camera.position.set(this.camPos.x + shakeX, this.camPos.y + shakeY, this.camPos.z);
         this.camera.lookAt(this.camLook);
         return;
       }
       if (cs.kind === 'ultHit' && cs.attacker) {
+        // Encuadre 2.5D en vivo dentro del estadio que mantiene SIEMPRE visibles los sprites originales del atacante y del rival
         const atkX = to3DX(cs.attacker.x);
         const atkY = to3DY(cs.attacker.centerY);
         const defX = cs.defender ? to3DX(cs.defender.x) : atkX + (cs.attacker.facing || 1) * 3;
         const defY = cs.defender ? to3DY(cs.defender.centerY) : atkY;
-        const sweep = prog < 0.32 ? 0 : Math.min(1, (prog - 0.32) / 0.45);
-        const focusX = THREE.MathUtils.lerp(atkX, (atkX + defX) * 0.5, sweep);
-        const focusY = THREE.MathUtils.lerp(atkY, (atkY + defY) * 0.5, sweep);
-        const zoomZ = prog < 0.32 ? 8.6 : prog < 0.75 ? 10.2 : 11.4;
-        this.camPos.lerp(new THREE.Vector3(focusX, Math.max(1.5, focusY + 0.55), zoomZ), Math.min(1, dt * 9));
-        this.camLook.lerp(new THREE.Vector3(focusX, Math.max(1.0, focusY + 0.2), 0), Math.min(1, dt * 11));
+        const sepX = Math.abs(defX - atkX);
+        const sepY = Math.abs(defY - atkY);
+        const biasToAtk = prog < 0.22 ? 0.34 : 0.5;
+        const focusX = THREE.MathUtils.clamp(THREE.MathUtils.lerp(atkX, defX, biasToAtk), -6.2, 6.2);
+        const focusY = THREE.MathUtils.clamp(THREE.MathUtils.lerp(atkY, defY, biasToAtk), 1.3, 5.4);
+        const zoomZ = THREE.MathUtils.clamp(9.2 + sepX * 0.72 + sepY * 0.4, 9.6, 17.2);
+        this.camPos.lerp(new THREE.Vector3(focusX, Math.max(1.5, focusY + 0.55), zoomZ), Math.min(1, dt * 10));
+        this.camLook.lerp(new THREE.Vector3(focusX, Math.max(0.95, focusY + 0.18), 0), Math.min(1, dt * 12));
         this.camera.position.set(this.camPos.x + shakeX, this.camPos.y + shakeY, this.camPos.z);
         this.camera.lookAt(this.camLook);
         return;

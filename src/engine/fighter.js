@@ -3,7 +3,7 @@
 // - Empuje real en ataques de alcance (Z)
 // - Estado de derrota (faint) + resurrección iluminada al volver el alma fantasmita en el siguiente round.
 
-import { getTypeMultiplier } from '../data/pokemon.js';
+import { getPokemonById, getTypeMultiplier } from '../data/pokemon.js';
 import { isFighterImmuneToStage } from '../data/stages.js';
 import {
   SIGNATURE_COOLDOWN_SECONDS,
@@ -18,8 +18,7 @@ const BASE_GRAVITY = 1850;
 const GLOBAL_RESILIENCE = 0.88; // hace los combates más tácticos y duraderos
 
 export class Fighter {
-  constructor(pokemonData, slotIndex, spawn, facing = 1, isBoss = false, isShiny = false, extra = {}) {
-    const build = extra.buildConfig || null;
+  static buildDataForForm(pokemonData, build = null) {
     const clonedMoves = {
       physical: { ...pokemonData.moves.physical },
       special: { ...pokemonData.moves.special },
@@ -60,6 +59,14 @@ export class Fighter {
         customMove: sm,
       };
     }
+    return clonedData;
+  }
+
+  constructor(pokemonData, slotIndex, spawn, facing = 1, isBoss = false, isShiny = false, extra = {}) {
+    const build = extra.buildConfig || null;
+    this.buildConfig = build;
+    this.initialBasicData = pokemonData;
+    const clonedData = Fighter.buildDataForForm(pokemonData, build);
 
     this.data = clonedData;
     this.slot = slotIndex;
@@ -111,7 +118,16 @@ export class Fighter {
             : isBoss
               ? 1.16 * this.bossPowerScale
               : 1;
+    this.raidHpMult = raidHpMult;
     this.maxHp = Math.round(pokemonData.hp * raidHpMult);
+
+    // Evolución en Combate: EXCLUSIVA para Pokémon que inician en Fase Básica (evoStage === 0) y hasta +1 fase evolutiva máximo
+    this.startedAsBasic = !isBoss && (pokemonData.evoStage || 0) === 0 && Boolean(pokemonData.nextEvoId);
+    this.canBattleEvolve = this.startedAsBasic;
+    this.inBattleEvolved = false;
+    this.battleEvoCharge = 0;
+    this.activeMeleeSwing = null;
+
     this.resetForRound(spawn, facing, false);
   }
 
@@ -220,6 +236,7 @@ export class Fighter {
     this.chargeKind = null;
     this.chargeTime = 0;
     this.chargeRatio = 0;
+    this.activeMeleeSwing = null;
 
     // Tolerancia de golpes (Poise / Super-armadura): tanquea hasta 3 golpes normales sin ser empujado ni cortar carga
     this.poiseHits = 0;
@@ -270,6 +287,7 @@ export class Fighter {
     this.chargeKind = null;
     this.chargeTime = 0;
     this.chargeRatio = 0;
+    this.activeMeleeSwing = null;
     this.guarding = false;
     this.crouching = false;
     this.attackAnimTimer = 0;
@@ -543,6 +561,7 @@ export class Fighter {
     this.syncUltimateBar();
     this.checkPassiveActivation(match);
     this.checkUltimateAwakening(match);
+    this.checkBattleEvolution(dt, match);
 
     if (this.physicalCooldown > 0) this.physicalCooldown = Math.max(0, this.physicalCooldown - dt);
     if (this.specialCooldown > 0) this.specialCooldown = Math.max(0, this.specialCooldown - dt);
@@ -699,7 +718,110 @@ export class Fighter {
 
     this.prevGrabDown = Boolean(input.grabDown);
     this.applyPhysics(dt, match);
+    this.updateActiveMeleeSwing(dt, match);
     this.updateAnimationState();
+  }
+
+  checkBattleEvolution(dt, match) {
+    if (
+      !this.canBattleEvolve ||
+      this.inBattleEvolved ||
+      !this.startedAsBasic ||
+      this.hp <= 0 ||
+      this.isFainted ||
+      !match ||
+      match.phase !== 'fight'
+    ) {
+      return;
+    }
+    this.battleEvoCharge = Math.min(100, (this.battleEvoCharge || 0) + dt * 2.5);
+    if (
+      this.battleEvoCharge >= 100 &&
+      !match.activeCutscene &&
+      !this.grabbedBy &&
+      !this.grabbingTarget &&
+      match.netRole !== 'guest'
+    ) {
+      this.performInBattleEvolution(match);
+    }
+  }
+
+  performInBattleEvolution(match) {
+    // Regla estricta: solo Pokémon que comenzaron Básicos (evoStage 0) evolucionan en combate y ÚNICAMENTE +1 fase evolutiva
+    const nextFormId = this.initialBasicData?.nextEvoId;
+    if (!this.startedAsBasic || this.inBattleEvolved || !nextFormId) {
+      this.canBattleEvolve = false;
+      return false;
+    }
+    const nextBase = getPokemonById(nextFormId);
+    if (!nextBase || (nextBase.evoStage || 0) !== 1) {
+      this.canBattleEvolve = false;
+      return false;
+    }
+
+    const prevName = this.name;
+    const prevSpriteId = this.data.id;
+
+    this.releaseAllGrabs();
+    this.inBattleEvolved = true;
+    this.canBattleEvolve = false;
+    this.battleEvoCharge = 100;
+    this.chargeKind = null;
+    this.chargeTime = 0;
+    this.chargeRatio = 0;
+    this.activeMeleeSwing = null;
+
+    this.data = Fighter.buildDataForForm(nextBase, this.buildConfig);
+    this.signatureSkill = getSignatureSkillForPokemon(this.data);
+    this.activeSpriteId = this.data.id;
+    this.width = nextBase.width;
+    this.height = nextBase.height;
+
+    const oldMaxHp = this.maxHp;
+    this.maxHp = Math.round(nextBase.hp * (this.raidHpMult || 1));
+    const hpGain = Math.max(0, this.maxHp - oldMaxHp) + Math.round(this.maxHp * 0.14);
+    this.hp = Math.min(this.maxHp, this.hp + hpGain);
+    this.displayHp = this.hp;
+    this.jumpsLeft = Math.max(this.jumpsLeft, this.data.maxJumps);
+
+    this.poiseHits = 0;
+    this.paralyzeTimer = 0;
+    this.hitstunTimer = 0;
+    this.invulnTimer = Math.max(this.invulnTimer, 0.65);
+
+    this.syncUltimateBar();
+    this.checkPassiveActivation(match);
+
+    if (match && match.triggerBattleEvolutionCutscene) {
+      match.triggerBattleEvolutionCutscene(this, prevName, this.name, prevSpriteId);
+    }
+    return true;
+  }
+
+  updateActiveMeleeSwing(dt, match) {
+    if (!this.activeMeleeSwing) return;
+    if (this.isFainted || this.hp <= 0 || this.hitstunTimer > 0 || this.paralyzeTimer > 0) {
+      this.activeMeleeSwing = null;
+      return;
+    }
+    const sw = this.activeMeleeSwing;
+    sw.timer -= dt;
+    if (match && match.netRole !== 'guest') {
+      const hx = this.x + this.facing * sw.offsetX;
+      const hy = this.centerY + sw.offsetY;
+      const enemies = match.getEnemiesOf ? match.getEnemiesOf(this) : [];
+      for (const enemy of enemies) {
+        if (sw.hitSlots.has(enemy.slot)) continue;
+        const dist = Math.hypot(enemy.x - hx, enemy.centerY - hy);
+        if (dist <= sw.radius + enemy.width * 0.54) {
+          sw.hitSlots.add(enemy.slot);
+          match.applyAttackHit(this, enemy, sw.payload);
+        }
+      }
+    }
+    if (sw.timer <= 0) {
+      this.activeMeleeSwing = null;
+    }
   }
 
   handleActions(dt, input, match) {
@@ -748,8 +870,8 @@ export class Fighter {
       if (moveDir !== 0) this.facing = moveDir;
       this.chargeTime = Math.min(1.05, this.chargeTime + dt);
       this.chargeRatio = Math.min(1, this.chargeTime / 0.95);
-      // En toques rápidos (<0.16s) no frenar el impulso para encadenar combos físicos con fluidez
-      if (this.chargeTime >= 0.16 || this.chargeKind === 'special') {
+      // En toques rápidos (<0.15s) no frenar el movimiento ni cortar fluidez de desplazamiento
+      if (this.chargeTime >= 0.15) {
         this.vx *= Math.pow(0.05, dt);
       }
 
@@ -840,7 +962,7 @@ export class Fighter {
     }
 
     if (this.dashTimer > 0) {
-      this.vx = this.dashDir * this.data.speed * 1.85 * (this.pushResistance > 0 ? 0.55 : 1);
+      this.vx = this.dashDir * this.data.speed * 1.68 * (this.pushResistance > 0 ? 0.55 : 1);
     } else {
       this.crouching = Boolean(input.down && this.onGround && moveDir === 0);
       const targetSpeed = this.crouching ? 0 : moveDir * this.data.speed * this.getSpeedMultiplier();
@@ -933,7 +1055,19 @@ export class Fighter {
       return;
     }
 
-    // 7. Ataque Físico cuerpo a cuerpo (X) — mantener para cargar o toque rápido
+    // 7. Ataque Físico cuerpo a cuerpo (X) — combos 2..4 inmediatos sin retardo, o mantener desde neutral para cargar
+    if (
+      (input.physicalBuffered || input.physicalDown) &&
+      this.physicalCooldown <= 0 &&
+      this.comboStep >= 1 &&
+      this.comboResetTimer > 0 &&
+      !input.up &&
+      !input.down
+    ) {
+      input.consume('physical');
+      this.performPhysical(match, false, false, 0);
+      return;
+    }
     if (input.physicalDown && this.physicalCooldown <= 0) {
       input.consume('physical');
       this.chargeKind = 'physical';
@@ -1058,6 +1192,12 @@ export class Fighter {
 
     target.hp = Math.max(0, target.hp - finalDmg);
     target.syncUltimateBar();
+    if (this.canBattleEvolve && !this.inBattleEvolved) {
+      this.battleEvoCharge = Math.min(100, (this.battleEvoCharge || 0) + finalDmg * 0.145);
+    }
+    if (target.canBattleEvolve && !target.inBattleEvolved) {
+      target.battleEvoCharge = Math.min(100, (target.battleEvoCharge || 0) + finalDmg * 0.085);
+    }
     target.poiseHits = 0;
     target.poiseResetTimer = 0;
     target.hitFlash = 1.0;
@@ -1520,24 +1660,44 @@ export class Fighter {
 
     // Golpes 1..3 suman 1 punto de ruptura; el 4.º golpe (Finisher) o ataque cargado (>=45%) rompe toda tolerancia
     const poiseDamage = isFinisher || chargeRatio >= 0.45 ? 4 : 1 + (customPhys?.extraPoise || 0);
-
-    match.checkMeleeHitbox(this, {
+    const offsetX = isUppercut ? 34 : isFinisher ? 48 : 43;
+    const offsetY = isUppercut ? -16 : isMeteor ? 14 : isCrossHook ? -6 : 0;
+    const hitRadius = (isFinisher ? 62 : 48 + this.comboStep * 3) * (1 + chargeRatio * 0.3) * (this.visualScaleMult || 1);
+    const hitPayload = {
       x: hitX,
       y: hitY,
-      radius: (isFinisher ? 62 : 48 + this.comboStep * 3) * (1 + chargeRatio * 0.3) * (this.visualScaleMult || 1),
+      radius: hitRadius,
       damage: basePower,
       category: 'physical',
       isCloseMelee: true,
       comboStep: this.comboStep,
       knockX,
       knockY,
-      hitstun: (isFinisher ? 0.3 : 0.15) + chargeRatio * 0.1,
+      hitstun: (isFinisher ? 0.3 : 0.16) + chargeRatio * 0.1,
       heavy: isFinisher || isCharged,
       poiseDamage,
       burn: customPhys?.burn || 0,
       slow: customPhys?.slow || 0,
       type: physElemType,
-    });
+    };
+
+    const hitSlots = new Set();
+    const enemies = match.getEnemiesOf ? match.getEnemiesOf(this) : [];
+    for (const enemy of enemies) {
+      const dist = Math.hypot(enemy.x - hitX, enemy.centerY - hitY);
+      if (dist <= hitRadius + enemy.width * 0.54) {
+        hitSlots.add(enemy.slot);
+        match.applyAttackHit(this, enemy, hitPayload);
+      }
+    }
+    this.activeMeleeSwing = {
+      timer: isFinisher ? 0.14 : 0.11,
+      offsetX,
+      offsetY,
+      radius: hitRadius,
+      payload: hitPayload,
+      hitSlots,
+    };
   }
 
   performSpecial(match, moveDir, chargeRatio = 0) {
@@ -1569,7 +1729,7 @@ export class Fighter {
     const dir = this.facing;
     const ox = this.x + dir * (this.width * 0.62);
     const oy = this.y - (this.data.muzzleY || this.height * 0.58);
-    const projSpdMult = (0.86 + (this.data.baseStats.spe / 100) * 0.16) * (1 + chargeRatio * 0.24);
+    const projSpdMult = (0.78 + (this.data.baseStats.spe / 100) * 0.14) * (1 + chargeRatio * 0.22);
     const armorPushBonus = this.passiveActive && this.data.passive?.kind === 'armor' ? 1.28 : 1.0;
     const dmgMult = 1 + chargeRatio * 0.72;
     const knockMult = 1 + chargeRatio * 0.42;
@@ -2289,7 +2449,7 @@ export class Fighter {
     } else if (this.grabbingTarget) {
       this.state = 'attack1';
       this.setActionAnim('attack1');
-    } else if (this.chargeKind) {
+    } else if (this.chargeKind && this.chargeTime >= 0.15) {
       this.state = 'guard';
       this.setActionAnim('guard');
     } else if (this.guarding) {
@@ -2395,8 +2555,14 @@ export class Fighter {
     this.hp = Math.max(0, this.hp - finalDmg);
     this.syncUltimateBar();
     this.hitFlash = 1.0;
+    if (this.canBattleEvolve && !this.inBattleEvolved) {
+      this.battleEvoCharge = Math.min(100, (this.battleEvoCharge || 0) + finalDmg * 0.085);
+    }
     if (attacker) {
       attacker.totalDamageDealt = (attacker.totalDamageDealt || 0) + finalDmg;
+      if (attacker.canBattleEvolve && !attacker.inBattleEvolved) {
+        attacker.battleEvoCharge = Math.min(100, (attacker.battleEvoCharge || 0) + finalDmg * 0.145);
+      }
     }
 
     // Pasiva de Gengar: absorbe vida con Bola Sombra
@@ -2457,6 +2623,10 @@ export class Fighter {
       // Aguanta firme sin salir empujado ni perder la carga de su ataque
       this.poiseFlash = 1.0;
       this.vx *= 0.75;
+      // Si NO está cargando un ataque ni es Jefe de Raid, una micro-pausa de 0.11s evita mash-trading injusto durante un combo
+      if (!this.chargeKind && this.raidPlayers === 0) {
+        this.physicalCooldown = Math.max(this.physicalCooldown, 0.11);
+      }
       audio.play('poiseTank');
       match.vfx.addShake(3, 0.06);
       if (match.vfx.spawnHitSpark) {

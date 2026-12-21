@@ -414,6 +414,7 @@ function showVictoryModal(result) {
       roundsWon: result.localRoundsWon || 0,
       kos: result.localKos || 0,
       wildShinySeen: Boolean(result.localWildShiny),
+      isBossWin: Boolean(result.isArcadeChampion || result.isRaidVictory),
     });
     evoBanner.classList.remove('hidden');
     const prevStreak = Number(localStorage.getItem('pba_win_streak') || 0);
@@ -1994,7 +1995,13 @@ function updateSingleFighterHud(suffix, fSnap, winsCount, roundsToWin, keyHint) 
 
   const passiveEl = document.getElementById(`hudPassive${suffix}`);
   if (fSnap.passiveActive && fSnap.passiveBadge) {
-    passiveEl.textContent = fSnap.passiveBadge;
+    passiveEl.textContent = fSnap.inBattleEvolved ? `🧬 +1 • ${fSnap.passiveBadge}` : fSnap.passiveBadge;
+    passiveEl.classList.remove('hidden');
+  } else if (fSnap.inBattleEvolved) {
+    passiveEl.textContent = '🧬 EVOLUCIONADO (+1)';
+    passiveEl.classList.remove('hidden');
+  } else if (fSnap.canBattleEvolve) {
+    passiveEl.textContent = `🧬 EVO ${Math.min(99, Math.floor(fSnap.battleEvoCharge || 0))}%`;
     passiveEl.classList.remove('hidden');
   } else {
     passiveEl.classList.add('hidden');
@@ -2436,6 +2443,7 @@ function renderShopItems() {
     for (const tm of TM_CATALOG) {
       const ownedTm = progression.buildsData.unlockedTms.includes(tm.id);
       const meta = getElementMeta(tm.type);
+      const tmCost = tm.price || SHOP_PRICES.tm;
       cards.push(`
         <div class="shop-card ${ownedTm ? 'owned' : ''}">
           <div>
@@ -2443,14 +2451,14 @@ function renderShopItems() {
             <p>${meta.icon} ${meta.label} (${tm.slot === 'physical' ? 'Físico [X]' : 'Especial [Z]'}) — ${tm.desc}</p>
           </div>
           <button type="button" class="shop-buy-btn" data-buy-tm="${tm.id}" ${ownedTm ? 'disabled' : ''}>
-            ${ownedTm ? '✔ MT Desbloqueada' : `Comprar MT • ${SHOP_PRICES.tm} 🪙`}
+            ${ownedTm ? '✔ MT Desbloqueada' : `Comprar MT Élite • ${tmCost} 🪙`}
           </button>
         </div>
       `);
     }
     for (const line of POKEMON_LINES.filter((l) => progression.isUnlocked(l.lineId))) {
       const entry = progression.ensureEvoEntry(line.lineId);
-      const allLearned = entry.battles >= 6;
+      const allLearned = entry.battles >= 18;
       const form = progression.getCurrentForm(line.lineId);
       cards.push(`
         <div class="shop-card ${allLearned ? 'owned' : ''}">
@@ -2458,7 +2466,7 @@ function renderShopItems() {
             <img src="${getGbaPortraitUrl(form.id, false)}" alt="${form.name}" />
             <div>
               <h4>⚔️ Set Completo: ${form.name}</h4>
-              <p>Desbloquea al instante sus 4 ataques de nivel.</p>
+              <p>Desbloquea al instante sus 4 ataques de maestría (18 combates).</p>
             </div>
           </div>
           <button type="button" class="shop-buy-btn" data-buy-sig="${line.lineId}" ${allLearned ? 'disabled' : ''}>
