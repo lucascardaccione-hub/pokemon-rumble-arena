@@ -5,6 +5,11 @@
 
 import { getTypeMultiplier } from '../data/pokemon.js';
 import { isFighterImmuneToStage } from '../data/stages.js';
+import {
+  MEGA_CAPABLE_LINES,
+  GIGAMAX_CAPABLE_LINES,
+  getElementMeta,
+} from '../data/movesCatalog.js';
 import { audio } from './audio.js';
 
 const BASE_GRAVITY = 1850;
@@ -12,7 +17,49 @@ const GLOBAL_RESILIENCE = 0.88; // hace los combates más tácticos y duraderos
 
 export class Fighter {
   constructor(pokemonData, slotIndex, spawn, facing = 1, isBoss = false, isShiny = false, extra = {}) {
-    this.data = pokemonData;
+    const build = extra.buildConfig || null;
+    const clonedMoves = {
+      physical: { ...pokemonData.moves.physical },
+      special: { ...pokemonData.moves.special },
+      ultimate: { ...pokemonData.moves.ultimate },
+    };
+    const clonedData = {
+      ...pokemonData,
+      moves: clonedMoves,
+    };
+
+    if (build?.deltaType) {
+      const dMeta = getElementMeta(build.deltaType);
+      clonedData.naturalType = pokemonData.type;
+      clonedData.type = build.deltaType;
+      clonedData.secondaryType = null;
+      clonedData.typeLabel = `${dMeta.icon} δ ${dMeta.label}`;
+      clonedData.color = dMeta.color;
+      clonedData.isDelta = true;
+      clonedData.deltaIcon = dMeta.icon;
+    }
+
+    if (build?.physicalMove) {
+      const pm = build.physicalMove;
+      clonedMoves.physical = {
+        ...clonedMoves.physical,
+        name: pm.name,
+        power: Math.round(clonedMoves.physical.power * (pm.powerMult || 1)),
+        customMove: pm,
+      };
+    }
+    if (build?.specialMove) {
+      const sm = build.specialMove;
+      clonedMoves.special = {
+        ...clonedMoves.special,
+        name: sm.name,
+        power: Math.round(clonedMoves.special.power * (sm.powerMult || 1)),
+        cooldown: Number((clonedMoves.special.cooldown * (sm.cdMult || 1)).toFixed(2)),
+        customMove: sm,
+      };
+    }
+
+    this.data = clonedData;
     this.slot = slotIndex;
     this.team = extra.team !== undefined ? extra.team : slotIndex % 2;
     this.tagLabel = extra.label || (isBoss ? 'JEFE' : `J${slotIndex + 1}`);
@@ -21,7 +68,13 @@ export class Fighter {
     this.isBoss = isBoss;
     this.bossPowerScale = extra.bossPowerScale || 1.0;
     this.isShiny = isShiny;
+    this.wildShinyProc = Boolean(build?.wildShinyProc);
+    this.zMovesEnabled = extra.zMovesEnabled !== false;
     this.koCount = 0;
+
+    this.transformedMode = null; // null | 'mega' | 'gigamax'
+    this.transformTriggered = false;
+    this.visualScaleMult = 1.0;
 
     this.width = pokemonData.width;
     this.height = pokemonData.height;
@@ -30,7 +83,13 @@ export class Fighter {
   }
 
   get name() {
-    return this.data.name;
+    const baseName = this.data.isDelta ? `δ ${this.data.name}` : this.data.name;
+    if (this.transformedMode === 'mega') return `Mega ${baseName}`;
+    if (this.transformedMode === 'gigamax') {
+      const isGiga = GIGAMAX_CAPABLE_LINES.has(this.data.lineId || this.data.id);
+      return `${isGiga ? 'Gigamax' : 'Dinamax'} ${baseName}`;
+    }
+    return baseName;
   }
 
   get centerX() {
@@ -55,6 +114,9 @@ export class Fighter {
     this.ultimateUnlocked = false;
     this.ultimateUsed = false;
     this.passiveActive = false;
+    this.transformedMode = null;
+    this.transformTriggered = false;
+    this.visualScaleMult = 1.0;
 
     this.isFainted = false;
     this.soulSpawned = false;
@@ -180,7 +242,8 @@ export class Fighter {
   }
 
   syncUltimateBar() {
-    if (this.ultimateUsed) {
+    if (!this.zMovesEnabled || this.ultimateUsed) {
+      this.ultimateUnlocked = false;
       this.ultimateCharge = 0;
       return;
     }
@@ -230,11 +293,52 @@ export class Fighter {
         );
       }
     }
+
+    // Mega Evolución o Dinamax/Gigamax: se activa en el 2.º round (o superior) al bajar a 50% de vida
+    if (
+      match &&
+      match.phase === 'fight' &&
+      match.roundNumber >= 2 &&
+      !this.transformedMode &&
+      !this.transformTriggered &&
+      this.hp > 0 &&
+      this.hp <= this.maxHp * 0.5 &&
+      !match.activeCutscene
+    ) {
+      const cs = match.combatSettings || {};
+      const lineId = this.data.lineId || this.data.id;
+      const canMega = cs.enableMega !== false && MEGA_CAPABLE_LINES.has(lineId);
+      const canDyna = cs.enableDynamax !== false;
+      let chosenKind = null;
+      if (cs.transformPref === 'gigamax' && canDyna) {
+        chosenKind = 'gigamax';
+      } else if (cs.transformPref === 'mega' && canMega) {
+        chosenKind = 'mega';
+      } else if (canMega) {
+        chosenKind = 'mega';
+      } else if (canDyna) {
+        chosenKind = 'gigamax';
+      }
+
+      if (chosenKind) {
+        this.transformTriggered = true;
+        this.transformedMode = chosenKind;
+        this.visualScaleMult = chosenKind === 'gigamax' ? 1.52 : 1.2;
+        this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * 0.08));
+        this.poiseHits = 0;
+        this.invulnTimer = Math.max(this.invulnTimer, 0.5);
+        if (match.triggerTransformationCutscene) {
+          match.triggerTransformationCutscene(this, chosenKind);
+        }
+      }
+    }
   }
 
   getDamageMultiplier() {
     let mult = 1.0;
     if (this.isBoss) mult *= 1.06 * (this.bossPowerScale || 1.0);
+    if (this.transformedMode === 'mega') mult *= 1.2;
+    else if (this.transformedMode === 'gigamax') mult *= 1.24;
     if (this.attackBuffTimer > 0) mult *= 1.25;
     if (this.passiveActive) {
       const kind = this.data.passive?.kind;
@@ -250,6 +354,7 @@ export class Fighter {
 
   getSpeedMultiplier() {
     let mult = 1.0;
+    if (this.transformedMode === 'mega') mult *= 1.12;
     const ignoreSlow = this.passiveActive && this.data.passive?.kind === 'guts';
     if (this.slowTimer > 0 && !ignoreSlow) mult *= 0.76;
     if (this.pushResistance > 0) mult *= 0.55;
@@ -993,6 +1098,10 @@ export class Fighter {
       knockY = -205 - chargeRatio * 55;
     }
 
+    const customPhys = this.data.moves.physical.customMove || null;
+    const physElemType = customPhys?.type || this.data.type;
+    const physElemMeta = getElementMeta(physElemType);
+
     const tilt = isUppercut
       ? -0.68
       : isMeteor
@@ -1007,15 +1116,17 @@ export class Fighter {
     const slashColor =
       isCharged || isFinisher
         ? '#fde047'
-        : this.comboStep === 3
-          ? '#38bdf8'
-          : this.data.color;
+        : customPhys
+          ? physElemMeta.color
+          : this.comboStep === 3
+            ? '#38bdf8'
+            : this.data.color;
 
     match.vfx.spawnSlash(
       this.x + this.facing * (24 + this.comboStep * 2),
       hitY,
       this.facing,
-      (isFinisher ? 64 : 42 + this.comboStep * 5) * (1 + chargeRatio * 0.36),
+      (isFinisher ? 64 : 42 + this.comboStep * 5) * (1 + chargeRatio * 0.36) * (this.visualScaleMult || 1),
       slashColor,
       tilt,
       false,
@@ -1023,26 +1134,26 @@ export class Fighter {
         isFinisher,
         isCharged,
         isDoubleSlash: isSpinFlurry,
-        elemType: this.data.type,
+        elemType: physElemType,
         comboStep: this.comboStep,
       }
     );
     if (isCharged || isFinisher) {
-      match.vfx.spawnShockwave(hitX, hitY, 76 + chargeRatio * 36, this.data.color, 5, 0.24);
+      match.vfx.spawnShockwave(hitX, hitY, 76 + chargeRatio * 36, physElemMeta.color, 5, 0.24);
       match.vfx.spawnBurst(hitX, hitY, 12, { color: '#fde047', speedMax: 230 });
     } else if (isSpinFlurry) {
-      match.vfx.spawnBurst(hitX, hitY, 8, { color: this.data.color, speedMax: 175 });
+      match.vfx.spawnBurst(hitX, hitY, 8, { color: physElemMeta.color, speedMax: 175 });
     } else {
-      match.vfx.spawnBurst(hitX, hitY, 4, { color: this.data.color, speedMax: 130 });
+      match.vfx.spawnBurst(hitX, hitY, 4, { color: physElemMeta.color, speedMax: 130 });
     }
 
     // Golpes 1..3 suman 1 punto de ruptura; el 4.º golpe (Finisher) o ataque cargado (>=45%) rompe toda tolerancia
-    const poiseDamage = isFinisher || chargeRatio >= 0.45 ? 4 : 1;
+    const poiseDamage = isFinisher || chargeRatio >= 0.45 ? 4 : 1 + (customPhys?.extraPoise || 0);
 
     match.checkMeleeHitbox(this, {
       x: hitX,
       y: hitY,
-      radius: (isFinisher ? 62 : 48 + this.comboStep * 3) * (1 + chargeRatio * 0.3),
+      radius: (isFinisher ? 62 : 48 + this.comboStep * 3) * (1 + chargeRatio * 0.3) * (this.visualScaleMult || 1),
       damage: basePower,
       category: 'physical',
       isCloseMelee: true,
@@ -1052,7 +1163,9 @@ export class Fighter {
       hitstun: (isFinisher ? 0.3 : 0.15) + chargeRatio * 0.1,
       heavy: isFinisher || isCharged,
       poiseDamage,
-      type: this.data.type,
+      burn: customPhys?.burn || 0,
+      slow: customPhys?.slow || 0,
+      type: physElemType,
     });
   }
 
@@ -1112,6 +1225,37 @@ export class Fighter {
       });
     const prevSpawn = match.spawnProjectile;
     match.spawnProjectile = spawnScaled;
+
+    const customSpec = move.customMove || null;
+    if (customSpec || this.data.isDelta) {
+      const spType = customSpec?.type || this.data.type;
+      const meta = getElementMeta(spType);
+      audio.play(meta.sfx || 'aura');
+      match.vfx.spawnBurst(ox, oy, 8, { color: meta.color, speedMax: 160 });
+      match.spawnProjectile(this, {
+        kind: meta.projKind,
+        elemType: spType,
+        category: cat,
+        x: ox,
+        y: oy,
+        vx: dir * 685 * projSpdMult * (customSpec?.speedMult || 1),
+        vy: customSpec?.gravity ? -35 : 0,
+        gravity: customSpec?.gravity || 0,
+        homing: customSpec?.homing || 0,
+        radius: 20,
+        damage: move.power,
+        color: meta.color,
+        coreColor: meta.core,
+        knockX: dir * 375 * armorPushBonus,
+        knockY: -120,
+        hitstun: 0.24,
+        burn: customSpec?.burn || 0,
+        slow: customSpec?.slow || 0,
+        life: 1.55,
+      });
+      match.spawnProjectile = prevSpawn;
+      return;
+    }
 
     // Todos los ataques a distancia empujan visiblemente al rival hacia atrás al impactar
     if (id === 'pikachu') {
@@ -1181,7 +1325,7 @@ export class Fighter {
       audio.play('water');
       match.vfx.spawnBurst(ox, oy, 8, { color: '#38bdf8', speedMax: 150 });
       match.spawnProjectile(this, {
-        kind: 'aura',
+        kind: 'water',
         category: cat,
         x: ox,
         y: oy,
@@ -1256,7 +1400,7 @@ export class Fighter {
     } else if (id === 'dragonite') {
       audio.play('aura');
       match.spawnProjectile(this, {
-        kind: 'fireball',
+        kind: 'dragon',
         category: cat,
         x: ox,
         y: oy,
@@ -1372,7 +1516,7 @@ export class Fighter {
     } else if (id === 'garchomp') {
       audio.play('fire');
       match.spawnProjectile(this, {
-        kind: 'fireball',
+        kind: 'dragon',
         category: cat,
         x: ox,
         y: oy,
@@ -1806,8 +1950,10 @@ export class Fighter {
     const atkMult = attacker ? attacker.getDamageMultiplier() : 1;
     const typeMult = attackInfo.type ? getTypeMultiplier(attackInfo.type, this.data.type) : 1;
     const pKind = this.passiveActive ? this.data.passive?.kind : null;
-    const defPassiveMult =
+    let defPassiveMult =
       pKind === 'armor' ? 0.8 : pKind === 'teleport_shield' || pKind === 'flight_armor' ? 0.85 : 1.0;
+    if (this.transformedMode === 'mega') defPassiveMult *= 0.86;
+    else if (this.transformedMode === 'gigamax') defPassiveMult *= 0.82;
 
     const rawScaledDmg =
       attackInfo.damage * GLOBAL_RESILIENCE * statRatio * atkMult * typeMult * defPassiveMult;
@@ -1893,7 +2039,8 @@ export class Fighter {
     this.poiseResetTimer = 2.4;
 
     const hitDir = Math.sign(attackInfo.knockX || (attacker && attacker.x < this.x ? 1 : -1)) || 1;
-    const tankedByPoise = this.poiseHits <= 3 && this.hp > 0;
+    const maxPoiseTolerance = this.transformedMode === 'gigamax' ? 4 : 3;
+    const tankedByPoise = this.poiseHits <= maxPoiseTolerance && this.hp > 0;
 
     if (tankedByPoise) {
       // Aguanta firme sin salir empujado ni perder la carga de su ataque

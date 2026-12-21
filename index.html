@@ -23,6 +23,9 @@
           <span>POKE-<strong>BATTLEARENA</strong></span>
         </div>
         <div class="topbar-actions">
+          <button id="btnFullscreenTop" class="pill-btn highlight-btn" type="button" title="Pantalla Completa">
+            ⛶ Pantalla
+          </button>
           <button id="btnTouchToggle" class="pill-btn" type="button" title="Mostrar controles táctiles">
             📱 Táctil
           </button>
@@ -31,6 +34,9 @@
           </button>
           <button id="btnToggleMusic" class="pill-btn active" type="button" title="Activar/Desactivar Música">🎵</button>
           <button id="btnToggleSfx" class="pill-btn active" type="button" title="Activar/Desactivar Efectos">🔊</button>
+          <button id="btnOpenCombatSettingsTop" class="pill-btn" type="button" title="Ajustes de Combate (Mega, Dinamax, Z)">
+            🧬 Ajustes
+          </button>
           <button id="btnOpenControls" class="pill-btn highlight-btn" type="button">⚙️ Controles</button>
         </div>
       </header>
@@ -129,9 +135,13 @@
                 <select id="selTime">
                   <option value="150" selected>150 seg</option>
                   <option value="99">99 seg</option>
-                  <option value="999">Infinito</option>
+                  <option value="300">5 min</option>
+                  <option value="999">Infinito (Bloodmoon 5m)</option>
                 </select>
               </label>
+              <button id="btnOpenCombatSettings" class="pill-btn highlight-btn" type="button">
+                🧬 Mega / Z / Ajustes
+              </button>
             </div>
           </div>
 
@@ -256,9 +266,14 @@
             <div class="hud-center">
               <div class="hud-round-tag" id="hudRoundTag">RONDA 1</div>
               <div class="hud-timer" id="hudTimer">99</div>
-              <button id="btnPauseBattle" class="hud-pause-btn" type="button" title="Pausar (ESC)">
-                ⏸ PAUSA
-              </button>
+              <div class="hud-center-btns">
+                <button id="btnPauseBattle" class="hud-pause-btn" type="button" title="Pausar (ESC)">
+                  ⏸ PAUSA
+                </button>
+                <button id="btnFullscreenHud" class="hud-pause-btn" type="button" title="Pantalla Completa">
+                  ⛶
+                </button>
+              </div>
             </div>
 
             <!-- Lado J2 / CPU -->
@@ -339,9 +354,10 @@
             <div class="touch-actions">
               <button class="touch-btn act-grab" data-touch="grab" type="button">C<span>Agarre</span></button>
               <button class="touch-btn act-guard" data-touch="guard" type="button">V<span>Cubrir</span></button>
-              <button class="touch-btn act-ult" data-touch="ultimate" type="button">★<span>Ulti</span></button>
-              <button class="touch-btn act-spec" data-touch="special" type="button">Z<span>Esp.</span></button>
-              <button class="touch-btn act-phys" data-touch="physical" type="button">X<span>Golpe</span></button>
+              <button class="touch-btn act-ult" data-touch="ultimate" type="button">★<span>Z-Ulti</span></button>
+              <button class="touch-btn act-jump" data-touch="up" type="button">▲<span>Salto</span></button>
+              <button class="touch-btn act-spec" data-touch="special" type="button">Z<span>Poder</span></button>
+              <button class="touch-btn act-phys" data-touch="physical" type="button">X<span>Combo</span></button>
             </div>
           </div>
         </div>
@@ -354,6 +370,7 @@
           <p class="modal-sub" id="pauseStageLabel">Estadio Liga Índigo</p>
           <div class="modal-actions">
             <button id="btnResume" class="primary-btn" type="button">▶ Continuar Combate</button>
+            <button id="btnPauseFullscreen" class="secondary-btn" type="button">⛶ Alternar Pantalla Completa</button>
             <button id="btnPauseControls" class="secondary-btn" type="button">⚙️ Configurar Controles</button>
             <button id="btnRestartMatch" class="secondary-btn" type="button">🔄 Reiniciar Combate</button>
             <button id="btnPauseToSelect" class="secondary-btn" type="button">🎭 Cambiar Pokémon / Estadio</button>
@@ -565,6 +582,82 @@
           <div class="controls-footer-btns">
             <button id="btnResetControls" class="secondary-btn" type="button">↺ Restaurar Teclado y Joystick</button>
             <button id="btnCloseControls" class="primary-btn" type="button">✔ Guardar y Cerrar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: AJUSTES DE COMBATE (MEGA EVOLUCIÓN, DINAMAX/GIGAMAX, MOVIMIENTOS Z, TIEMPO / BLOODMOON) -->
+      <div id="modalCombatSettings" class="modal-backdrop hidden">
+        <div class="modal-card combat-settings-modal">
+          <div class="victory-tag">🧬 MECÁNICAS Y REGLAS DE COMBATE</div>
+          <h2>AJUSTES DE COMBATE</h2>
+          <p class="modal-sub">
+            Activa o desactiva las transformaciones de 2.º Round (al 50% de vida), Movimientos Z (Ultimate) y el tiempo / Bloodmoon.
+          </p>
+
+          <div class="combat-settings-grid">
+            <label class="cs-toggle-row">
+              <div>
+                <strong>🧬 Mega Evoluciones</strong>
+                <span>En el 2.º Round al bajar a 50% HP: cinemática 3D y forma Mega.</span>
+              </div>
+              <input type="checkbox" id="chkEnableMega" checked />
+            </label>
+
+            <label class="cs-toggle-row">
+              <div>
+                <strong>🌩️ Formas Dinamax y Gigamax</strong>
+                <span>En el 2.º Round al bajar a 50% HP: escala colosal y nubes Dinamax.</span>
+              </div>
+              <input type="checkbox" id="chkEnableDynamax" checked />
+            </label>
+
+            <label class="cs-toggle-row">
+              <div>
+                <strong>★ Movimientos Z (Ultimates)</strong>
+                <span>Técnica definitiva disponible al llegar a 1/4 de vida.</span>
+              </div>
+              <input type="checkbox" id="chkEnableZMoves" checked />
+            </label>
+
+            <label class="cs-toggle-row">
+              <div>
+                <strong>🌋 Peligros Elementales del Estadio</strong>
+                <span>Lava, rayos Tesla, caída de rocas, vendavales y portales.</span>
+              </div>
+              <input type="checkbox" id="chkStageHazards" checked />
+            </label>
+
+            <label class="cs-toggle-row">
+              <div>
+                <strong>🎁 Objetos de Combate</strong>
+                <span>Bayas Zidra, Ataque X y Pokébolas explosivas en la arena.</span>
+              </div>
+              <input type="checkbox" id="chkItemsModal" checked />
+            </label>
+
+            <div class="cs-select-row">
+              <label for="selTransformPref"><strong>🎭 Prioridad de Transformación (Round 2):</strong></label>
+              <select id="selTransformPref">
+                <option value="auto">Automático (Mega si posee, sino Gigamax/Dinamax)</option>
+                <option value="mega">Priorizar Mega Evolución</option>
+                <option value="gigamax">Priorizar Gigamax / Dinamax</option>
+              </select>
+            </div>
+
+            <div class="cs-select-row">
+              <label for="selTimeModal"><strong>⏱️ Tiempo de Ronda:</strong></label>
+              <select id="selTimeModal">
+                <option value="99">99 segundos (Derrumbe a los 15s)</option>
+                <option value="150">150 segundos (Derrumbe a los 15s)</option>
+                <option value="300">5 minutos (Derrumbe a los 15s)</option>
+                <option value="999">Infinito (🌑 Bloodmoon corrompe el estadio a los 5 min)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="controls-footer-btns">
+            <button id="btnCloseCombatSettings" class="primary-btn" type="button">✔ Aplicar Ajustes</button>
           </div>
         </div>
       </div>

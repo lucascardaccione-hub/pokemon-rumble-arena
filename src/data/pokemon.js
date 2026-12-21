@@ -16,7 +16,8 @@ export const TYPE_CHART = {
   fairy: { strong: ['fighting', 'dragon', 'dark'], weak: ['fire', 'steel', 'poison'] },
   flying: { strong: ['grass', 'fighting', 'bug'], weak: ['electric', 'rock', 'steel'] },
   ground: { strong: ['fire', 'electric', 'steel', 'rock', 'poison'], weak: ['grass', 'bug'] },
-  rock: { strong: ['fire', 'flying', 'bug'], weak: ['fighting', 'ground', 'steel'] },
+  rock: { strong: ['fire', 'flying', 'bug', 'ice'], weak: ['fighting', 'ground', 'steel'] },
+  ice: { strong: ['grass', 'dragon', 'flying', 'ground'], weak: ['fire', 'water', 'steel', 'ice'] },
   poison: { strong: ['grass', 'fairy'], weak: ['poison', 'ground', 'rock', 'ghost', 'steel'] },
   dark: { strong: ['psychic', 'ghost'], weak: ['fighting', 'dark', 'fairy'] },
 };

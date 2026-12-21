@@ -12,6 +12,7 @@ import {
   getPokemonByLineAndStage,
 } from './data/pokemon.js';
 import { STAGES } from './data/stages.js';
+import { ELEMENT_META, getElementMeta } from './data/movesCatalog.js';
 import { ACTION_LABELS, formatKeyCode, formatGamepadBinding } from './engine/input.js';
 import { progression } from './engine/progression.js';
 import { RumbleGame } from './engine/game.js';
@@ -178,8 +179,9 @@ const state = {
   p1Id: starterLineId, // lineId
   p2Id: initialCpuPick.lineId, // lineId
   p2FormOverride: initialCpuPick.form,
+  p2StageOverride: null,
   cpuRandomRival: true,
-  p1Shiny: false,
+  p1Shiny: progression.hasShinyUnlocked(starterLineId) && progression.ensureBuildEntry(starterLineId).useShiny,
   p2Shiny: false,
   stageId: 'indigo',
   waitingRemap: null,
@@ -202,7 +204,31 @@ const modals = {
   arcadeNext: document.getElementById('modalArcadeNext'),
   controls: document.getElementById('modalControls'),
   online: document.getElementById('modalOnline'),
+  combatSettings: document.getElementById('modalCombatSettings'),
 };
+
+async function toggleFullscreenApp() {
+  try {
+    const docEl = document.documentElement;
+    const isFull = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    if (!isFull) {
+      if (docEl.requestFullscreen) {
+        await docEl.requestFullscreen();
+      } else if (docEl.webkitRequestFullscreen) {
+        docEl.webkitRequestFullscreen();
+      }
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+    } else if (document.exitFullscreen) {
+      await document.exitFullscreen();
+    } else if (document.webkitExitFullscreen) {
+      document.webkitExitFullscreen();
+    }
+  } catch {
+    // ignorar bloqueo del navegador
+  }
+}
 
 function getGbaIdleUrl(pokeId, isShiny = false) {
   return `./assets/pmd/${isShiny ? `${pokeId}_shiny` : pokeId}_idle.png`;
@@ -323,6 +349,7 @@ function showVictoryModal(result) {
       won: Boolean(result.localWon),
       roundsWon: result.localRoundsWon || 0,
       kos: result.localKos || 0,
+      wildShinySeen: Boolean(result.localWildShiny),
     });
     evoBanner.classList.remove('hidden');
     const prevStreak = Number(localStorage.getItem('pba_win_streak') || 0);
@@ -345,12 +372,32 @@ function showVictoryModal(result) {
       );
     }
 
+    if (xpRes.newlyLearnedMoves && xpRes.newlyLearnedMoves.length > 0) {
+      const mNames = xpRes.newlyLearnedMoves.map((m) => `<strong>${m.name}</strong>`).join(', ');
+      parts.push(`⚔️ <strong>¡NUEVO ATAQUE APRENDIDO!</strong> Desbloqueaste ${mNames} para equipar.`);
+    }
+    if (xpRes.unlockedTm) {
+      const meta = getElementMeta(xpRes.unlockedTm.type);
+      parts.push(
+        `💿 <strong>¡NUEVA MT OBTENIDA!</strong> Desbloqueaste <strong>${xpRes.unlockedTm.code} ${xpRes.unlockedTm.name}</strong> (${meta.icon} ${meta.label})`
+      );
+    }
+    if (xpRes.unlockedShinyFor) {
+      parts.push(
+        `✨ <strong>¡SHINY DESCUBIERTO AL AZAR!</strong> Conseguiste la versión Shiny permanente de <strong>${xpRes.unlockedShinyFor}</strong>`
+      );
+    }
+    if (xpRes.unlockedDeltaInfo) {
+      parts.push(
+        `🧬 <strong>¡ESPECIE DELTA (δ) RARA!</strong> Descubriste a <strong>${xpRes.unlockedDeltaInfo.pokeName} (${xpRes.unlockedDeltaInfo.deltaLabel})</strong>`
+      );
+    }
     if (xpRes.unlockedNewPokemon) {
       parts.push(
-        `🎉 <strong>¡NUEVO POKÉMON DESBLOQUEADO!</strong> Conseguiste a <strong>${xpRes.unlockedNewPokemon.name}</strong> (${xpRes.unlockedToday}/${xpRes.dailyLimit} de hoy)`
+        `🎉 <strong>¡NUEVO POKÉMON ALEATORIO!</strong> Conseguiste a <strong>${xpRes.unlockedNewPokemon.name}</strong> (${xpRes.unlockedToday}/${xpRes.dailyLimit} de hoy)`
       );
     } else if (progression.getRemainingToday() > 0) {
-      parts.push(`🎁 Te quedan ${progression.getRemainingToday()} desbloqueos por jugar hoy.`);
+      parts.push(`🎁 Te quedan ${progression.getRemainingToday()} desbloqueos de Pokémon hoy.`);
     }
 
     evoBanner.innerHTML = parts.join('<br/>');
@@ -386,10 +433,11 @@ function showScreen(name) {
     stopStagePreviewLoop();
   }
   state.screen = name;
+  document.body.classList.toggle('in-battle', name === 'battle');
   Object.entries(screens).forEach(([key, el]) => {
     el.classList.toggle('active', key === name);
   });
-  Object.values(modals).forEach((m) => m.classList.add('hidden'));
+  Object.values(modals).forEach((m) => m && m.classList.add('hidden'));
   syncTouchControlsVisibility();
 }
 
@@ -512,13 +560,18 @@ function buildRosterGrid() {
 
     card.addEventListener('click', () => {
       const unlocked = progression.isUnlocked(line.lineId);
-      if (!unlocked) {
+      const pickingForCpu =
+        state.mode === 'spectate' || (state.activePickSlot === 2 && state.mode !== 'pvp');
+
+      if (!unlocked && !pickingForCpu) {
         flashLockedNotice(form);
         return;
       }
 
       if (state.activePickSlot === 1) {
         state.p1Id = line.lineId;
+        state.p1Shiny =
+          progression.hasShinyUnlocked(line.lineId) && progression.ensureBuildEntry(line.lineId).useShiny;
         if (roomClient.room) {
           roomClient.updateFighter({
             pokeId: progression.getCurrentForm(line.lineId).id,
@@ -530,10 +583,14 @@ function buildRosterGrid() {
       } else {
         state.p2Id = line.lineId;
         state.cpuRandomRival = false;
-        const p1Stage = progression.getCurrentForm(state.p1Id).evoStage || 0;
         const lineP2 = getLineById(line.lineId);
-        const clamped = Math.min(lineP2.stages.length - 1, p1Stage + 1);
-        state.p2FormOverride = getPokemonByLineAndStage(line.lineId, Math.min(progression.getCurrentForm(line.lineId).evoStage || 0, clamped));
+        const p1Stage = progression.getCurrentForm(state.p1Id).evoStage || 0;
+        const defaultCpuStage = Math.min(lineP2.stages.length - 1, p1Stage);
+        state.p2StageOverride = state.mode === 'pvp' ? null : defaultCpuStage;
+        state.p2FormOverride =
+          state.mode === 'pvp'
+            ? progression.getCurrentForm(line.lineId)
+            : getPokemonByLineAndStage(line.lineId, defaultCpuStage);
       }
       refreshSelectionUI();
     });
@@ -856,67 +913,140 @@ function openStageSelectScreen() {
   renderStagePreview();
 }
 
-function renderFighterInfoPanel(containerId, lineOrFormId, playerKey = 'p1', isShiny = false, allowEvoPick = true) {
+function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isShiny = false, allowPlayerBuild = true) {
   const evoStatus = progression.getEvolutionStatus(lineOrFormId);
-  const poke = allowEvoPick ? evoStatus.currentForm : getPokemonById(lineOrFormId);
+  const isCpuSlot = !allowPlayerBuild;
+  const poke = isCpuSlot ? getPokemonById(lineOrFormId) : evoStatus.currentForm;
   const bs = poke.baseStats;
   const el = document.getElementById(containerId);
+  const cs = progression.getCombatSettings();
   const ultStyleTag = poke.moves.ultimate.style === 'melee' ? 'Cerca' : 'Disparo';
 
-  const evoChipsHtml = allowEvoPick
-    ? evoStatus.line.stages
-        .map((st, idx) => {
-          const unlocked = idx <= evoStatus.maxStage;
-          const active = idx === evoStatus.activeStage;
-          return `<button type="button" class="evo-stage-chip ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-evo-line="${evoStatus.lineId}" data-evo-idx="${idx}" title="${unlocked ? `Usar ${st.name}` : `Desbloquea con ${st.xpRequired} XP`}">${unlocked ? '' : '🔒 '}${st.name}</button>`;
-        })
-        .join('')
-    : '';
+  const ownedDelta = allowPlayerBuild ? progression.getDeltaType(evoStatus.lineId) : null;
+  const eq = allowPlayerBuild ? progression.ensureBuildEntry(evoStatus.lineId) : null;
+  const activeDelta = ownedDelta && eq?.useDelta ? ownedDelta : null;
+  const deltaMeta = activeDelta ? getElementMeta(activeDelta) : null;
+  const displayedTypeLabel = deltaMeta ? `${deltaMeta.icon} δ Delta ${deltaMeta.label}` : poke.typeLabel;
 
-  const evoXpText = evoStatus.isMaxStage
-    ? `⭐ Fase Final`
-    : `XP ${evoStatus.xpCurrentTier}/${evoStatus.xpTargetTier} → ${evoStatus.nextForm.name}`;
+  const evoChipsHtml = evoStatus.line.stages
+    .map((st, idx) => {
+      const unlocked = isCpuSlot || state.mode === 'spectate' ? true : idx <= evoStatus.maxStage;
+      const active = isCpuSlot ? st.id === poke.id : idx === evoStatus.activeStage;
+      return `<button type="button" class="evo-stage-chip ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-evo-line="${evoStatus.lineId}" data-evo-idx="${idx}" data-cpu-slot="${isCpuSlot ? '1' : '0'}" title="${unlocked ? `Usar ${st.name}` : `Desbloquea con ${st.xpRequired} XP`}">${unlocked ? '' : '🔒 '}${st.name}</button>`;
+    })
+    .join('');
+
+  const evoXpText = isCpuSlot
+    ? 'Elige fase evolutiva del Rival'
+    : evoStatus.isMaxStage
+      ? '⭐ Fase Final'
+      : `XP ${evoStatus.xpCurrentTier}/${evoStatus.xpTargetTier} → ${evoStatus.nextForm.name}`;
+
+  let builderHtml = '';
+  if (allowPlayerBuild && progression.isUnlocked(evoStatus.lineId)) {
+    const physAvail = progression.getAvailableMovesForSlot(evoStatus.lineId, 'physical');
+    const specAvail = progression.getAvailableMovesForSlot(evoStatus.lineId, 'special');
+    const nextLocked = [...physAvail.lockedLearnset, ...specAvail.lockedLearnset].sort(
+      (a, b) => a.reqBattles - b.reqBattles
+    )[0];
+
+    const physOpts = physAvail.unlockedOptions
+      .map(
+        (m) =>
+          `<option value="${m.id}" ${eq.physical === m.id ? 'selected' : ''}>${m.name} (${m.tag})</option>`
+      )
+      .join('');
+    const specOpts = specAvail.unlockedOptions
+      .map(
+        (m) =>
+          `<option value="${m.id}" ${eq.special === m.id ? 'selected' : ''}>${m.name} (${m.tag})</option>`
+      )
+      .join('');
+
+    const deltaChipHtml = ownedDelta
+      ? `<button type="button" class="delta-toggle-chip ${eq.useDelta ? '' : 'off'}" data-delta-line="${evoStatus.lineId}" title="Activar/Desactivar Especie Delta descubierta">${getElementMeta(ownedDelta).icon} δ Delta ${getElementMeta(ownedDelta).label}: ${eq.useDelta ? 'ON' : 'OFF'}</button>`
+      : `<span class="builder-hint">δ Delta: rara al jugar</span>`;
+
+    builderHtml = `
+      <div class="builder-box">
+        <div class="builder-head">
+          <span>🛠️ ATAQUES Y MT</span>
+          ${deltaChipHtml}
+        </div>
+        <div class="builder-row">
+          <label>[X]</label>
+          <select data-move-slot="physical" data-move-line="${evoStatus.lineId}">${physOpts}</select>
+        </div>
+        <div class="builder-row">
+          <label>[Z]</label>
+          <select data-move-slot="special" data-move-line="${evoStatus.lineId}">${specOpts}</select>
+        </div>
+        ${
+          nextLocked
+            ? `<div class="builder-hint">🔒 Próximo ataque (${nextLocked.name}) en ${nextLocked.reqBattles - evoStatus.battles} comb. • MTs jugando</div>`
+            : `<div class="builder-hint">💿 Equipa MTs desbloqueadas jugando combates</div>`
+        }
+      </div>
+    `;
+  }
 
   el.innerHTML = `
     <h3>
-      <span>${poke.name}${isShiny ? ' ✨' : ''}</span>
-      <span class="mini-tag">${poke.typeLabel}</span>
+      <span>${activeDelta ? 'δ ' : ''}${poke.name}${isShiny ? ' ✨' : ''}</span>
+      <span class="mini-tag">${displayedTypeLabel}</span>
     </h3>
-    ${
-      allowEvoPick
-        ? `<div class="evo-box">
-             <div class="evo-chain-row">${evoChipsHtml}</div>
-             <div class="evo-xp-label">${evoXpText}</div>
-             <div class="evo-xp-track"><div class="evo-xp-fill" style="width:${evoStatus.progressPct}%"></div></div>
-           </div>`
-        : `<div class="preview-role">${poke.role}</div>`
-    }
+    <div class="evo-box">
+      <div class="evo-chain-row">${evoChipsHtml}</div>
+      <div class="evo-xp-label">${evoXpText}</div>
+      ${isCpuSlot ? '' : `<div class="evo-xp-track"><div class="evo-xp-fill" style="width:${evoStatus.progressPct}%"></div></div>`}
+    </div>
     <div class="simple-stats-pills">
       <span>❤️ ${poke.hp}</span>
       <span>⚔️ ${bs.atk}</span>
       <span>✨ ${bs.spa}</span>
       <span>⚡ ${bs.spe}</span>
     </div>
+    ${builderHtml}
     <div class="passive-box" title="${poke.passive.desc}"><strong>✦ ${poke.passive.name}</strong></div>
     <div class="moves-list">
-      <div class="move-row ult" title="${poke.moves.ultimate.desc}"><strong>★ ${poke.moves.ultimate.name}</strong> <span class="move-power-tag">${ultStyleTag}</span></div>
+      <div class="move-row ult" title="${poke.moves.ultimate.desc}"><strong>★ ${cs.enableZMoves !== false ? poke.moves.ultimate.name : 'Mov. Z Desactivado'}</strong> <span class="move-power-tag">${ultStyleTag}</span></div>
     </div>
   `;
 
-  if (allowEvoPick) {
-    el.querySelectorAll('.evo-stage-chip:not(.locked)').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const lId = btn.dataset.evoLine;
-        const idx = Number(btn.dataset.evoIdx);
+  el.querySelectorAll('.evo-stage-chip:not(.locked)').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const lId = btn.dataset.evoLine;
+      const idx = Number(btn.dataset.evoIdx);
+      if (btn.dataset.cpuSlot === '1') {
+        state.cpuRandomRival = false;
+        state.p2StageOverride = idx;
+        state.p2FormOverride = getPokemonByLineAndStage(lId, idx);
+      } else {
         progression.setSelectedStage(lId, idx);
         if (roomClient.room) {
           roomClient.updateFighter({ pokeId: progression.getCurrentForm(lId).id, isShiny: state.p1Shiny });
         }
-        refreshSelectionUI();
-      });
+      }
+      refreshSelectionUI();
     });
-  }
+  });
+
+  el.querySelectorAll('select[data-move-slot]').forEach((sel) => {
+    sel.addEventListener('change', (e) => {
+      e.stopPropagation();
+      progression.setEquippedMove(sel.dataset.moveLine, sel.dataset.moveSlot, sel.value);
+      refreshSelectionUI();
+    });
+  });
+
+  el.querySelectorAll('button[data-delta-line]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      progression.toggleOwnedDelta(btn.dataset.deltaLine);
+      refreshSelectionUI();
+    });
+  });
 }
 
 function ensureValidUnlockedSelections() {
@@ -948,60 +1078,67 @@ function refreshSelectionUI() {
 
   const isArcade = state.mode === 'arcade';
   const isPvp = state.mode === 'pvp';
+  const isSpectate = state.mode === 'spectate';
   const isOnlinePick = Boolean(roomClient.room);
 
   document.getElementById('slotLabelP2').textContent = isArcade
-    ? 'JEFE FINAL'
+    ? '1.er RIVAL CPU'
     : isPvp
       ? 'JUGADOR 2'
-      : 'RIVAL CPU';
+      : isSpectate
+        ? 'CPU ROJO'
+        : 'RIVAL CPU';
 
-  document.getElementById('btnPickForP2').classList.toggle('hidden', isArcade || isOnlinePick);
+  const pickP2Btn = document.getElementById('btnPickForP2');
+  pickP2Btn.classList.toggle('hidden', isOnlinePick);
+  pickP2Btn.textContent = isPvp ? 'J2' : isSpectate ? 'CPU 2' : 'Rival CPU';
+
   document.getElementById('optTeamSizeWrap').classList.toggle('hidden', isArcade || isOnlinePick);
   document.getElementById('optDiffWrap').classList.toggle('hidden', isPvp || isArcade || isOnlinePick);
   document.getElementById('optRoundsWrap').classList.toggle('hidden', isArcade || isOnlinePick);
 
-  if (isArcade) {
-    state.activePickSlot = 1;
-    state.p2Id = 'mewtwo';
-  }
   if (isOnlinePick) {
     state.activePickSlot = 1;
   }
 
   document.getElementById('pickingLabel').innerHTML =
     state.activePickSlot === 1
-      ? 'Turno: <strong>J1</strong>'
-      : `Turno: <strong>${isPvp ? 'J2' : 'RIVAL'}</strong>`;
+      ? `Turno: <strong>${isSpectate ? 'CPU 1' : 'J1'}</strong>`
+      : `Turno: <strong>${isPvp ? 'J2' : isSpectate ? 'CPU 2' : 'RIVAL CPU'}</strong>`;
 
   document.getElementById('btnStartFight').textContent = isOnlinePick
     ? '✔ CONFIRMAR POKÉMON'
-    : isArcade
-      ? '⚡ ¡PELEAR! ⚡'
-      : '🏟️ ELEGIR ESTADIO →';
+    : '🏟️ ELEGIR ESTADIO →';
 
   document.getElementById('btnPickForP1').classList.toggle('active', state.activePickSlot === 1);
   document.getElementById('btnPickForP2').classList.toggle('active', state.activePickSlot === 2);
   document.getElementById('slotCardP1').classList.toggle('active-slot', state.activePickSlot === 1);
   document.getElementById('slotCardP2').classList.toggle('active-slot', state.activePickSlot === 2);
 
+  const p1HasShiny = progression.hasShinyUnlocked(state.p1Id);
+  const p2HasShiny = isPvp ? progression.hasShinyUnlocked(state.p2Id) : false;
+  state.p1Shiny = p1HasShiny ? Boolean(progression.ensureBuildEntry(state.p1Id).useShiny) : false;
+  state.p2Shiny = p2HasShiny ? Boolean(progression.ensureBuildEntry(state.p2Id).useShiny) : false;
+
+  const pickingCpuNow = isSpectate || (state.activePickSlot === 2 && !isPvp);
   const remToday = progression.getRemainingToday();
   document.querySelectorAll('.poke-card').forEach((card) => {
     const lineId = card.dataset.id;
     const form = progression.getCurrentForm(lineId);
     const unlocked = progression.isUnlocked(lineId);
+    const canPickHere = unlocked || pickingCpuNow;
     const daysLeft = progression.getDaysUntilUnlock(lineId);
     const isP1 = lineId === state.p1Id;
-    const isP2 = !isArcade && !isOnlinePick && lineId === state.p2Id;
+    const isP2 = !isOnlinePick && lineId === state.p2Id;
 
-    card.classList.toggle('locked', !unlocked);
+    card.classList.toggle('locked', !canPickHere);
     card.classList.toggle('sel-p1', isP1);
     card.classList.toggle('sel-p2', isP2);
 
     const thumbEl = document.getElementById(`thumb-${lineId}`);
     if (thumbEl) {
       bindAnimatedSpriteCanvas(thumbEl, form.id, isP1 ? state.p1Shiny : isP2 ? state.p2Shiny : false, {
-        action: unlocked && (isP1 || isP2) ? 'walk' : 'idle',
+        action: canPickHere && (isP1 || isP2) ? 'walk' : 'idle',
         zoom: 1.34,
       });
     }
@@ -1009,13 +1146,16 @@ function refreshSelectionUI() {
     const lockPillTxt = remToday > 0 ? '🔒 Juega' : `🔒 +${daysLeft}d`;
     const metaWrap = document.getElementById(`meta-${lineId}`);
     if (metaWrap) {
-      metaWrap.innerHTML = `<span class="poke-name">${form.name}</span>`;
+      const hasD = progression.getDeltaType(lineId);
+      const dTag = hasD ? ` ${getElementMeta(hasD).icon}δ` : '';
+      const sTag = progression.hasShinyUnlocked(lineId) ? ' ✨' : '';
+      metaWrap.innerHTML = `<span class="poke-name">${form.name}${dTag}${sTag}</span>`;
     }
 
     const badgeWrap = document.getElementById(`badges-${lineId}`);
     badgeWrap.innerHTML =
-      (!unlocked && !isP2 ? `<span class="lock-day-pill">${lockPillTxt}</span>` : '') +
-      (isP1 ? '<span class="sel-badge p1">J1</span>' : '') +
+      (!unlocked && !isP2 && !pickingCpuNow ? `<span class="lock-day-pill">${lockPillTxt}</span>` : '') +
+      (isP1 ? `<span class="sel-badge p1">${isSpectate ? 'C1' : 'J1'}</span>` : '') +
       (isP2 ? `<span class="sel-badge p2">${isPvp ? 'J2' : 'CPU'}</span>` : '');
   });
 
@@ -1023,18 +1163,31 @@ function refreshSelectionUI() {
     card.classList.toggle('selected', card.dataset.id === state.stageId);
   });
 
-  document.getElementById('btnShinyP1').classList.toggle('active', state.p1Shiny);
-  document.getElementById('btnShinyP2').classList.toggle('active', state.p2Shiny);
-  document.getElementById('btnShinyP2').classList.toggle('hidden', isArcade);
+  const btnShiny1 = document.getElementById('btnShinyP1');
+  btnShiny1.classList.toggle('active', state.p1Shiny);
+  btnShiny1.classList.toggle('random-only', !p1HasShiny);
+  btnShiny1.textContent = p1HasShiny ? (state.p1Shiny ? '✨ Shiny ON' : '✨ Shiny OFF') : '🎲 Shiny (Azar)';
+
+  const btnShiny2 = document.getElementById('btnShinyP2');
+  btnShiny2.classList.remove('hidden');
+  btnShiny2.classList.toggle('active', state.p2Shiny);
+  btnShiny2.classList.toggle('random-only', !p2HasShiny);
+  btnShiny2.textContent = p2HasShiny ? (state.p2Shiny ? '✨ Shiny ON' : '✨ Shiny OFF') : '🎲 Shiny (Azar)';
 
   const p1Form = progression.getCurrentForm(state.p1Id);
-  let p2Form = isArcade ? getPokemonById('mewtwo') : state.p2FormOverride || progression.getCurrentForm(state.p2Id);
-  if (!isArcade && !isPvp) {
-    const maxStage = Math.min(getLineById(state.p2Id).stages.length - 1, (p1Form.evoStage || 0) + 1);
-    if ((p2Form.evoStage || 0) > maxStage) {
-      p2Form = getPokemonByLineAndStage(state.p2Id, maxStage);
-    }
-  }
+  let p2Form = isPvp
+    ? progression.getCurrentForm(state.p2Id)
+    : state.p2FormOverride && getLineById(state.p2FormOverride.id).lineId === state.p2Id
+      ? state.p2FormOverride
+      : getPokemonByLineAndStage(
+          state.p2Id,
+          Math.min(getLineById(state.p2Id).stages.length - 1, p1Form.evoStage || 0)
+        );
+
+  const p1Delta =
+    progression.getDeltaType(state.p1Id) && progression.ensureBuildEntry(state.p1Id).useDelta
+      ? getElementMeta(progression.getDeltaType(state.p1Id)).color
+      : p1Form.color;
 
   bindAnimatedSpriteCanvas(document.getElementById('previewSpriteP1'), p1Form.id, state.p1Shiny, {
     action: 'idle',
@@ -1042,24 +1195,19 @@ function refreshSelectionUI() {
     flairOnChange: true,
     flairAction: 'attack1',
     zoom: 1.38,
-    glowColor: p1Form.color,
+    glowColor: p1Delta,
   });
-  bindAnimatedSpriteCanvas(
-    document.getElementById('previewSpriteP2'),
-    p2Form.id,
-    isArcade ? true : state.p2Shiny,
-    {
-      action: 'idle',
-      flairOnMount: true,
-      flairOnChange: true,
-      flairAction: 'attack1',
-      zoom: 1.38,
-      glowColor: p2Form.color,
-    }
-  );
+  bindAnimatedSpriteCanvas(document.getElementById('previewSpriteP2'), p2Form.id, state.p2Shiny, {
+    action: 'idle',
+    flairOnMount: true,
+    flairOnChange: true,
+    flairAction: 'attack1',
+    zoom: 1.38,
+    glowColor: p2Form.color,
+  });
 
-  renderFighterInfoPanel('previewInfoP1', state.p1Id, 'p1', state.p1Shiny, true);
-  renderFighterInfoPanel('previewInfoP2', p2Form.id, isPvp ? 'p2' : 'p1', isArcade ? true : state.p2Shiny, isPvp);
+  renderFighterInfoPanel('previewInfoP1', state.p1Id, 'p1', state.p1Shiny, !isSpectate);
+  renderFighterInfoPanel('previewInfoP2', p2Form.id, isPvp ? 'p2' : 'cpu', state.p2Shiny, isPvp);
 }
 
 // --- SALA ONLINE (LOBBY + INVITACIONES) ---
@@ -1286,34 +1434,35 @@ function launchBattle() {
 
   const p1Form = progression.getCurrentForm(state.p1Id);
   let p2Form;
-  if (state.mode === 'arcade') {
-    p2Form = getPokemonById('mewtwo');
-  } else if (state.mode === 'cpu' || state.mode === 'spectate') {
-    // Contra CPU: rival aleatorio con fase máxima +1 sobre el jugador (nunca Básico vs Stage 2)
-    if (state.cpuRandomRival || state.mode === 'spectate') {
-      const randPick = pickRandomCpuRival(state.p1Id, p1Form.evoStage || 0);
-      state.p2Id = randPick.lineId;
-      state.p2FormOverride = randPick.form;
-      state.p2Shiny = Math.random() < 0.1;
-      p2Form = randPick.form;
-    } else {
-      p2Form = state.p2FormOverride || progression.getCurrentForm(state.p2Id);
-      const maxSt = Math.min(getLineById(state.p2Id).stages.length - 1, (p1Form.evoStage || 0) + 1);
-      if ((p2Form.evoStage || 0) > maxSt) {
-        p2Form = getPokemonByLineAndStage(state.p2Id, maxSt);
-      }
-    }
-  } else {
+  if (state.mode === 'pvp') {
     p2Form = progression.getCurrentForm(state.p2Id);
+  } else if (!state.cpuRandomRival && state.p2FormOverride && getLineById(state.p2FormOverride.id).lineId === state.p2Id) {
+    p2Form = state.p2FormOverride;
+  } else if (!state.cpuRandomRival) {
+    const stIdx = Math.min(getLineById(state.p2Id).stages.length - 1, p1Form.evoStage || 0);
+    p2Form = getPokemonByLineAndStage(state.p2Id, stIdx);
+  } else {
+    const randPick = pickRandomCpuRival(state.p1Id, p1Form.evoStage || 0);
+    state.p2Id = randPick.lineId;
+    state.p2FormOverride = randPick.form;
+    p2Form = randPick.form;
   }
+
+  const combatSettings = progression.getCombatSettings();
+  const p1Build = progression.getFighterBuildConfig(state.p1Id, { forCpu: state.mode === 'spectate' });
+  const p2Build = progression.getFighterBuildConfig(p2Form.id, { forCpu: state.mode !== 'pvp' });
 
   game.startMatch({
     mode: state.mode,
     teamSize: state.mode === 'arcade' ? 1 : Number(document.getElementById('selTeamSize').value) || 1,
     p1Id: p1Form.id,
     p2Id: p2Form.id,
-    p1Shiny: state.p1Shiny,
-    p2Shiny: state.p2Shiny,
+    p1Shiny: p1Build.isShiny,
+    p2Shiny: p2Build.isShiny,
+    p1Build,
+    p2Build,
+    customP2Picked: !state.cpuRandomRival,
+    combatSettings,
     stageId: state.stageId,
     difficulty: document.getElementById('selDifficulty').value,
     roundsToWin: Number(document.getElementById('selRounds').value),
@@ -1436,7 +1585,9 @@ function updateSingleFighterHud(suffix, fSnap, winsCount, roundsToWin, keyHint) 
   ultTxt.classList.toggle('ready', fSnap.ultReady);
   portraitBox.classList.toggle('ult-glow', fSnap.ultReady);
 
-  if (fSnap.ultReady) {
+  if (fSnap.zMovesEnabled === false) {
+    ultTxt.textContent = 'MOV. Z DESACTIVADO';
+  } else if (fSnap.ultReady) {
     ultTxt.textContent = keyHint ? `⚡ ¡LISTA! [${keyHint}]` : '⚡ ¡ULTIMATE LISTA!';
   } else if (fSnap.ultUsed) {
     ultTxt.textContent = 'ULTIMATE USADA';
@@ -1770,28 +1921,46 @@ function bindEvents() {
   });
 
   document.getElementById('btnPickForP2').addEventListener('click', () => {
-    if (state.mode !== 'arcade' && !roomClient.room) {
+    if (!roomClient.room) {
       state.activePickSlot = 2;
       refreshSelectionUI();
     }
   });
 
   document.getElementById('slotCardP1').addEventListener('click', (e) => {
-    if (e.target.id === 'btnShinyP1') return;
+    if (e.target.closest('select, button')) return;
     state.activePickSlot = 1;
     refreshSelectionUI();
   });
 
   document.getElementById('slotCardP2').addEventListener('click', (e) => {
-    if (e.target.id === 'btnShinyP2') return;
-    if (state.mode !== 'arcade' && !roomClient.room) {
+    if (e.target.closest('select, button')) return;
+    if (!roomClient.room) {
       state.activePickSlot = 2;
       refreshSelectionUI();
     }
   });
 
+  const flashRandomShinyInfo = () => {
+    const banner = document.getElementById('dailyUnlockBanner');
+    const txt = document.getElementById('dailyUnlockText');
+    if (!banner || !txt) return;
+    banner.classList.add('new-unlock');
+    txt.textContent =
+      '🎲 Las variantes ✨ Shiny y δ Delta aparecen aleatoriamente jugando combates (una vez descubiertas podrás activarlas aquí).';
+    if (state.lockNoticeTimer) clearTimeout(state.lockNoticeTimer);
+    state.lockNoticeTimer = setTimeout(() => {
+      state.lockNoticeTimer = null;
+      updateDailyBannerDefault();
+    }, 3500);
+  };
+
   document.getElementById('btnShinyP1').addEventListener('click', () => {
-    state.p1Shiny = !state.p1Shiny;
+    if (!progression.hasShinyUnlocked(state.p1Id)) {
+      flashRandomShinyInfo();
+      return;
+    }
+    state.p1Shiny = progression.toggleOwnedShiny(state.p1Id);
     if (roomClient.room) {
       roomClient.updateFighter({ pokeId: progression.getCurrentForm(state.p1Id).id, isShiny: state.p1Shiny });
     }
@@ -1799,13 +1968,19 @@ function bindEvents() {
   });
 
   document.getElementById('btnShinyP2').addEventListener('click', () => {
-    state.p2Shiny = !state.p2Shiny;
+    if (state.mode !== 'pvp' || !progression.hasShinyUnlocked(state.p2Id)) {
+      flashRandomShinyInfo();
+      return;
+    }
+    state.p2Shiny = progression.toggleOwnedShiny(state.p2Id);
     refreshSelectionUI();
   });
 
   document.getElementById('btnRandomFighters').addEventListener('click', () => {
     const unlockedIds = progression.getUnlockedIds();
-    const r1 = unlockedIds[Math.floor(Math.random() * unlockedIds.length)];
+    const allIds = POKEMON_LINES.map((l) => l.lineId);
+    const p1Pool = state.mode === 'spectate' ? allIds : unlockedIds;
+    const r1 = p1Pool[Math.floor(Math.random() * p1Pool.length)];
     state.p1Id = r1;
 
     if (roomClient.room) {
@@ -1813,9 +1988,12 @@ function bindEvents() {
     } else if (state.mode === 'pvp') {
       const p2Pool = unlockedIds.length > 1 ? unlockedIds.filter((id) => id !== r1) : unlockedIds;
       state.p2Id = p2Pool[Math.floor(Math.random() * p2Pool.length)];
-    } else if (state.mode !== 'arcade') {
-      const others = POKEMON_LINES.map((l) => l.lineId).filter((id) => id !== r1);
-      state.p2Id = others[Math.floor(Math.random() * others.length)];
+      state.cpuRandomRival = false;
+    } else {
+      const randPick = pickRandomCpuRival(r1, progression.getCurrentForm(r1).evoStage || 0);
+      state.p2Id = randPick.lineId;
+      state.p2FormOverride = randPick.form;
+      state.cpuRandomRival = true;
     }
     refreshSelectionUI();
   });
@@ -1833,11 +2011,65 @@ function bindEvents() {
   document.getElementById('btnLaunchFromStage').addEventListener('click', launchBattle);
 
   document.getElementById('btnStartFight').addEventListener('click', () => {
-    if (roomClient.room || state.mode === 'arcade') {
+    if (roomClient.room) {
       launchBattle();
       return;
     }
     openStageSelectScreen();
+  });
+
+  // Pantalla Completa (Topbar, HUD de Combate y Menú de Pausa)
+  ['btnFullscreenTop', 'btnFullscreenHud', 'btnPauseFullscreen'].forEach((btnId) => {
+    const el = document.getElementById(btnId);
+    if (el) el.addEventListener('click', toggleFullscreenApp);
+  });
+
+  // Modal Ajustes de Combate (Mega Evoluciones, Dinamax/Gigamax, Movimientos Z, Tiempo/Bloodmoon)
+  const syncCombatSettingsUI = () => {
+    const cs = progression.getCombatSettings();
+    document.getElementById('chkEnableMega').checked = cs.enableMega !== false;
+    document.getElementById('chkEnableDynamax').checked = cs.enableDynamax !== false;
+    document.getElementById('chkEnableZMoves').checked = cs.enableZMoves !== false;
+    document.getElementById('chkStageHazards').checked = cs.stageHazards !== false;
+    document.getElementById('chkItemsModal').checked = cs.itemsEnabled !== false;
+    document.getElementById('selTransformPref').value = cs.transformPref || 'auto';
+    document.getElementById('selTimeModal').value = String(cs.timeLimit || 150);
+    document.getElementById('selTime').value = String(cs.timeLimit || 150);
+    document.getElementById('selItems').value = cs.itemsEnabled !== false ? 'true' : 'false';
+  };
+  syncCombatSettingsUI();
+
+  const openCombatSettingsModal = () => {
+    syncCombatSettingsUI();
+    modals.combatSettings.classList.remove('hidden');
+  };
+
+  ['btnOpenCombatSettings', 'btnOpenCombatSettingsTop'].forEach((id) => {
+    const btn = document.getElementById(id);
+    if (btn) btn.addEventListener('click', openCombatSettingsModal);
+  });
+
+  document.getElementById('btnCloseCombatSettings').addEventListener('click', () => {
+    const nextSettings = progression.saveCombatSettings({
+      enableMega: document.getElementById('chkEnableMega').checked,
+      enableDynamax: document.getElementById('chkEnableDynamax').checked,
+      enableZMoves: document.getElementById('chkEnableZMoves').checked,
+      stageHazards: document.getElementById('chkStageHazards').checked,
+      itemsEnabled: document.getElementById('chkItemsModal').checked,
+      transformPref: document.getElementById('selTransformPref').value,
+      timeLimit: Number(document.getElementById('selTimeModal').value) || 150,
+    });
+    document.getElementById('selTime').value = String(nextSettings.timeLimit);
+    document.getElementById('selItems').value = nextSettings.itemsEnabled ? 'true' : 'false';
+    modals.combatSettings.classList.add('hidden');
+    if (state.screen === 'select') refreshSelectionUI();
+  });
+
+  document.getElementById('selTime').addEventListener('change', (e) => {
+    progression.saveCombatSettings({ timeLimit: Number(e.target.value) || 150 });
+  });
+  document.getElementById('selItems').addEventListener('change', (e) => {
+    progression.saveCombatSettings({ itemsEnabled: e.target.value === 'true' });
   });
 
   const musicBtn = document.getElementById('btnToggleMusic');

@@ -81,7 +81,29 @@ export class ThreeArenaRenderer {
     this.itemMeshes = [];
   }
 
+  setBloodmoonMode(active = false) {
+    this.bloodmoonMode = Boolean(active);
+    if (this.bloodmoonMode) {
+      if (!this.savedBgColor && this.scene.background) {
+        this.savedBgColor = this.scene.background.clone();
+      }
+      if (!this.savedFogColor && this.scene.fog) {
+        this.savedFogColor = this.scene.fog.color.clone();
+      }
+      this.scene.background = new THREE.Color(0x2b050d);
+      if (this.scene.fog) this.scene.fog.color.setHex(0x450a14);
+    } else if (this.savedBgColor) {
+      this.scene.background = this.savedBgColor.clone();
+      if (this.scene.fog && this.savedFogColor) this.scene.fog.color.copy(this.savedFogColor);
+      this.savedBgColor = null;
+      this.savedFogColor = null;
+    }
+  }
+
   buildStage(stage) {
+    this.bloodmoonMode = false;
+    this.savedBgColor = null;
+    this.savedFogColor = null;
     this.clearCombatVfx();
     while (this.stageGroup.children.length > 0) {
       this.stageGroup.remove(this.stageGroup.children[0]);
@@ -2279,6 +2301,19 @@ export class ThreeArenaRenderer {
     if (match.activeCutscene) {
       const cs = match.activeCutscene;
       const prog = Math.max(0, Math.min(1, 1 - cs.timer / Math.max(0.01, cs.maxTimer)));
+      if (cs.kind === 'transform' && cs.fighter) {
+        // Primer plano 3D idéntico a la cinemática de presentación para Mega Evolución y Dinamax/Gigamax
+        const fx = to3DX(cs.fighter.x);
+        const fy = to3DY(cs.fighter.centerY);
+        const zoomDist = cs.transformKind === 'gigamax' ? 8.2 : 6.4;
+        const targetPos = new THREE.Vector3(fx + (cs.fighter.facing || 1) * 1.9, Math.max(1.35, fy + 0.6), zoomDist);
+        const targetLook = new THREE.Vector3(fx, Math.max(0.9, fy + 0.28), 0);
+        this.camPos.lerp(targetPos, Math.min(1, dt * 11));
+        this.camLook.lerp(targetLook, Math.min(1, dt * 13));
+        this.camera.position.set(this.camPos.x + shakeX, this.camPos.y + shakeY, this.camPos.z);
+        this.camera.lookAt(this.camLook);
+        return;
+      }
       if (cs.kind === 'ultReady' && cs.fighter) {
         const fx = to3DX(cs.fighter.x);
         const fy = to3DY(cs.fighter.centerY);

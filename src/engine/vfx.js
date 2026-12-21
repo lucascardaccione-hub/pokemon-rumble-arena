@@ -415,43 +415,95 @@ export class VFXManager {
     ctx.translate(x, y);
     ctx.rotate(rot);
     if (type === 'electric') {
-      ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = Math.max(1.8, size * 0.34);
+      // Rayo quebrado gráfico real
+      ctx.strokeStyle = '#ffffff';
+      ctx.fillStyle = '#facc15';
+      ctx.lineWidth = Math.max(2, size * 0.35);
       ctx.beginPath();
-      ctx.moveTo(-size, -size * 0.5);
-      ctx.lineTo(0, -size * 0.1);
-      ctx.lineTo(-size * 0.2, size * 0.35);
-      ctx.lineTo(size, size * 0.7);
+      ctx.moveTo(-size * 1.1, -size * 0.6);
+      ctx.lineTo(-size * 0.1, -size * 0.1);
+      ctx.lineTo(-size * 0.35, size * 0.35);
+      ctx.lineTo(size * 1.1, size * 0.85);
       ctx.stroke();
-    } else if (type === 'fire' || type === 'dragon') {
-      ctx.fillStyle = color || '#f97316';
+    } else if (type === 'fire') {
+      // Lengua de fuego real con núcleo incandescente
+      ctx.fillStyle = '#ef4444';
       ctx.beginPath();
-      ctx.moveTo(0, -size * 1.3);
-      ctx.quadraticCurveTo(size * 0.9, 0, 0, size);
-      ctx.quadraticCurveTo(-size * 0.9, 0, 0, -size * 1.3);
+      ctx.moveTo(0, -size * 1.45);
+      ctx.quadraticCurveTo(size * 1.05, -size * 0.1, 0, size * 1.05);
+      ctx.quadraticCurveTo(-size * 1.05, -size * 0.1, 0, -size * 1.45);
+      ctx.fill();
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.arc(0, size * 0.05, size * 0.58, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fef08a';
       ctx.beginPath();
-      ctx.arc(0, size * 0.15, size * 0.36, 0, Math.PI * 2);
+      ctx.arc(0, size * 0.2, size * 0.32, 0, Math.PI * 2);
       ctx.fill();
-    } else if (type === 'grass') {
-      ctx.fillStyle = '#4ade80';
-      ctx.strokeStyle = '#dcfce7';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(-size * 1.1, 0);
-      ctx.quadraticCurveTo(0, -size * 0.75, size * 1.1, 0);
-      ctx.quadraticCurveTo(0, size * 0.75, -size * 1.1, 0);
-      ctx.fill();
-      ctx.stroke();
-    } else if (type === 'water') {
-      ctx.fillStyle = '#38bdf8';
-      ctx.strokeStyle = '#e0f2fe';
+    } else if (type === 'rock' || type === 'ground') {
+      // Fragmento de roca facetado 3D
+      ctx.fillStyle = '#78350f';
+      ctx.strokeStyle = '#d97706';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.arc(0, 0, size * 0.78, 0, Math.PI * 2);
+      ctx.moveTo(-size * 0.9, -size * 0.3);
+      ctx.lineTo(-size * 0.2, -size * 0.95);
+      ctx.lineTo(size * 0.85, -size * 0.45);
+      ctx.lineTo(size * 0.95, size * 0.5);
+      ctx.lineTo(-size * 0.1, size * 0.9);
+      ctx.lineTo(-size * 0.95, size * 0.4);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      ctx.fillStyle = '#fcd34d';
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.2, -size * 0.85);
+      ctx.lineTo(size * 0.7, -size * 0.4);
+      ctx.lineTo(0, 0);
+      ctx.closePath();
+      ctx.fill();
+    } else if (type === 'ice') {
+      // Cristal de hielo hexagonal
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 1.8;
+      for (let k = 0; k < 3; k++) {
+        const a = (k * Math.PI) / 3;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * -size, Math.sin(a) * -size);
+        ctx.lineTo(Math.cos(a) * size, Math.sin(a) * size);
+        ctx.stroke();
+      }
+    } else if (type === 'grass') {
+      // Hoja botánica con nervadura central
+      ctx.fillStyle = '#22c55e';
+      ctx.strokeStyle = '#bbf7d0';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(-size * 1.2, 0);
+      ctx.quadraticCurveTo(0, -size * 0.85, size * 1.2, 0);
+      ctx.quadraticCurveTo(0, size * 0.85, -size * 1.2, 0);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.9, 0);
+      ctx.lineTo(size * 0.9, 0);
+      ctx.stroke();
+    } else if (type === 'water') {
+      // Gota de agua brillante con reflejo blanco
+      ctx.fillStyle = '#0ea5e9';
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(0, -size * 1.2);
+      ctx.quadraticCurveTo(size * 0.95, size * 0.2, 0, size * 0.95);
+      ctx.quadraticCurveTo(-size * 0.95, size * 0.2, 0, -size * 1.2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-size * 0.2, size * 0.2, size * 0.22, 0, Math.PI * 2);
+      ctx.fill();
     } else if (type === 'psychic' || type === 'fairy' || type === 'ghost') {
       ctx.strokeStyle = color || '#d946ef';
       ctx.lineWidth = 2;
@@ -463,7 +515,6 @@ export class VFXManager {
       ctx.arc(0, 0, size * 0.32, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      // Lucha / Acero / Bicho / Tierra: destello romboidal de poder
       ctx.fillStyle = color || '#fde047';
       ctx.beginPath();
       ctx.moveTo(0, -size * 1.15);
@@ -499,7 +550,8 @@ export class VFXManager {
 
       const zOff = ((idx % 3) - 1) * 0.08 + (f.team === 0 ? 0.03 : -0.03);
       const footPt = this.projectToScreen(f.x, f.y, zOff, width, height);
-      const cellPx = f.height * 2.85 * (f.isBoss ? 1.15 : 1.0);
+      const transformScale = f.visualScaleMult || 1.0;
+      const cellPx = f.height * 2.85 * (f.isBoss ? 1.15 : 1.0) * transformScale;
       const topPt = this.projectToScreen(f.x, f.y - cellPx, zOff, width, height);
       const drawSize = Math.max(48, Math.abs(footPt.y - topPt.y));
 
@@ -640,6 +692,50 @@ export class VFXManager {
           const ey = footPt.y - 6 - lift;
           ctx.globalAlpha = 0.82;
           this.drawElementalMote(ctx, f.data.type, ex, ey, 5.5, f.data.color, ang);
+        }
+        ctx.restore();
+      }
+
+      // 1a-ter. AURA DE MEGA EVOLUCIÓN (prisma arcoíris + ADN) O NUBES CARMESÍ DE DINAMAX / GIGAMAX
+      if (f.transformedMode && !f.isFainted) {
+        ctx.save();
+        if (f.transformedMode === 'mega') {
+          ctx.globalCompositeOperation = 'lighter';
+          const hueShift = (nowT * 140) % 360;
+          ctx.strokeStyle = `hsla(${hueShift}, 95%, 68%, 0.85)`;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.ellipse(footPt.x, bodyCy, dw * 0.42, dh * 0.44, Math.sin(nowT * 3) * 0.3, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = `hsla(${(hueShift + 120) % 360}, 95%, 68%, 0.75)`;
+          ctx.beginPath();
+          ctx.ellipse(footPt.x, bodyCy, dw * 0.32, dh * 0.46, -Math.sin(nowT * 3) * 0.35, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (f.transformedMode === 'gigamax') {
+          // 3 Nubes Dinamax carmesí orbitando sobre la cabeza del Pokémon gigante
+          const cloudBaseY = footPt.y - dh * 0.92;
+          ctx.globalCompositeOperation = 'lighter';
+          const dAura = ctx.createRadialGradient(footPt.x, bodyCy, 10, footPt.x, bodyCy, dw * 0.62);
+          dAura.addColorStop(0, 'rgba(244, 63, 94, 0.36)');
+          dAura.addColorStop(1, 'rgba(159, 18, 57, 0)');
+          ctx.fillStyle = dAura;
+          ctx.beginPath();
+          ctx.arc(footPt.x, bodyCy, dw * 0.62, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalCompositeOperation = 'source-over';
+
+          for (let c = 0; c < 3; c++) {
+            const ca = nowT * 2.8 + (c * Math.PI * 2) / 3;
+            const cx = footPt.x + Math.cos(ca) * (dw * 0.28);
+            const cy = cloudBaseY + Math.sin(ca) * 5;
+            ctx.fillStyle = 'rgba(225, 29, 72, 0.9)';
+            ctx.strokeStyle = '#fda4af';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, 13, 5.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
         }
         ctx.restore();
       }
@@ -1133,97 +1229,280 @@ export class VFXManager {
       }
 
       if (p.kind === 'fist') {
+        // 👊 PUÑO MARCIAL GRÁFICO: pulgar + 4 nudillos definidos + ondas de impacto sónicas
         ctx.scale(dir, 1);
-        // Doble anillo sónico de choque frente al puño de energía
         for (let m = 0; m < 2; m++) {
-          ctx.strokeStyle = m === 0 ? '#ffffff' : 'rgba(254, 240, 138, 0.85)';
+          ctx.strokeStyle = m === 0 ? '#ffffff' : 'rgba(254, 240, 138, 0.88)';
           ctx.lineWidth = 3 - m;
           ctx.beginPath();
-          ctx.ellipse(-r * 0.35 - m * 8, 0, r * 0.36, r * (1.05 + m * 0.2), 0, 0, Math.PI * 2);
+          ctx.ellipse(-r * 0.45 - m * 8, 0, r * 0.34, r * (1.05 + m * 0.22), 0, 0, Math.PI * 2);
           ctx.stroke();
         }
-        ctx.strokeStyle = 'rgba(254, 240, 138, 0.92)';
-        ctx.lineWidth = 3.2;
+        // Brazalete energético
+        ctx.fillStyle = '#991b1b';
+        ctx.fillRect(-r * 1.15, -r * 0.48, r * 0.45, r * 0.96);
+        // Dorso del puño
+        ctx.fillStyle = p.color || '#ef4444';
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.arc(r * 0.5, 0, r * 1.15, -Math.PI * 0.4, Math.PI * 0.4);
-        ctx.stroke();
-
-        ctx.fillStyle = p.color || '#f59e0b';
-        ctx.strokeStyle = '#fef3c7';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.roundRect(-r * 0.9, -r * 0.72, r * 1.6, r * 1.44, 7);
+        ctx.roundRect(-r * 0.78, -r * 0.74, r * 1.45, r * 1.48, 8);
         ctx.fill();
         ctx.stroke();
-
-        ctx.fillStyle = '#ffffff';
-        for (let k = -1; k <= 1; k++) {
+        // 4 nudillos frontales redondeados + pulgar cruzado
+        ctx.fillStyle = '#fde68a';
+        for (let k = 0; k < 4; k++) {
+          const ky = -r * 0.54 + k * (r * 0.36);
           ctx.beginPath();
-          ctx.arc(r * 0.72, k * r * 0.42, r * 0.28, 0, Math.PI * 2);
+          ctx.roundRect(r * 0.38, ky - r * 0.16, r * 0.48, r * 0.32, 4);
           ctx.fill();
+          ctx.stroke();
         }
-      } else if (p.kind === 'electric') {
-        ctx.scale(dir, 1);
-        const pulse = 1 + Math.sin(nowT * 48) * 0.1;
-        ctx.scale(pulse, pulse);
-        ctx.strokeStyle = '#ffffff';
-        ctx.fillStyle = '#facc15';
-        ctx.lineWidth = 2.8;
+        ctx.fillStyle = '#fb923c';
         ctx.beginPath();
-        ctx.moveTo(-r * 1.55, -4);
-        ctx.lineTo(-r * 0.2, -r * 0.72);
-        ctx.lineTo(0, -1);
-        ctx.lineTo(r * 1.55, -r * 0.48);
-        ctx.lineTo(r * 0.25, r * 0.72);
-        ctx.lineTo(0, 2);
+        ctx.roundRect(-r * 0.15, r * 0.36, r * 0.65, r * 0.34, 5);
+        ctx.fill();
+        ctx.stroke();
+      } else if (p.kind === 'rock') {
+        // 🪨 PEÑASCO DE ROCA / TIERRA 3D FACETADO: caras sombreadas, grietas y guijarros orbitando
+        ctx.save();
+        ctx.rotate(nowT * 8 * dir);
+        // Base rocosa oscura
+        ctx.fillStyle = '#57361a';
+        ctx.strokeStyle = '#291809';
+        ctx.lineWidth = 2.6;
+        const pts = [
+          [-r * 1.05, -r * 0.35],
+          [-r * 0.45, -r * 1.08],
+          [r * 0.42, -r * 0.98],
+          [r * 1.12, -r * 0.32],
+          [r * 0.96, r * 0.58],
+          [r * 0.25, r * 1.06],
+          [-r * 0.65, r * 0.88],
+          [-r * 1.12, r * 0.28],
+        ];
+        ctx.beginPath();
+        pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
-        // Ramificaciones eléctricas vivas regeneradas en cada frame
-        for (let b = -1; b <= 1; b += 2) {
-          const j1 = Math.sin(nowT * 62 + b) * 7;
-          const j2 = Math.cos(nowT * 54 - b) * 8;
-          ctx.strokeStyle = b > 0 ? '#ffffff' : '#fef08a';
-          ctx.lineWidth = 2;
+        // Faceta media cálida ocre
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.85, -r * 0.25);
+        ctx.lineTo(-r * 0.35, -r * 0.88);
+        ctx.lineTo(r * 0.88, -r * 0.24);
+        ctx.lineTo(r * 0.35, r * 0.45);
+        ctx.lineTo(-r * 0.55, r * 0.32);
+        ctx.closePath();
+        ctx.fill();
+
+        // Cresta iluminada superior arenisca
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.35, -r * 0.88);
+        ctx.lineTo(r * 0.38, -r * 0.82);
+        ctx.lineTo(r * 0.72, -r * 0.22);
+        ctx.lineTo(0, -r * 0.18);
+        ctx.closePath();
+        ctx.fill();
+
+        // Grieta de fractura en la piedra
+        ctx.strokeStyle = '#1c1008';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.4, -r * 0.2);
+        ctx.lineTo(0, r * 0.12);
+        ctx.lineTo(r * 0.45, -r * 0.05);
+        ctx.moveTo(0, r * 0.12);
+        ctx.lineTo(-r * 0.15, r * 0.55);
+        ctx.stroke();
+        ctx.restore();
+
+        // 3 escombros/guijarros pequeños girando alrededor
+        for (let g = 0; g < 3; g++) {
+          const ga = nowT * 11 + (g * Math.PI * 2) / 3;
+          ctx.fillStyle = g === 0 ? '#fbbf24' : '#92400e';
           ctx.beginPath();
-          ctx.moveTo(-r * 1.1, b * 4 + j1 * 0.4);
-          ctx.lineTo(-r * 0.2, b * 10 + j2);
-          ctx.lineTo(r * 0.5, -b * 6 + j1);
-          ctx.lineTo(r * 1.25, b * 5);
-          ctx.stroke();
-        }
-      } else if (p.kind === 'leaf' || (p.shuriken && p.color === '#22c55e')) {
-        // Estela de mini-hojas orbitando la hoja navaja principal
-        for (let s = 0; s < 2; s++) {
-          const oa = nowT * 14 + s * Math.PI;
-          ctx.save();
-          ctx.translate(Math.cos(oa) * r * 0.95, Math.sin(oa) * r * 0.55);
-          ctx.rotate(oa);
-          ctx.fillStyle = '#86efac';
-          ctx.beginPath();
-          ctx.ellipse(0, 0, r * 0.42, r * 0.16, 0, 0, Math.PI * 2);
+          ctx.rect(Math.cos(ga) * r * 1.32 - 3, Math.sin(ga) * r * 1.05 - 3, 6, 5);
           ctx.fill();
-          ctx.restore();
         }
-        ctx.rotate(nowT * 17 * dir);
-        ctx.fillStyle = '#22c55e';
-        ctx.strokeStyle = '#dcfce7';
+      } else if (p.kind === 'ice') {
+        // ❄️ LANZA GLACIAL Y CRISTAL DE HIELO DE 6 PUNTAS
+        ctx.scale(dir, 1);
+        // Lanza de hielo translúcida
+        ctx.fillStyle = 'rgba(103, 232, 249, 0.88)';
+        ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.moveTo(-r * 1.22, 0);
-        ctx.quadraticCurveTo(0, -r * 0.86, r * 1.22, 0);
-        ctx.quadraticCurveTo(0, r * 0.86, -r * 1.22, 0);
+        ctx.moveTo(r * 1.55, 0);
+        ctx.lineTo(r * 0.15, -r * 0.68);
+        ctx.lineTo(-r * 1.35, -r * 0.28);
+        ctx.lineTo(-r * 0.85, 0);
+        ctx.lineTo(-r * 1.35, r * 0.28);
+        ctx.lineTo(r * 0.15, r * 0.68);
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.6;
+
+        // Brillo especular central
+        ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.moveTo(-r * 0.9, 0);
-        ctx.lineTo(r * 0.9, 0);
+        ctx.moveTo(r * 1.3, 0);
+        ctx.lineTo(0, -r * 0.25);
+        ctx.lineTo(-r * 0.6, 0);
+        ctx.lineTo(0, r * 0.25);
+        ctx.closePath();
+        ctx.fill();
+
+        // Copo cristalino giratorio en la cola
+        ctx.save();
+        ctx.translate(-r * 0.4, 0);
+        ctx.rotate(nowT * 8);
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 2;
+        for (let k = 0; k < 3; k++) {
+          const a = (k * Math.PI) / 3;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * -r * 0.72, Math.sin(a) * -r * 0.72);
+          ctx.lineTo(Math.cos(a) * r * 0.72, Math.sin(a) * r * 0.72);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (p.kind === 'electric') {
+        // ⚡ RELÁMPAGO RAMIFICADO REAL DE ALTO VOLTAJE (zigzag vivo con arcos secundarios)
+        ctx.scale(dir, 1);
+        const jA = Math.sin(nowT * 68) * r * 0.32;
+        const jB = Math.cos(nowT * 58) * r * 0.34;
+        const boltPts = [
+          [-r * 1.85, jA * 0.4],
+          [-r * 1.05, -r * 0.58 + jB * 0.5],
+          [-r * 0.35, r * 0.38 - jA * 0.4],
+          [r * 0.42, -r * 0.66 + jA * 0.5],
+          [r * 0.95, r * 0.22 + jB * 0.3],
+          [r * 1.75, 0],
+        ];
+        // Halo amarillo exterior del rayo
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'miter';
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = r * 0.68;
+        ctx.beginPath();
+        boltPts.forEach(([bx, by], i) => (i === 0 ? ctx.moveTo(bx, by) : ctx.lineTo(bx, by)));
         ctx.stroke();
-      } else if (p.kind === 'shuriken') {
-        // Anillo vórtice de agua/acero girando alrededor del shuriken
+
+        // Núcleo blanco puro incandescente del relámpago
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = r * 0.28;
+        ctx.stroke();
+
+        // 3 Ramificaciones eléctricas laterales bifurcándose como un rayo real
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = '#fef08a';
+        [1, 2, 3].forEach((idx) => {
+          const [ox, oy] = boltPts[idx];
+          const side = idx % 2 === 0 ? 1 : -1;
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.lineTo(ox + r * 0.45, oy + side * r * 0.65);
+          ctx.lineTo(ox + r * 0.85, oy + side * r * 0.45);
+          ctx.stroke();
+        });
+      } else if (p.kind === 'leaf' || (p.shuriken && p.color === '#22c55e')) {
+        // 🌿 HOJA BOTÁNICA ASERRADA + ZARCILLOS DE LÁTIGO CEPA
+        ctx.save();
+        ctx.scale(dir, 1);
+        ctx.strokeStyle = '#16a34a';
+        ctx.lineWidth = 3;
+        for (const s of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(-r * 0.9, s * (r * 0.65 + Math.sin(nowT * 24) * 5), -r * 1.75, -s * r * 0.25);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.rotate(nowT * 15 * dir);
+        ctx.fillStyle = '#22c55e';
+        ctx.strokeStyle = '#bbf7d0';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-r * 1.32, 0);
+        ctx.quadraticCurveTo(-r * 0.3, -r * 0.95, r * 1.32, 0);
+        ctx.quadraticCurveTo(-r * 0.3, r * 0.95, -r * 1.32, 0);
+        ctx.fill();
+        ctx.stroke();
+        // Nervadura central y venas laterales de hoja real
+        ctx.strokeStyle = '#dcfce7';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-r * 1.1, 0);
+        ctx.lineTo(r * 1.1, 0);
+        [-0.45, 0, 0.45].forEach((vx) => {
+          ctx.moveTo(r * vx, 0);
+          ctx.lineTo(r * (vx + 0.28), -r * 0.42);
+          ctx.moveTo(r * vx, 0);
+          ctx.lineTo(r * (vx + 0.28), r * 0.42);
+        });
+        ctx.stroke();
+      } else if (p.kind === 'water') {
+        // 💧 CHORRO / OLA DE AGUA REAL CON CRESTA DE ESPUMA Y BURBUJAS
+        ctx.scale(dir, 1);
+        const wGrad = ctx.createLinearGradient(-r * 1.6, 0, r * 1.3, 0);
+        wGrad.addColorStop(0, 'rgba(2, 132, 199, 0.15)');
+        wGrad.addColorStop(0.5, 'rgba(14, 165, 233, 0.92)');
+        wGrad.addColorStop(1, '#e0f2fe');
+        ctx.fillStyle = wGrad;
+        ctx.beginPath();
+        ctx.moveTo(r * 1.32, 0);
+        ctx.quadraticCurveTo(r * 0.4, -r * 1.08, -r * 1.65, -r * 0.45);
+        ctx.quadraticCurveTo(-r * 1.0, 0, -r * 1.65, r * 0.45);
+        ctx.quadraticCurveTo(r * 0.4, r * 1.08, r * 1.32, 0);
+        ctx.fill();
+
+        // Cresta blanca espumosa frontal
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(r * 0.3, 0, r * 0.78, -Math.PI * 0.42, Math.PI * 0.42);
+        ctx.stroke();
+
+        // Burbujas y gotas de agua salpicando
+        for (let b = 0; b < 4; b++) {
+          const bx = -r * (0.2 + b * 0.34);
+          const by = Math.sin(nowT * 22 + b * 1.8) * r * 0.42;
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(bx, by, r * (0.24 - b * 0.03), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else if (p.kind === 'dragon') {
+        // 🐉 COMETA / COLMILLO DRACÓNICO ENVUELTO EN LLAMAS AZULES Y VIOLETAS
+        ctx.scale(dir, 1);
+        ctx.fillStyle = '#4f46e5';
+        ctx.beginPath();
+        ctx.moveTo(r * 1.45, 0);
+        ctx.quadraticCurveTo(0, -r * 1.25, -r * 1.8, -r * 0.55);
+        ctx.lineTo(-r * 1.1, 0);
+        ctx.lineTo(-r * 1.8, r * 0.55);
+        ctx.quadraticCurveTo(0, r * 1.25, r * 1.45, 0);
+        ctx.fill();
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(r * 1.25, 0);
+        ctx.lineTo(-r * 0.45, -r * 0.52);
+        ctx.lineTo(-r * 0.1, 0);
+        ctx.lineTo(-r * 0.45, r * 0.52);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(r * 0.45, -r * 0.15, r * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.kind === 'shuriken' || p.kind === 'steel') {
         ctx.save();
         ctx.rotate(-nowT * 12 * dir);
         ctx.strokeStyle = hexToRgba('#e0f2fe', 0.72);
@@ -1235,14 +1514,14 @@ export class VFXManager {
         ctx.restore();
 
         ctx.rotate(nowT * 22 * dir);
-        ctx.fillStyle = p.color || '#38bdf8';
+        ctx.fillStyle = p.color || '#94a3b8';
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
         for (let b = 0; b < 4; b++) {
           const a = (b * Math.PI) / 2;
           const aMid = a + Math.PI / 4;
-          ctx.lineTo(Math.cos(a) * r * 1.32, Math.sin(a) * r * 1.32);
+          ctx.lineTo(Math.cos(a) * r * 1.35, Math.sin(a) * r * 1.35);
           ctx.lineTo(Math.cos(aMid) * r * 0.36, Math.sin(aMid) * r * 0.36);
         }
         ctx.closePath();
@@ -1250,82 +1529,122 @@ export class VFXManager {
         ctx.stroke();
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2);
+        ctx.arc(0, 0, r * 0.24, 0, Math.PI * 2);
         ctx.fill();
       } else if (p.kind === 'psychic') {
         ctx.save();
         ctx.rotate(nowT * 7.5);
         ctx.strokeStyle = p.color || '#d946ef';
-        ctx.lineWidth = 2.8;
+        ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.ellipse(0, 0, r * 1.2, r * 0.62, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, r * 1.25, r * 0.62, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
 
         ctx.save();
         ctx.rotate(-nowT * 6.5);
         ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.ellipse(0, 0, r * 0.62, r * 1.2, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, r * 0.62, r * 1.25, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
 
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(0, 0, r * (0.42 + Math.sin(nowT * 24) * 0.08), 0, Math.PI * 2);
+        ctx.arc(0, 0, r * (0.45 + Math.sin(nowT * 24) * 0.08), 0, Math.PI * 2);
         ctx.fill();
-      } else if (p.kind === 'shadow') {
-        // Tentáculos de materia oscura girando alrededor de Bola Sombra
-        for (let t = 0; t < 4; t++) {
-          const ta = nowT * 9 + (t * Math.PI) / 2;
-          ctx.strokeStyle = hexToRgba(p.color || '#a855f7', 0.8);
-          ctx.lineWidth = 3;
+      } else if (p.kind === 'shadow' || p.kind === 'ghost') {
+        // 👻 FUEGO FATUO / BOLA SOMBRA ESPECTRAL CON ESTELAS DE HUMO OSCURO Y OJOS ROJOS
+        ctx.save();
+        ctx.scale(dir, 1);
+        for (let w = -1; w <= 1; w++) {
+          ctx.fillStyle = 'rgba(88, 28, 135, 0.72)';
           ctx.beginPath();
-          ctx.arc(0, 0, r * 1.08, ta, ta + 0.85);
-          ctx.stroke();
+          ctx.ellipse(
+            -r * (0.85 + Math.abs(w) * 0.3),
+            w * r * 0.38 + Math.sin(nowT * 28 + w) * 3,
+            r * 0.65,
+            r * 0.28,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
         }
+        ctx.restore();
+
         ctx.fillStyle = '#1e1b4b';
         ctx.strokeStyle = p.color || '#a855f7';
-        ctx.lineWidth = 2.8;
+        ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2);
+        ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = '#f43f5e';
         ctx.beginPath();
-        ctx.arc(-4.2, -2, 2.7, 0, Math.PI * 2);
-        ctx.arc(4.2, -2, 2.7, 0, Math.PI * 2);
+        ctx.arc(-4.5, -2, 3, 0, Math.PI * 2);
+        ctx.arc(4.5, -2, 3, 0, Math.PI * 2);
         ctx.fill();
-      } else if (p.kind === 'fireball') {
+      } else if (p.kind === 'fireball' || p.kind === 'fire') {
+        // 🔥 LLAMARADA / FUEGO REAL: 3 capas de lenguas de fuego ondulantes + brasas y humo cálido
         ctx.scale(dir, 1);
-        const flk = Math.sin(nowT * 46) * r * 0.16;
-        ctx.fillStyle = p.color || '#f97316';
+        const f1 = Math.sin(nowT * 48) * r * 0.24;
+        const f2 = Math.cos(nowT * 54) * r * 0.22;
+
+        // Humo incandescente posterior
+        ctx.fillStyle = 'rgba(124, 45, 18, 0.45)';
         ctx.beginPath();
-        ctx.moveTo(r * 1.28, 0);
-        ctx.quadraticCurveTo(0, -r * 1.15, -r * 1.6 - flk, -r * 0.52);
-        ctx.lineTo(-r * 0.95, -r * 0.14);
-        ctx.lineTo(-r * 1.75 + flk, 0);
-        ctx.lineTo(-r * 0.95, r * 0.14);
-        ctx.lineTo(-r * 1.6 - flk, r * 0.52);
-        ctx.quadraticCurveTo(0, r * 1.15, r * 1.28, 0);
+        ctx.arc(-r * 1.45, f2 * 0.5, r * 0.55, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = '#fef08a';
+        // Capa exterior carmesí-roja con lenguas de llama vivas
+        ctx.fillStyle = '#dc2626';
         ctx.beginPath();
-        ctx.arc(r * 0.28, 0, r * 0.56, 0, Math.PI * 2);
+        ctx.moveTo(r * 1.38, 0);
+        ctx.quadraticCurveTo(r * 0.35, -r * 1.25, -r * 1.2, -r * 0.82 + f1);
+        ctx.lineTo(-r * 0.78, -r * 0.3);
+        ctx.lineTo(-r * 1.95 - f2, -r * 0.12);
+        ctx.lineTo(-r * 1.05, r * 0.18);
+        ctx.lineTo(-r * 1.72 + f1, r * 0.72);
+        ctx.quadraticCurveTo(r * 0.35, r * 1.25, r * 1.38, 0);
+        ctx.fill();
+
+        // Capa media naranja brillante
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.moveTo(r * 1.18, 0);
+        ctx.quadraticCurveTo(r * 0.2, -r * 0.88, -r * 1.15 - f1 * 0.6, -r * 0.42);
+        ctx.lineTo(-r * 0.7, 0);
+        ctx.lineTo(-r * 1.25 + f2 * 0.6, r * 0.42);
+        ctx.quadraticCurveTo(r * 0.2, r * 0.88, r * 1.18, 0);
+        ctx.fill();
+
+        // Núcleo amarillo-blanco ardiente + chispas de brasa
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.ellipse(r * 0.25, 0, r * 0.68, r * 0.48, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(r * 0.38, 0, r * 0.28, 0, Math.PI * 2);
+        ctx.arc(r * 0.42, 0, r * 0.28, 0, Math.PI * 2);
         ctx.fill();
+
+        for (let e = 0; e < 3; e++) {
+          const ex = -r * (0.9 + ((nowT * 4 + e * 0.33) % 1) * 1.1);
+          const ey = Math.sin(nowT * 30 + e * 2.2) * r * 0.55;
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(ex, ey, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else {
-        // Esfera Aural / Hidropulso con remolinos internos animados
+        // 💧/✨ Esfera Aural / Agua a presión con remolinos claros
         ctx.fillStyle = hexToRgba(p.color || '#38bdf8', 0.88);
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.arc(0, 0, r * 0.86, 0, Math.PI * 2);
+        ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
@@ -1438,6 +1757,115 @@ export class VFXManager {
   renderCutscene2D(ctx, width, height, cs, fighterNodes = []) {
     const prog = Math.max(0, Math.min(1, 1 - cs.timer / Math.max(0.01, cs.maxTimer)));
     const nowT = performance.now() / 1000;
+
+    if (cs.kind === 'transform' && cs.fighter) {
+      // Cinemática en Primer Plano 3D para MEGA EVOLUCIÓN y DINAMAX / GIGAMAX (Round 2 a 50% HP)
+      const f = cs.fighter;
+      const isGiga = cs.transformKind === 'gigamax';
+      const zOff = ((f.slot % 3) - 1) * 0.08 + (f.team === 0 ? 0.03 : -0.03);
+      const footPt = this.projectToScreen(f.x, f.y, zOff, width, height);
+      const topPt = this.projectToScreen(f.x, f.y - f.height * 2.85 * (f.visualScaleMult || 1.2), zOff, width, height);
+      const dh = Math.max(72, Math.abs(footPt.y - topPt.y));
+      const cx = footPt.x;
+      const cy = footPt.y - dh * 0.48;
+      const env = prog < 0.14 ? prog / 0.14 : prog > 0.85 ? (1 - prog) / 0.15 : 1;
+
+      ctx.save();
+      const vigCol = isGiga ? '#e11d48' : '#ec4899';
+      const vig = ctx.createRadialGradient(cx, cy, 40, cx, cy, 520);
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(0.5, hexToRgba(vigCol, 0.22 * env));
+      vig.addColorStop(1, `rgba(4, 6, 18, ${0.65 * env})`);
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.globalCompositeOperation = 'lighter';
+      if (!isGiga) {
+        // MEGA EVOLUCIÓN: Capullo prismático arcoíris + Símbolo ADN de Mega Piedra que estalla
+        const cocoonAlpha = prog < 0.62 ? env : env * Math.max(0, 1 - (prog - 0.62) / 0.25);
+        for (let r = 0; r < 10; r++) {
+          const ang = (r / 10) * Math.PI * 2 + nowT * 4;
+          const hue = (r * 36 + nowT * 200) % 360;
+          ctx.strokeStyle = `hsla(${hue}, 95%, 68%, ${0.75 * env})`;
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(ang) * (95 + prog * 180), cy + Math.sin(ang) * (95 + prog * 180));
+          ctx.stroke();
+        }
+        if (cocoonAlpha > 0.05) {
+          const cGrad = ctx.createRadialGradient(cx, cy, 8, cx, cy, dh * 0.72);
+          cGrad.addColorStop(0, `rgba(255,255,255,${0.9 * cocoonAlpha})`);
+          cGrad.addColorStop(0.5, `rgba(244,114,182,${0.65 * cocoonAlpha})`);
+          cGrad.addColorStop(1, 'rgba(56,189,248,0)');
+          ctx.fillStyle = cGrad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, dh * 0.72, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Emblema ADN de Mega Evolución sobre el Pokémon
+        ctx.save();
+        ctx.translate(cx, cy - dh * 0.65);
+        ctx.scale(0.9 + Math.sin(prog * Math.PI) * 0.35, 0.9 + Math.sin(prog * Math.PI) * 0.35);
+        for (let s = -1; s <= 1; s += 2) {
+          ctx.strokeStyle = s > 0 ? '#38bdf8' : '#f472b6';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          for (let y = -28; y <= 28; y += 4) {
+            const x = Math.sin(y * 0.14 + nowT * 10) * 16 * s;
+            if (y === -28) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else {
+        // DINAMAX / GIGAMAX: Pilar carmesí colosal + 3 Nubes Dinamax arremolinándose arriba
+        const beamGrad = ctx.createLinearGradient(cx - 95, 0, cx + 95, 0);
+        beamGrad.addColorStop(0, 'rgba(225, 29, 72, 0)');
+        beamGrad.addColorStop(0.5, `rgba(244, 63, 94, ${0.72 * env})`);
+        beamGrad.addColorStop(1, 'rgba(225, 29, 72, 0)');
+        ctx.fillStyle = beamGrad;
+        ctx.fillRect(cx - 95, 0, 190, footPt.y + 18);
+
+        for (let c = 0; c < 3; c++) {
+          const ca = nowT * 5 + (c * Math.PI * 2) / 3;
+          const clX = cx + Math.cos(ca) * 58;
+          const clY = cy - dh * 0.62 + Math.sin(ca) * 12;
+          ctx.fillStyle = `rgba(244, 63, 94, ${0.9 * env})`;
+          ctx.beginPath();
+          ctx.ellipse(clX, clY, 26, 10, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      // Cartel de presentación estilo Intro 3D
+      ctx.save();
+      ctx.globalAlpha = env;
+      const boxW = 310;
+      const boxH = 52;
+      const bx = Math.max(20, Math.min(width - boxW - 20, cx - boxW * 0.5));
+      const by = Math.min(height - 92, footPt.y + 14);
+      ctx.fillStyle = 'rgba(5, 9, 20, 0.92)';
+      ctx.strokeStyle = isGiga ? '#f43f5e' : '#fde047';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, boxW, boxH, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.font = '900 12px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = isGiga ? '#fda4af' : '#fde047';
+      ctx.fillText(isGiga ? '🌩️ ¡DESPERTAR GIGAMAX / DINAMAX!' : '🧬 ¡MEGA EVOLUCIÓN ACTIVADA!', bx + boxW * 0.5, by + 18);
+
+      ctx.font = 'italic 900 18px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(f.name.toUpperCase(), bx + boxW * 0.5, by + 40);
+      ctx.restore();
+      return;
+    }
 
     if (cs.kind === 'ultReady' && cs.fighter) {
       const f = cs.fighter;

@@ -80,6 +80,11 @@ export class RumbleGame {
     this.crumbleMask = new Array(CRUMBLE_SEGMENTS).fill(false);
     this.crumbleWarn = new Array(CRUMBLE_SEGMENTS).fill(false);
     this.crumbleAnnounced = false;
+    this.roundFightElapsed = 0;
+    this.bloodmoonActive = false;
+    if (this.renderer3D.setBloodmoonMode) {
+      this.renderer3D.setBloodmoonMode(false);
+    }
 
     this.lastFrameTs = 0;
     this.rafId = null;
@@ -105,13 +110,27 @@ export class RumbleGame {
 
     this.difficulty = config.difficulty || 'normal';
     this.roundsToWin = config.roundsToWin || 2;
-    this.itemsEnabled = config.itemsEnabled !== undefined ? config.itemsEnabled : true;
+    this.combatSettings = config.combatSettings || {
+      enableMega: true,
+      enableDynamax: true,
+      enableZMoves: true,
+      transformPref: 'auto',
+      stageHazards: true,
+      itemsEnabled: true,
+    };
+    this.itemsEnabled =
+      config.itemsEnabled !== undefined ? config.itemsEnabled : this.combatSettings.itemsEnabled !== false;
     this.roundTimeLimit = config.timeLimit || 150;
+    this.roundFightElapsed = 0;
+    this.bloodmoonActive = false;
 
     this.p1Id = config.p1Id || 'charmander';
     this.p1Shiny = Boolean(config.p1Shiny);
+    this.p1Build = config.p1Build || null;
     this.p2Id = config.p2Id || 'squirtle';
     this.p2Shiny = Boolean(config.p2Shiny);
+    this.p2Build = config.p2Build || null;
+    this.customP2Picked = Boolean(config.customP2Picked);
 
     this.remoteInputs.clear();
     this.remoteDisconnected.clear();
@@ -138,7 +157,12 @@ export class RumbleGame {
         getPokemonByLineAndStage(line.lineId, Math.min(line.stages.length - 1, maxAllowedEvo, desired)).id;
 
       this.arcadeOpponents = [
-        { pokeId: pickStage(pool[0], baseEvo), stageId: 'indigo', diff: 'easy', boss: false },
+        {
+          pokeId: this.customP2Picked ? this.p2Id : pickStage(pool[0], baseEvo),
+          stageId: config.stageId || 'indigo',
+          diff: 'easy',
+          boss: false,
+        },
         { pokeId: pickStage(pool[1], baseEvo), stageId: 'powerplant', diff: 'normal', boss: false },
         { pokeId: pickStage(pool[2], baseEvo + 1), stageId: 'volcano', diff: 'normal', boss: false },
         { pokeId: pickStage(pool[3], baseEvo + 1), stageId: 'skypillar', diff: 'hard', boss: false },
@@ -174,10 +198,10 @@ export class RumbleGame {
     const baseEvo = p1Form.evoStage || 0;
     const maxAllowedEvo = Math.min(2, baseEvo + 1); // Máximo +1 fase sobre el jugador (nunca Básico vs Fase 2)
 
-    // Si es CPU, garantizar que p2Form tampoco supere baseEvo + 1
+    // Si el usuario eligió explícitamente al rival o juega 2J Local / Espectador, respetar su elección exacta
     const p2ClampedStage =
-      this.mode === 'pvp'
-        ? p2RawForm.evoStage
+      this.mode === 'pvp' || this.mode === 'spectate' || this.customP2Picked
+        ? p2RawForm.evoStage || 0
         : Math.min(p2RawForm.evoStage || 0, maxAllowedEvo);
     const p2Form = getPokemonByLineAndStage(p2RawForm.lineId, p2ClampedStage);
 
@@ -202,6 +226,7 @@ export class RumbleGame {
           team: 0,
           pokeId: p1Form.id,
           isShiny: this.p1Shiny,
+          buildConfig: this.p1Build,
           label: this.mode === 'spectate' ? 'CPU A1' : 'J1',
           control: this.mode === 'spectate' ? 'cpu' : 'local0',
           isLocalPlayer: this.mode !== 'spectate',
@@ -225,6 +250,7 @@ export class RumbleGame {
           team: 1,
           pokeId: p2Form.id,
           isShiny: this.p2Shiny,
+          buildConfig: this.p2Build,
           label: this.mode === 'pvp' ? 'J2' : this.mode === 'spectate' ? 'CPU R1' : 'CPU',
           control: this.mode === 'pvp' ? 'local1' : 'cpu',
           isLocalPlayer: false,
@@ -253,6 +279,7 @@ export class RumbleGame {
         team: 0,
         pokeId: this.p1Id,
         isShiny: this.p1Shiny,
+        buildConfig: this.p1Build,
         label: 'J1',
         control: 'local0',
         isLocalPlayer: true,
@@ -260,7 +287,8 @@ export class RumbleGame {
       {
         team: 1,
         pokeId: step.pokeId,
-        isShiny: step.boss ? true : this.p2Shiny,
+        isShiny: step.boss ? true : this.arcadeStageIndex === 0 ? this.p2Shiny : Math.random() < 0.08,
+        buildConfig: this.arcadeStageIndex === 0 ? this.p2Build : null,
         isBoss: step.boss,
         bossPowerScale: step.bossPowerScale || 1.0,
         label: step.boss ? 'JEFE' : 'CPU',
@@ -303,6 +331,8 @@ export class RumbleGame {
           isLocalPlayer: Boolean(entry.isLocalPlayer),
           clientId: entry.clientId || null,
           bossPowerScale: entry.bossPowerScale || 1.0,
+          buildConfig: entry.buildConfig || null,
+          zMovesEnabled: this.combatSettings?.enableZMoves !== false,
         }
       );
       fighter.isCpuTag = entry.control === 'cpu';
@@ -357,6 +387,11 @@ export class RumbleGame {
     this.crumbleMask = new Array(CRUMBLE_SEGMENTS).fill(false);
     this.crumbleWarn = new Array(CRUMBLE_SEGMENTS).fill(false);
     this.crumbleAnnounced = false;
+    this.roundFightElapsed = 0;
+    this.bloodmoonActive = false;
+    if (this.renderer3D.setBloodmoonMode) {
+      this.renderer3D.setBloodmoonMode(false);
+    }
 
     const teamCounts = [0, 0];
     let anyReviving = false;
@@ -436,6 +471,25 @@ export class RumbleGame {
 
   triggerHitstop(duration = 0.02) {
     this.hitstopTimer = Math.max(this.hitstopTimer, duration);
+  }
+
+  triggerTransformationCutscene(fighter, transformKind = 'mega', fromNet = false) {
+    if (!fighter || (this.activeCutscene && this.activeCutscene.kind === 'ultHit')) return;
+    audio.play('ultReadySurge');
+    if (audio.playPokemonCry) {
+      audio.playPokemonCry(fighter.data.id, 'ult');
+    }
+    const accent = transformKind === 'gigamax' ? '#e11d48' : '#f472b6';
+    this.vfx.spawnShockwave(fighter.x, fighter.centerY, 150, accent, 7, 0.5, true);
+    this.vfx.spawnBurst(fighter.x, fighter.centerY, 26, { color: accent, speedMax: 320 }, true);
+    this.vfx.addShake(11, 0.25);
+    this.activeCutscene = {
+      kind: 'transform',
+      transformKind,
+      fighter,
+      timer: 1.25,
+      maxTimer: 1.25,
+    };
   }
 
   triggerUltReadyCutscene(fighter, fromNet = false) {
@@ -999,15 +1053,21 @@ export class RumbleGame {
         if (this.noticeFade <= 0) this.statusNotice = '';
       }
 
+      this.roundFightElapsed = (this.roundFightElapsed || 0) + rawDt;
       if (this.roundTimeLimit < 500) {
         this.timeLeft = Math.max(0, this.timeLeft - rawDt);
         this.updateCrumblingFloor();
         if (this.timeLeft <= 0) {
           this.handleRoundFinish(true);
         }
+      } else {
+        // Tiempo Infinito: A los 5 minutos (300s) se alza la Bloodmoon y el estadio comienza a corromperse
+        this.updateCrumblingFloor();
       }
 
-      this.updateHazards(dt);
+      if (this.combatSettings?.stageHazards !== false) {
+        this.updateHazards(dt);
+      }
       this.updateItems(dt);
     } else if (this.phase === 'roundEnd') {
       this.phaseTimer -= rawDt;
@@ -1089,18 +1149,30 @@ export class RumbleGame {
   }
 
   updateCrumblingFloor() {
-    if (this.timeLeft > 15 || this.roundTimeLimit >= 500) return;
+    const isInfinite = this.roundTimeLimit >= 500;
+    if (!isInfinite && this.timeLeft > 15) return;
+    if (isInfinite && (this.roundFightElapsed || 0) < 300) return;
 
     if (!this.crumbleAnnounced) {
       this.crumbleAnnounced = true;
-      this.statusNotice = '⚠️ ¡15s: EL SUELO SE DESMORONA!';
-      this.noticeFade = 1.6;
+      if (isInfinite) {
+        this.bloodmoonActive = true;
+        if (this.renderer3D.setBloodmoonMode) {
+          this.renderer3D.setBloodmoonMode(true);
+        }
+        this.statusNotice = '🌑 ¡BLOODMOON (5 MIN): EL ESTADIO SE CORROMPE!';
+      } else {
+        this.statusNotice = '⚠️ ¡15s: EL SUELO SE DESMORONA!';
+      }
+      this.noticeFade = 2.4;
       audio.play('countdown');
-      this.vfx.addShake(9, 0.25);
+      this.vfx.addShake(11, 0.3);
     }
 
     // Cada ~2.8 segundos cae un par de bloques exteriores hacia el centro (0&9, 1&8, 2&7, 3&6)
-    const elapsed15 = Math.max(0, 15 - this.timeLeft);
+    const elapsed15 = isInfinite
+      ? Math.max(0, (this.roundFightElapsed || 0) - 300)
+      : Math.max(0, 15 - this.timeLeft);
     const pairs = [
       [0, 9],
       [1, 8],
@@ -1623,6 +1695,7 @@ export class RumbleGame {
           localKos: localF ? localF.koCount || 0 : 0,
           localMaxCombo: localF ? localF.maxCombo || 0 : 0,
           localDamageDealt: localF ? Math.round(localF.totalDamageDealt || 0) : 0,
+          localWildShiny: Boolean(localF?.wildShinyProc),
           wins: [...this.wins],
           isArcadeChampion: this.mode === 'arcade' && matchWinnerTeam === 0,
           mode: this.mode,
@@ -1673,6 +1746,9 @@ export class RumbleGame {
       physName: f.data.moves.physical.name,
       spName: f.data.moves.special.name,
       ultName: f.data.moves.ultimate.name,
+      zMovesEnabled: f.zMovesEnabled !== false,
+      transformedMode: f.transformedMode || null,
+      isDelta: Boolean(f.data.isDelta),
       combo: f.comboHitsDisplay,
     };
   }
@@ -1685,7 +1761,7 @@ export class RumbleGame {
     const local = this.serializeFighterHud(localRaw);
 
     return {
-      timeLeft: this.roundTimeLimit >= 500 ? '∞' : Math.ceil(this.timeLeft),
+      timeLeft: this.roundTimeLimit >= 500 ? (this.bloodmoonActive ? '🌑' : '∞') : Math.ceil(this.timeLeft),
       roundNumber: this.roundNumber,
       roundsToWin: this.roundsToWin,
       wins: this.wins,
