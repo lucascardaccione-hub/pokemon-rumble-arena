@@ -952,11 +952,12 @@ export class RumbleGame {
       return;
     }
 
+    const BASE_COMBAT_PACE = 0.89;
     if (this.slowMoTimer > 0) {
       this.slowMoTimer -= rawDt;
-      this.timeScale = this.slowMoTimer > 0 ? 0.32 : 1.0;
+      this.timeScale = this.slowMoTimer > 0 ? 0.32 : BASE_COMBAT_PACE;
     } else {
-      this.timeScale = 1.0;
+      this.timeScale = BASE_COMBAT_PACE;
     }
 
     if (this.hitstopTimer > 0) {
@@ -997,7 +998,7 @@ export class RumbleGame {
       }
 
       if (this.roundTimeLimit < 500) {
-        this.timeLeft = Math.max(0, this.timeLeft - dt);
+        this.timeLeft = Math.max(0, this.timeLeft - rawDt);
         this.updateCrumblingFloor();
         if (this.timeLeft <= 0) {
           this.handleRoundFinish(true);
