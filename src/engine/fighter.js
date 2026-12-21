@@ -85,6 +85,18 @@ export class Fighter {
     this.actionAnim = playSoulRevive ? 'faint' : 'idle';
     this.actionAnimTime = 0;
     this.attackAnimTimer = 0;
+    this.visualAnimTimer = 0;
+    this.visualAnimState = this.actionAnim;
+    this.jumpSquashTimer = 0;
+    this.landSquashTimer = 0;
+    this.airFlipTimer = 0;
+    this.airFlipDir = 1;
+    this.lungeTimer = 0;
+    this.lungeMax = 0.24;
+    this.lungeStyle = 'jab';
+    this.afterimages = [];
+    this.afterimageSampleCd = 0;
+    this.stepDustCd = 0;
     this.hitstunTimer = 0;
     this.invulnTimer = 0;
     this.hitFlash = 0;
@@ -257,10 +269,66 @@ export class Fighter {
   }
 
   update(dt, input, match) {
-    const isAttackAction =
-      this.actionAnim === 'attack1' || this.actionAnim === 'attack2' || this.actionAnim === 'shoot';
-    this.actionAnimTime += dt * (isAttackAction ? this.getAttackSpeedMultiplier() : 1.0);
+    let animRate = 1.16;
+    if (this.actionAnim === 'shoot') {
+      animRate = 1.95 * this.getAttackSpeedMultiplier();
+    } else if (this.actionAnim === 'attack1' || this.actionAnim === 'attack2') {
+      animRate = 1.68 * this.getAttackSpeedMultiplier();
+    } else if (this.actionAnim === 'walk') {
+      animRate = Math.max(1.18, Math.min(2.35, (Math.abs(this.vx) / 195) * 1.68));
+    } else if (this.actionAnim === 'jump') {
+      animRate = 1.3;
+    }
+    this.actionAnimTime += dt * animRate;
     this.displayHp += (this.hp - this.displayHp) * Math.min(1, dt * 9);
+
+    if (this.visualAnimTimer > 0) this.visualAnimTimer = Math.max(0, this.visualAnimTimer - dt);
+    if (this.jumpSquashTimer > 0) this.jumpSquashTimer = Math.max(0, this.jumpSquashTimer - dt);
+    if (this.landSquashTimer > 0) this.landSquashTimer = Math.max(0, this.landSquashTimer - dt);
+    if (this.airFlipTimer > 0) this.airFlipTimer = Math.max(0, this.airFlipTimer - dt);
+    if (this.lungeTimer > 0) this.lungeTimer = Math.max(0, this.lungeTimer - dt);
+    if (this.afterimageSampleCd > 0) this.afterimageSampleCd = Math.max(0, this.afterimageSampleCd - dt);
+    if (this.stepDustCd > 0) this.stepDustCd = Math.max(0, this.stepDustCd - dt);
+
+    for (let i = this.afterimages.length - 1; i >= 0; i--) {
+      this.afterimages[i].life -= dt;
+      if (this.afterimages[i].life <= 0) this.afterimages.splice(i, 1);
+    }
+
+    const wantAfterimage =
+      !this.isFainted &&
+      (this.dashTimer > 0 ||
+        this.airFlipTimer > 0.08 ||
+        (this.lungeTimer > 0 &&
+          (this.lungeStyle === 'finisher' || this.lungeStyle === 'uppercut' || this.lungeStyle === 'meteor')) ||
+        (this.hitstunTimer > 0 && Math.hypot(this.vx, this.vy) > 430));
+    if (wantAfterimage && this.afterimageSampleCd <= 0) {
+      this.afterimageSampleCd = 0.028;
+      this.afterimages.push({
+        x: this.x,
+        y: this.y,
+        anim: this.actionAnim,
+        animTime: this.actionAnimTime,
+        facing: this.facing,
+        color: this.data.color,
+        life: 0.16,
+        maxLife: 0.16,
+      });
+      if (this.afterimages.length > 6) this.afterimages.shift();
+    }
+
+    if (
+      !this.isFainted &&
+      this.onGround &&
+      Math.abs(this.vx) > 150 &&
+      this.stepDustCd <= 0 &&
+      match &&
+      match.vfx &&
+      match.vfx.spawnDustPuff
+    ) {
+      this.stepDustCd = 0.13;
+      match.vfx.spawnDustPuff(this.x - Math.sign(this.vx) * 10, this.y, -Math.sign(this.vx), 0.78);
+    }
 
     // Si está derrotado (K.O.), permanece tendido en el suelo mientras su alma sube
     if (this.isFainted || this.hp <= 0) {
@@ -544,8 +612,12 @@ export class Fighter {
         match.vfx.spawnBurst(this.x, this.centerY, 10, { color: this.data.color, speedMax: 180 });
       } else {
         this.dashTimer = 0.15;
+        this.jumpSquashTimer = 0.11;
         if (kind === 'dodge' || kind === 'drain') {
           this.invulnTimer = 0.22;
+        }
+        if (match.vfx.spawnDustPuff) {
+          match.vfx.spawnDustPuff(this.x, this.y, -this.dashDir, 1.3);
         }
         match.vfx.spawnBurst(this.x, this.y - 10, 5, { color: kind ? this.data.color : '#e2e8f0', speedMax: 140 });
       }
@@ -594,7 +666,20 @@ export class Fighter {
         this.onGround = false;
         this.crouching = false;
         this.jumpsLeft--;
-        match.vfx.spawnShockwave(this.x, this.y, isAirJump ? 32 : 24, '#e2e8f0', 3, 0.16);
+        this.visualAnimTimer = 0;
+        this.actionAnim = '';
+        this.setActionAnim('jump');
+        this.jumpSquashTimer = 0.16;
+        if (isAirJump) {
+          this.airFlipTimer = 0.34;
+          this.airFlipDir = moveDir || this.facing;
+          if (match.vfx.spawnAirRing) {
+            match.vfx.spawnAirRing(this.x, this.y - 6, this.data.color);
+          }
+        } else if (match.vfx.spawnDustPuff) {
+          match.vfx.spawnDustPuff(this.x, this.y, 0, 1.18);
+        }
+        match.vfx.spawnShockwave(this.x, this.y, isAirJump ? 36 : 26, isAirJump ? this.data.color : '#e2e8f0', 3, 0.18);
       } else if (passiveKind === 'teleport' && !this.onGround) {
         input.consume('jump');
         match.vfx.spawnShockwave(this.x, this.centerY, 50, this.data.color, 4, 0.2);
@@ -808,6 +893,11 @@ export class Fighter {
     this.physicalCooldown = (isFinisher ? baseInterval * 1.95 : baseInterval) * cdBoost;
     this.attackAnimTimer = (isFinisher ? 0.36 : 0.25) / Math.max(0.8, this.getAttackSpeedMultiplier() * 0.9);
     this.state = isFinisher ? 'attack2' : 'attack1';
+    this.visualAnimState = this.state;
+    this.visualAnimTimer = isFinisher ? 0.34 : 0.29;
+    this.lungeMax = isFinisher ? 0.32 : 0.24;
+    this.lungeTimer = this.lungeMax;
+    this.lungeStyle = isUppercut ? 'uppercut' : isMeteor ? 'meteor' : isFinisher ? 'finisher' : 'jab';
     this.actionAnim = '';
     this.setActionAnim(this.state);
     if (this.data.type === 'bug' || this.data.type === 'grass' || this.data.type === 'dragon' || this.data.type === 'water') {
@@ -856,12 +946,19 @@ export class Fighter {
 
     const tilt = isUppercut ? -0.65 : isMeteor ? 0.65 : this.comboStep === 1 ? -0.25 : 0.28;
     match.vfx.spawnSlash(
-      this.x + this.facing * 24,
+      this.x + this.facing * 26,
       hitY,
       this.facing,
-      (isFinisher ? 52 : 40) * (1 + chargeRatio * 0.38),
+      (isFinisher ? 56 : 44) * (1 + chargeRatio * 0.38),
       isCharged ? '#fde047' : this.data.color,
-      tilt
+      tilt,
+      false,
+      {
+        isFinisher,
+        isCharged,
+        elemType: this.data.type,
+        comboStep: this.comboStep,
+      }
     );
     if (isCharged) {
       match.vfx.spawnShockwave(hitX, hitY, 72 + chargeRatio * 36, this.data.color, 5, 0.22);
@@ -900,6 +997,11 @@ export class Fighter {
     this.specialCooldown = move.cooldown * spCdMult;
     this.attackAnimTimer = 0.22 / Math.max(0.85, this.getAttackSpeedMultiplier() * 0.9);
     this.state = 'shoot';
+    this.visualAnimState = 'shoot';
+    this.visualAnimTimer = 0.3;
+    this.lungeMax = 0.24;
+    this.lungeTimer = 0.24;
+    this.lungeStyle = 'shoot';
     this.actionAnim = '';
     this.setActionAnim('shoot');
     if (audio.playPokemonCry) {
@@ -917,6 +1019,9 @@ export class Fighter {
     const knockMult = 1 + chargeRatio * 0.42;
     const radMult = 1 + chargeRatio * 0.4;
 
+    if (match.vfx.spawnMuzzleFlash) {
+      match.vfx.spawnMuzzleFlash(ox, oy, dir, this.data.color, this.data.type, 1 + chargeRatio * 0.55);
+    }
     if (chargeRatio >= 0.25) {
       match.vfx.spawnShockwave(ox, oy, 54 + chargeRatio * 30, this.data.color, 4, 0.2);
       match.vfx.spawnBurst(ox, oy, 8, { color: '#fde047', speedMax: 180 });
@@ -1400,6 +1505,8 @@ export class Fighter {
   applyPhysics(dt, match) {
     const stage = match.stage;
     const prevY = this.y;
+    const wasOnGround = this.onGround;
+    const impactVy = this.vy;
 
     const gMult = stage.gravityMult * (this.data.floatGravity || 1.0);
     this.vy += BASE_GRAVITY * gMult * dt;
@@ -1476,6 +1583,13 @@ export class Fighter {
             this.onGround = true;
             this.jumpsLeft = this.data.maxJumps;
             if (p.dx) this.x += p.dx;
+            if (!wasOnGround && impactVy > 180) {
+              this.landSquashTimer = Math.min(0.18, 0.1 + (impactVy / 1100) * 0.08);
+              this.airFlipTimer = 0;
+              if (match.vfx && match.vfx.spawnDustPuff) {
+                match.vfx.spawnDustPuff(this.x, this.y, 0, Math.min(1.35, 0.7 + impactVy / 950));
+              }
+            }
           }
           break;
         }
@@ -1528,6 +1642,13 @@ export class Fighter {
           this.vy = 0;
           this.onGround = true;
           this.jumpsLeft = this.data.maxJumps;
+          if (!wasOnGround && impactVy > 180) {
+            this.landSquashTimer = Math.min(0.18, 0.1 + (impactVy / 1100) * 0.08);
+            this.airFlipTimer = 0;
+            if (match.vfx && match.vfx.spawnDustPuff) {
+              match.vfx.spawnDustPuff(this.x, this.y, 0, Math.min(1.45, 0.75 + impactVy / 900));
+            }
+          }
         }
       }
     } else if (groundBroken && this.y > 750 && !this.isFainted) {
@@ -1557,6 +1678,9 @@ export class Fighter {
     } else if (this.guarding) {
       this.state = 'guard';
       this.setActionAnim('guard');
+    } else if (this.visualAnimTimer > 0) {
+      this.state = this.visualAnimState;
+      this.setActionAnim(this.visualAnimState);
     } else if (!this.onGround) {
       this.state = 'jump';
       this.setActionAnim('jump');

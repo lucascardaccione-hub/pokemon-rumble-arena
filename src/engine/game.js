@@ -374,6 +374,7 @@ export class RumbleGame {
         this.vfx.spawnSoulReturn(f, 0.92);
       }
     });
+    this.vfx.preloadHdSprites(this.fighters);
 
     if (this.roundNumber === 1 && this.fighters.length > 0) {
       this.introQueue = this.fighters.map((f) => f.slot);
@@ -462,8 +463,8 @@ export class RumbleGame {
       attacker,
       defender,
       attackInfo,
-      timer: 1.45,
-      maxTimer: 1.45,
+      timer: 1.65,
+      maxTimer: 1.65,
       impactApplied: false,
     };
     if (!fromNet && this.netRole === 'host') {
@@ -481,9 +482,9 @@ export class RumbleGame {
     this.elapsedTime += slowDt;
     this.updatePlatforms();
 
-    if (cs.fighter) cs.fighter.actionAnimTime += rawDt * 1.15;
-    if (cs.attacker) cs.attacker.actionAnimTime += rawDt * 0.9;
-    if (cs.defender) cs.defender.actionAnimTime += rawDt * 0.55;
+    if (cs.fighter) cs.fighter.actionAnimTime += rawDt * 1.35;
+    if (cs.attacker) cs.attacker.actionAnimTime += rawDt * 1.65;
+    if (cs.defender) cs.defender.actionAnimTime += rawDt * 0.85;
 
     if (cs.kind === 'ultHit' && cs.impactApplied && cs.defender && this.netRole !== 'guest') {
       cs.defender.x += cs.defender.vx * slowDt;
@@ -496,7 +497,7 @@ export class RumbleGame {
 
     this.vfx.update(rawDt * 0.28);
 
-    if (cs.kind === 'ultHit' && !cs.impactApplied && cs.timer <= 0.44) {
+    if (cs.kind === 'ultHit' && !cs.impactApplied && cs.timer <= 0.42) {
       cs.impactApplied = true;
       if (this.netRole !== 'guest' && cs.defender && cs.attackInfo) {
         cs.attacker.isExecutingUltHit = true;

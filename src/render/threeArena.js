@@ -2261,7 +2261,7 @@ export class ThreeArenaRenderer {
     const shakeX = shake.x * SCALE * 0.55;
     const shakeY = shake.y * SCALE * 0.55;
 
-    // Primer plano 3D dinámico exclusivamente durante la cinemática de presentación
+    // Primer plano 3D dinámico durante la cinemática de presentación
     if (match.phase === 'intro' && match.introSlot >= 0 && match.fighters[match.introSlot]) {
       const focusF = match.fighters[match.introSlot];
       const fx = to3DX(focusF.x);
@@ -2273,6 +2273,38 @@ export class ThreeArenaRenderer {
       this.camera.position.set(this.camPos.x + shakeX, this.camPos.y + shakeY, this.camPos.z);
       this.camera.lookAt(this.camLook);
       return;
+    }
+
+    // Cámara 2.5D cinematográfica estilo DBFZ durante el despertar y el impacto de la Ultimate
+    if (match.activeCutscene) {
+      const cs = match.activeCutscene;
+      const prog = Math.max(0, Math.min(1, 1 - cs.timer / Math.max(0.01, cs.maxTimer)));
+      if (cs.kind === 'ultReady' && cs.fighter) {
+        const fx = to3DX(cs.fighter.x);
+        const fy = to3DY(cs.fighter.centerY);
+        const targetPos = new THREE.Vector3(fx, Math.max(1.4, fy + 0.5), 9.4);
+        const targetLook = new THREE.Vector3(fx, Math.max(0.9, fy + 0.2), 0);
+        this.camPos.lerp(targetPos, Math.min(1, dt * 10));
+        this.camLook.lerp(targetLook, Math.min(1, dt * 12));
+        this.camera.position.set(this.camPos.x + shakeX, this.camPos.y + shakeY, this.camPos.z);
+        this.camera.lookAt(this.camLook);
+        return;
+      }
+      if (cs.kind === 'ultHit' && cs.attacker) {
+        const atkX = to3DX(cs.attacker.x);
+        const atkY = to3DY(cs.attacker.centerY);
+        const defX = cs.defender ? to3DX(cs.defender.x) : atkX + (cs.attacker.facing || 1) * 3;
+        const defY = cs.defender ? to3DY(cs.defender.centerY) : atkY;
+        const sweep = prog < 0.32 ? 0 : Math.min(1, (prog - 0.32) / 0.45);
+        const focusX = THREE.MathUtils.lerp(atkX, (atkX + defX) * 0.5, sweep);
+        const focusY = THREE.MathUtils.lerp(atkY, (atkY + defY) * 0.5, sweep);
+        const zoomZ = prog < 0.32 ? 8.6 : prog < 0.75 ? 10.2 : 11.4;
+        this.camPos.lerp(new THREE.Vector3(focusX, Math.max(1.5, focusY + 0.55), zoomZ), Math.min(1, dt * 9));
+        this.camLook.lerp(new THREE.Vector3(focusX, Math.max(1.0, focusY + 0.2), 0), Math.min(1, dt * 11));
+        this.camera.position.set(this.camPos.x + shakeX, this.camPos.y + shakeY, this.camPos.z);
+        this.camera.lookAt(this.camLook);
+        return;
+      }
     }
 
     let minX = Infinity;

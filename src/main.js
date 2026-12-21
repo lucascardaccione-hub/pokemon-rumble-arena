@@ -564,53 +564,93 @@ function renderStagePreview(stageObj = null) {
 
     f0.x = mm.stage.spawn1.x + Math.sin(t * 1.55) * 85;
     f0.y = mm.stage.groundY - jump0;
+    f0.onGround = jump0 <= 2;
+    f0.vx = Math.cos(t * 1.55) * 130;
+    f0.vy = jump0 > 2 ? -Math.cos(t * 2.4) * 230 : 0;
     f0.centerY = f0.y - f0.height * 0.5;
     f0.facing = f1.x >= f0.x ? 1 : -1;
-    f0.actionAnim = jump0 > 12 ? 'jump' : Math.sin(t * 3.1) > 0.62 ? 'attack1' : 'walk';
-    f0.actionAnimTime += dt;
+    f0.state = jump0 > 12 ? 'jump' : Math.sin(t * 3.1) > 0.62 ? 'attack1' : 'walk';
+    f0.actionAnim = f0.state;
+    f0.actionAnimTime += dt * 1.55;
 
     f1.x = mm.stage.spawn2.x - Math.sin(t * 1.55) * 85;
     f1.y = mm.stage.groundY - jump1;
+    f1.onGround = jump1 <= 2;
+    f1.vx = -Math.cos(t * 1.55) * 130;
+    f1.vy = jump1 > 2 ? -Math.cos(t * 2.4 + Math.PI) * 230 : 0;
     f1.centerY = f1.y - f1.height * 0.5;
     f1.facing = f0.x >= f1.x ? 1 : -1;
-    f1.actionAnim = jump1 > 12 ? 'jump' : Math.sin(t * 3.1) < -0.62 ? 'shoot' : 'walk';
-    f1.actionAnimTime += dt;
+    f1.state = jump1 > 12 ? 'jump' : Math.sin(t * 3.1) < -0.62 ? 'shoot' : 'walk';
+    f1.actionAnim = f1.state;
+    f1.actionAnimTime += dt * 1.55;
 
     if (t >= stagePreviewState.nextShotAt) {
-      stagePreviewState.nextShotAt = t + 1.15;
+      stagePreviewState.nextShotAt = t + 1.05;
       stagePreviewState.shotTurn = 1 - stagePreviewState.shotTurn;
       const shooter = mm.fighters[stagePreviewState.shotTurn];
       const target = mm.fighters[1 - stagePreviewState.shotTurn];
       const dir = target.x >= shooter.x ? 1 : -1;
       shooter.actionAnim = 'shoot';
+      shooter.lungeTimer = 0.22;
+      shooter.lungeMax = 0.22;
+      shooter.lungeStyle = 'shoot';
+      const pType = shooter.data.type || 'normal';
+      const kindMap = {
+        fire: 'fireball',
+        dragon: 'fireball',
+        electric: 'electric',
+        grass: 'leaf',
+        water: 'shuriken',
+        bug: 'shuriken',
+        psychic: 'psychic',
+        fairy: 'psychic',
+        ghost: 'shadow',
+        fighting: 'fist',
+      };
+      const sx = shooter.x + dir * 30;
+      const sy = shooter.centerY - 8;
+      game.vfx.spawnMuzzleFlash(sx, sy, dir, shooter.data.color || mm.stage.accent, pType, 1.05);
       mm.projectiles.push({
-        x: shooter.x + dir * 28,
-        y: shooter.centerY - 8,
-        vx: dir * 560,
+        x: sx,
+        y: sy,
+        vx: dir * 590,
         vy: 0,
-        radius: 16,
+        radius: 17,
         color: shooter.data.color || mm.stage.accent,
-        kind: shooter.data.type || 'normal',
+        kind: kindMap[pType] || 'aura',
         ownerSlot: shooter.slot,
-        life: 1.2,
+        trail: [{ x: sx, y: sy }],
+        life: 1.3,
       });
+    }
+
+    for (const mf of mm.fighters) {
+      if (mf.lungeTimer > 0) mf.lungeTimer = Math.max(0, mf.lungeTimer - dt);
+      if (mf.hitFlash > 0) mf.hitFlash = Math.max(0, mf.hitFlash - dt * 5);
     }
 
     for (let i = mm.projectiles.length - 1; i >= 0; i--) {
       const pr = mm.projectiles[i];
       pr.x += pr.vx * dt;
       pr.y += pr.vy * dt;
+      if (pr.trail) {
+        pr.trail.push({ x: pr.x, y: pr.y });
+        if (pr.trail.length > 7) pr.trail.shift();
+      }
       pr.life -= dt;
       const opp = mm.fighters[1 - pr.ownerSlot];
-      if (opp && Math.abs(pr.x - opp.x) < 34 && Math.abs(pr.y - opp.centerY) < 42) {
-        game.renderer3D.spawnBurst3D(opp.x, opp.centerY, 8, pr.color, 0.8);
-        game.renderer3D.spawnShockwave3D(opp.x, opp.centerY, 55, pr.color);
+      if (opp && Math.abs(pr.x - opp.x) < 36 && Math.abs(pr.y - opp.centerY) < 44) {
+        opp.hitFlash = 0.9;
+        game.vfx.spawnHitSpark(opp.x, opp.centerY, pr.color, true, Math.sign(pr.vx) || 1, 0, true);
+        game.renderer3D.spawnBurst3D(opp.x, opp.centerY, 10, pr.color, 0.9);
+        game.renderer3D.spawnShockwave3D(opp.x, opp.centerY, 58, pr.color);
         mm.projectiles.splice(i, 1);
       } else if (pr.life <= 0 || pr.x < mm.stage.wallLeft || pr.x > mm.stage.wallRight) {
         mm.projectiles.splice(i, 1);
       }
     }
 
+    game.vfx.update(dt);
     game.renderer3D.updateAndRender(dt, mm);
 
     const ctx = canvas.getContext('2d');
@@ -618,24 +658,7 @@ function renderStagePreview(stageObj = null) {
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(game.renderer3D.canvas, 0, 0, w, h);
-
-    // Dibujar los 2 PokÃ©mon reales en la cancha del estadio 3D
-    mm.fighters.forEach((f, idx) => {
-      const node = game.renderer3D.fighterNodes[idx];
-      if (!node || !node.animator) return;
-      const frame = node.animator.getFrameRect(f.actionAnim, f.actionAnimTime);
-      if (!frame) return;
-      const footPt = game.vfx.projectToScreen(f.x, f.y, 0, w, h);
-      const topPt = game.vfx.projectToScreen(f.x, f.y - f.height * 2.85, 0, w, h);
-      const drawSize = Math.max(42, Math.abs(footPt.y - topPt.y));
-
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.translate(footPt.x, footPt.y + drawSize * frame.anchorYRatio);
-      ctx.scale(f.facing, 1);
-      ctx.drawImage(frame.image, frame.sx, frame.sy, frame.sw, frame.sh, -drawSize / 2, -drawSize, drawSize, drawSize);
-      ctx.restore();
-    });
+    game.vfx.renderOverlay2D(ctx, w, h, mm.fighters, game.renderer3D.fighterNodes, mm.projectiles, null, null, false);
 
     stagePreviewRaf = requestAnimationFrame(tickPreview);
   };
