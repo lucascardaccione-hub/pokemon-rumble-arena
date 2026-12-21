@@ -34,10 +34,16 @@
           </button>
           <button id="btnToggleMusic" class="pill-btn active" type="button" title="Activar/Desactivar Música">🎵</button>
           <button id="btnToggleSfx" class="pill-btn active" type="button" title="Activar/Desactivar Efectos">🔊</button>
+          <button id="btnOpenShopTop" class="pill-btn shop-pill-btn" type="button" title="Tienda Pokémon (Monedas Arcade)">
+            🛒 Tienda • 🪙 <span id="lblCoinsTop">0</span>
+          </button>
           <button id="btnOpenCombatSettingsTop" class="pill-btn" type="button" title="Ajustes de Combate (Mega, Dinamax, Z)">
             🧬 Ajustes
           </button>
           <button id="btnOpenControls" class="pill-btn highlight-btn" type="button">⚙️ Controles</button>
+          <button id="btnRotomTerminal" class="pill-btn rotom-pill-btn" type="button" title="Terminal Rotom">
+            <img src="./assets/pixel/rotom_icon.png" alt="Rotom" class="rotom-top-icon" />
+          </button>
         </div>
       </header>
 
@@ -50,7 +56,7 @@
             <span class="title-rumble">BATTLEARENA</span>
           </h1>
           <p class="hero-sub">
-            16 líneas evolutivas • Estadios dinámicos por Tipo • Salas Online 1v1, 2v2 y 3v3
+            16 líneas evolutivas • Jefes Legendarios • Modo Run Cooperativo 2-4J • Salas Online y Tienda Arcade
           </p>
 
           <div class="hero-showcase-pixel" id="heroShowcase"></div>
@@ -59,7 +65,13 @@
             <button class="mode-card featured" data-mode="arcade" type="button">
               <span class="mode-icon">🏆</span>
               <span class="mode-name">ARCADE</span>
-              <span class="mode-desc">5 combates + Jefe Final</span>
+              <span class="mode-desc">5 peleas + Jefe Legendario y 🪙 Monedas</span>
+            </button>
+
+            <button class="mode-card raid-card" data-mode="raid" type="button">
+              <span class="mode-icon">🐉</span>
+              <span class="mode-name">MODO RUN</span>
+              <span class="mode-desc">2 a 4 Jugadores vs Jefe Legendario</span>
             </button>
 
             <button class="mode-card online-card" data-mode="online" type="button">
@@ -139,6 +151,9 @@
                   <option value="999">Infinito (Bloodmoon 5m)</option>
                 </select>
               </label>
+              <button id="btnOpenShopSelect" class="pill-btn shop-pill-btn" type="button">
+                🛒 Tienda • 🪙 <span id="lblCoinsSelect">0</span>
+              </button>
               <button id="btnOpenCombatSettings" class="pill-btn highlight-btn" type="button">
                 🧬 Mega / Z / Ajustes
               </button>
@@ -153,7 +168,7 @@
                 <button class="mega-toggle-btn" id="btnShinyP1" type="button">✨ Skin Shiny</button>
               </div>
               <div class="preview-art-wrap p1-art">
-                <canvas id="previewSpriteP1" width="144" height="144" class="preview-pixel-main"></canvas>
+                <canvas id="previewSpriteP1" width="224" height="224" class="preview-pixel-main"></canvas>
               </div>
               <div class="preview-info" id="previewInfoP1"></div>
             </aside>
@@ -189,7 +204,7 @@
                 <button class="mega-toggle-btn" id="btnShinyP2" type="button">✨ Skin Shiny</button>
               </div>
               <div class="preview-art-wrap p2-art">
-                <canvas id="previewSpriteP2" width="144" height="144" class="preview-pixel-main flip-right"></canvas>
+                <canvas id="previewSpriteP2" width="224" height="224" class="preview-pixel-main flip-right"></canvas>
               </div>
               <div class="preview-info" id="previewInfoP2"></div>
             </aside>
@@ -494,12 +509,23 @@
             </div>
 
             <div class="lobby-config-row" id="lobbyHostControls">
-              <label class="opt-item">
+              <label class="opt-item" id="lobbyTeamSizeWrap">
                 <span>Equipos:</span>
                 <select id="selLobbyTeamSize">
                   <option value="1">1 vs 1</option>
                   <option value="2">2 vs 2</option>
                   <option value="3">3 vs 3</option>
+                </select>
+              </label>
+              <label class="opt-item hidden" id="lobbyBossWrap">
+                <span>🐉 Jefe Legendario:</span>
+                <select id="selLobbyBoss">
+                  <option value="rayquaza">Rayquaza (Dragón/Volador)</option>
+                  <option value="mewtwo">Mewtwo (Psíquico)</option>
+                  <option value="groudon">Groudon (Tierra/Fuego)</option>
+                  <option value="kyogre">Kyogre (Agua)</option>
+                  <option value="lugia">Lugia (Psíquico/Volador)</option>
+                  <option value="random">🎲 Legendario Aleatorio</option>
                 </select>
               </label>
               <label class="opt-item">
@@ -511,6 +537,7 @@
                 <select id="selLobbyTime">
                   <option value="150" selected>150 seg</option>
                   <option value="99">99 seg</option>
+                  <option value="300">5 min</option>
                 </select>
               </label>
             </div>
@@ -659,6 +686,132 @@
           <div class="controls-footer-btns">
             <button id="btnCloseCombatSettings" class="primary-btn" type="button">✔ Aplicar Ajustes</button>
           </div>
+        </div>
+      </div>
+
+      <!-- MODAL: TERMINAL ROTOM (CÓDIGO ESTRICTO "FASO" -> HACKPANEL DE SELECCIÓN Y DESBLOQUEO TOTAL) -->
+      <div id="modalRotom" class="modal-backdrop hidden">
+        <div class="modal-card rotom-modal">
+          <div class="rotom-modal-head">
+            <img src="./assets/pixel/rotom_icon.png" alt="Rotom" class="rotom-hero-icon" />
+            <div>
+              <div class="victory-tag">⚡ TERMINAL SECRETO ROTOM ⚡</div>
+              <h2>CONSOLA DE ACCESO ROTOM</h2>
+            </div>
+          </div>
+
+          <div class="rotom-code-form">
+            <input
+              id="inpRotomCode"
+              type="text"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              placeholder="Introduce código de sistema..."
+            />
+            <button id="btnSubmitRotomCode" class="primary-btn" type="button">Enviar</button>
+          </div>
+          <p id="rotomFeedbackMsg" class="rotom-feedback-msg"></p>
+
+          <!-- HACKPANEL SECRETO (Solo visible al ingresar exactamente "FASO") -->
+          <div id="rotomHackPanel" class="rotom-hackpanel hidden">
+            <div class="rotom-hack-toolbar">
+              <button id="btnRotomUnlockAll" class="primary-btn gold-btn" type="button">
+                🔓 DESBLOQUEAR TODOS LOS POKÉMON (INCLUIDOS LEGENDARIOS)
+              </button>
+              <div class="rotom-hack-filters">
+                <div class="slot-switch-btns">
+                  <button id="btnRotomTargetP1" class="slot-tab active" type="button">Elegir para J1</button>
+                  <button id="btnRotomTargetP2" class="slot-tab" type="button">Elegir para J2 / Rival</button>
+                  <button id="btnRotomToggleShiny" class="slot-tab" type="button">✨ Shiny: OFF</button>
+                </div>
+                <input id="inpRotomSearch" type="text" placeholder="Filtrar Pokémon o Legendario..." />
+              </div>
+            </div>
+            <div id="rotomAllPokemonGrid" class="rotom-poke-grid"></div>
+          </div>
+
+          <div class="controls-footer-btns">
+            <button id="btnCloseRotom" class="ghost-btn" type="button">Cerrar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: TIENDA POKÉMON (MONEDAS GANADAS EN ARCADE Y MODO RUN) -->
+      <div id="modalShop" class="modal-backdrop hidden">
+        <div class="modal-card shop-modal">
+          <div class="shop-header-bar">
+            <div>
+              <div class="victory-tag">🛒 TIENDA DE CAMPEONES ARCADE</div>
+              <h2>TIENDA POKÉMON</h2>
+            </div>
+            <div class="shop-balance-pill">🪙 <strong id="lblShopCoins">0</strong> Monedas</div>
+          </div>
+          <p class="modal-sub">
+            Gana combates en <strong>Modo Arcade</strong> o derrota Jefes en <strong>Modo Run</strong> para conseguir monedas y desbloquear Pokémon, Skins alternativas, variantes Shiny/Delta y MTs.
+          </p>
+
+          <div class="shop-tabs">
+            <button class="slot-tab active" data-shop-tab="pokemon" type="button">🎭 Pokémon (240 🪙)</button>
+            <button class="slot-tab" data-shop-tab="skins" type="button">✨ Skins y Variantes</button>
+            <button class="slot-tab" data-shop-tab="moves" type="button">💿 Ataques y MTs</button>
+          </div>
+
+          <p id="shopStatusMsg" class="shop-status-msg"></p>
+          <div id="shopItemsContainer" class="shop-items-grid"></div>
+
+          <div class="controls-footer-btns">
+            <button id="btnCloseShop" class="primary-btn" type="button">← Volver</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: MODO RUN COOPERATIVO (2 A 4 JUGADORES VS JEFE LEGENDARIO, PROHIBIDO IR SOLO) -->
+      <div id="modalRaid" class="modal-backdrop hidden">
+        <div class="modal-card online-modal raid-modal">
+          <div class="victory-tag">🐉 INCURSIÓN COOPERATIVA • MODO RUN</div>
+          <h2>2 A 4 JUGADORES VS JEFE LEGENDARIO</h2>
+          <p class="modal-sub">
+            Los Pokémon Legendarios son demasiado poderosos para enfrentarlos en solitario (<strong>mínimo 2 jugadores, máximo 4</strong>). La vida, el ataque y la furia del Jefe escalan según cuántos entrenadores entren a la pelea.
+          </p>
+
+          <div class="online-field-row">
+            <label for="inpRaidNick">Tu nombre de entrenador:</label>
+            <input id="inpRaidNick" type="text" maxlength="14" placeholder="Ej: Red" />
+          </div>
+
+          <div class="online-field-row">
+            <label for="selRaidBoss">Jefe Legendario a cazar:</label>
+            <select id="selRaidBoss">
+              <option value="rayquaza">🐉 Rayquaza • Soberano Celeste</option>
+              <option value="mewtwo">🔮 Mewtwo • Dominio Psíquico</option>
+              <option value="groudon">🌋 Groudon • Titán Continental</option>
+              <option value="kyogre">💧 Kyogre • Señor de los Océanos</option>
+              <option value="lugia">🌪️ Lugia • Guardián de los Mares</option>
+              <option value="random">🎲 Jefe Legendario Aleatorio</option>
+            </select>
+          </div>
+
+          <div class="online-split">
+            <div class="online-panel">
+              <h3>🌐 Sala Run Online (2 a 4 Jugadores)</h3>
+              <p class="raid-panel-note">Crea una sala e invita de 1 a 3 amigos con código o link. No podrás iniciar hasta que haya al menos 2 jugadores.</p>
+              <button id="btnCreateRaidRoom" class="primary-btn" type="button">🐉 Crear Sala Modo Run</button>
+              <div class="raid-join-inline">
+                <input id="inpRaidCode" type="text" maxlength="6" placeholder="CÓDIGO SALA" />
+                <button id="btnJoinRaidRoom" class="secondary-btn" type="button">Unirse</button>
+              </div>
+            </div>
+
+            <div class="online-panel">
+              <h3>🎮 Run Cooperativo Local (2 Jugadores)</h3>
+              <p class="raid-panel-note">J1 + J2 en este mismo dispositivo (Teclado / 2 Mandos) aliados en el mismo equipo contra el Jefe Legendario escalado para Dúo.</p>
+              <button id="btnStartLocalRaid2P" class="secondary-btn" type="button">⚔️ Elegir Dúo Local (J1 + J2) vs Jefe</button>
+            </div>
+          </div>
+
+          <p id="raidStatusMsg" class="online-status-msg"></p>
+          <button id="btnCloseRaid" class="ghost-btn" type="button">← Volver al Menú</button>
         </div>
       </div>
     </div>

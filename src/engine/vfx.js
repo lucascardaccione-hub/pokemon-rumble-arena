@@ -169,16 +169,19 @@ export class VFXManager {
   }
 
   spawnText(x, y, text, color = '#ffe066', scale = 1, fromNet = false) {
+    if (this.floatingTexts.length >= 7) {
+      this.floatingTexts.shift();
+    }
     this.floatingTexts.push({
-      x: x + (Math.random() - 0.5) * 16,
+      x: x + (Math.random() - 0.5) * 18,
       y,
-      vx: (Math.random() - 0.5) * 28,
-      vy: -95 - Math.random() * 25,
+      vx: (Math.random() - 0.5) * 24,
+      vy: -68 - Math.random() * 18,
       text,
       color,
       scale,
-      life: 0.75,
-      maxLife: 0.75,
+      life: 0.52,
+      maxLife: 0.52,
     });
     if (!fromNet && this.onNetEvent) {
       this.onNetEvent({ t: 'txt', x: Math.round(x), y: Math.round(y), text, color, scale });
@@ -835,7 +838,11 @@ export class VFXManager {
         ctx.globalAlpha = 0.55;
       }
 
+      if (f.altSkinMeta?.filter) {
+        ctx.filter = f.altSkinMeta.filter;
+      }
       ctx.drawImage(frame.image, frame.sx, frame.sy, frame.sw, frame.sh, -dw / 2, -dh + pivotOffsetY, dw, dh);
+      ctx.filter = 'none';
 
       const flashIntensity = Math.max(
         f.hitFlash,
@@ -1688,16 +1695,16 @@ export class VFXManager {
       ctx.restore();
     }
 
-    // 5. Números de daño
+    // 5. Números de daño compactos y discretos (sin invadir la pelea)
     for (const ft of this.floatingTexts) {
       const pt = this.projectToScreen(ft.x, ft.y, 0.25, width, height);
-      const alpha = Math.min(1, (ft.life / ft.maxLife) * 1.5);
+      const alpha = Math.min(0.92, (ft.life / ft.maxLife) * 1.45);
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.font = `900 ${Math.round(20 * ft.scale)}px "Segoe UI", system-ui, sans-serif`;
+      ctx.font = `800 ${Math.max(11, Math.round(16 * ft.scale))}px "Segoe UI", system-ui, sans-serif`;
       ctx.textAlign = 'center';
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = '#050811';
+      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = 'rgba(5, 8, 17, 0.9)';
       ctx.strokeText(ft.text, pt.x, pt.y);
       ctx.fillStyle = ft.color;
       ctx.fillText(ft.text, pt.x, pt.y);

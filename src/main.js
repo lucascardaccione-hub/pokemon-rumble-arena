@@ -7,14 +7,27 @@
 import {
   POKEMON_ROSTER,
   POKEMON_LINES,
+  ALL_GAME_LINES,
+  ALL_POKEMON_FORMS,
+  LEGENDARY_BOSSES,
   getPokemonById,
   getLineById,
   getPokemonByLineAndStage,
+  getTypeMatchupSummary,
+  isLegendaryOrSecret,
 } from './data/pokemon.js';
 import { STAGES } from './data/stages.js';
-import { ELEMENT_META, getElementMeta } from './data/movesCatalog.js';
+import {
+  ELEMENT_META,
+  TM_CATALOG,
+  ALT_SKINS_CATALOG,
+  MEGA_CAPABLE_LINES,
+  GIGAMAX_CAPABLE_LINES,
+  getElementMeta,
+  getAltSkinMeta,
+} from './data/movesCatalog.js';
 import { ACTION_LABELS, formatKeyCode, formatGamepadBinding } from './engine/input.js';
-import { progression } from './engine/progression.js';
+import { progression, SHOP_PRICES } from './engine/progression.js';
 import { RumbleGame } from './engine/game.js';
 import { RoomClient } from './net/roomClient.js';
 import { audio } from './engine/audio.js';
@@ -27,11 +40,21 @@ const uiAnimatedSprites = new Map();
 let uiSpritesRaf = null;
 let uiSpritesLastTs = performance.now();
 
+function computeSmartSpriteZoom(pokeId, requestedZoom = null) {
+  const p = getPokemonById(pokeId);
+  const h = p?.height || 44;
+  // Escala generosa inversa a la altura en píxeles del sprite para que tanto básicos pequeños como evoluciones finales se vean GRANDES
+  const autoZoom = Math.max(1.62, Math.min(2.26, 94 / h));
+  if (!requestedZoom) return autoZoom;
+  return Math.max(requestedZoom, autoZoom * 0.96);
+}
+
 function bindAnimatedSpriteCanvas(canvas, pokeId, isShiny = false, opts = {}) {
   if (!canvas) return;
   const existing = uiAnimatedSprites.get(canvas);
   const key = isShiny ? `${pokeId}_shiny` : pokeId;
   const changed = !existing || existing.key !== key;
+  const effectiveZoom = opts.rawZoom ? opts.zoom || 1.35 : computeSmartSpriteZoom(pokeId, opts.zoom);
 
   if (!existing) {
     const animator = new FighterSpriteAnimator();
@@ -46,8 +69,9 @@ function bindAnimatedSpriteCanvas(canvas, pokeId, isShiny = false, opts = {}) {
       flairAction: opts.flairOnMount ? opts.flairAction || 'attack1' : null,
       flairTimer: opts.flairOnMount ? 0.55 : 0,
       elapsed: opts.phaseOffset ?? Math.random() * 1.4,
-      zoom: opts.zoom || 1.35,
+      zoom: effectiveZoom,
       glowColor: opts.glowColor || null,
+      cssFilter: opts.cssFilter || 'none',
       hovered: false,
     });
   } else {
@@ -63,8 +87,9 @@ function bindAnimatedSpriteCanvas(canvas, pokeId, isShiny = false, opts = {}) {
       }
     }
     if (opts.action) existing.baseAction = opts.action;
-    if (opts.zoom) existing.zoom = opts.zoom;
+    existing.zoom = effectiveZoom;
     if (opts.glowColor !== undefined) existing.glowColor = opts.glowColor;
+    if (opts.cssFilter !== undefined) existing.cssFilter = opts.cssFilter || 'none';
   }
 
   ensureUiSpriteLoop();
@@ -131,8 +156,11 @@ function ensureUiSpriteLoop() {
 
         ctx.save();
         ctx.imageSmoothingEnabled = false;
+        if (item.cssFilter && item.cssFilter !== 'none') {
+          ctx.filter = item.cssFilter;
+        }
         const drawS = Math.min(cw, ch) * item.zoom;
-        const anchorShiftY = ch * 0.85 + drawS * (frame.anchorYRatio || 0.125);
+        const anchorShiftY = ch * 0.87 + drawS * (frame.anchorYRatio || 0.125);
         ctx.drawImage(
           frame.image,
           frame.sx,
@@ -144,6 +172,7 @@ function ensureUiSpriteLoop() {
           drawS,
           drawS
         );
+        ctx.filter = 'none';
         ctx.restore();
       }
     }
@@ -174,15 +203,21 @@ const initialCpuPick = pickRandomCpuRival(starterLineId, 0);
 
 const state = {
   screen: 'title',
-  mode: 'cpu', // 'arcade' | 'cpu' | 'pvp' | 'spectate' | 'online'
+  mode: 'cpu', // 'arcade' | 'cpu' | 'pvp' | 'spectate' | 'online' | 'raid_local'
   activePickSlot: 1,
   p1Id: starterLineId, // lineId
   p2Id: initialCpuPick.lineId, // lineId
+  p1ExactFormOverride: null, // usado si desde HackPanel FASO elige una fase específica o legendario
   p2FormOverride: initialCpuPick.form,
   p2StageOverride: null,
   cpuRandomRival: true,
   p1Shiny: progression.hasShinyUnlocked(starterLineId) && progression.ensureBuildEntry(starterLineId).useShiny,
   p2Shiny: false,
+  raidBossId: 'rayquaza',
+  rotomSessionUnlocked: false,
+  rotomTargetSlot: 1,
+  rotomPickShiny: false,
+  activeShopTab: 'pokemon',
   stageId: 'indigo',
   waitingRemap: null,
   lockNoticeTimer: null,
@@ -205,7 +240,18 @@ const modals = {
   controls: document.getElementById('modalControls'),
   online: document.getElementById('modalOnline'),
   combatSettings: document.getElementById('modalCombatSettings'),
+  rotom: document.getElementById('modalRotom'),
+  shop: document.getElementById('modalShop'),
+  raid: document.getElementById('modalRaid'),
 };
+
+function syncCoinLabels() {
+  const coins = progression.getCoins();
+  ['lblCoinsTop', 'lblCoinsSelect', 'lblShopCoins'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(coins);
+  });
+}
 
 async function toggleFullscreenApp() {
   try {
@@ -254,6 +300,10 @@ const roomClient = new RoomClient({
   onRoomState: (room) => renderOnlineLobby(room),
   onRoomError: (errMsg) => {
     document.getElementById('onlineStatusMsg').textContent = `❌ ${errMsg}`;
+    const raidMsg = document.getElementById('raidStatusMsg');
+    if (raidMsg) raidMsg.textContent = `❌ ${errMsg}`;
+    const lobbyMsg = document.getElementById('lobbyHintMsg');
+    if (lobbyMsg && roomClient.room) lobbyMsg.textContent = `❌ ${errMsg}`;
   },
   onMatchStarted: (room, lineup) => startOnlineMatchFromRoom(room, lineup),
   onGuestInput: (clientId, pkt) => game.receiveRemoteGuestInput(clientId, pkt),
@@ -286,14 +336,19 @@ const game = new RumbleGame(
     onNetGuestInput: (pkt) => roomClient.sendGuestInput(pkt),
     onNetMatchEnd: (res) => roomClient.sendMatchEnd(res),
     onArcadeAdvance: (info) => {
+      const gained = Number(info.coinsEarned) || 0;
+      if (gained > 0) {
+        progression.addCoins(gained);
+        syncCoinLabels();
+      }
       document.getElementById('arcadeNextTitle').textContent = info.isBoss
-        ? '⚠️ ¡JEFE FINAL!'
-        : `¡VICTORIA! COMBATE ${info.nextFight} DE ${info.totalFights}`;
-      document.getElementById('arcadeNextDesc').textContent = `Siguiente rival: ${info.nextOpponent.name}`;
+        ? `⚠️ ¡JEFE LEGENDARIO FINAL! (+${gained} 🪙)`
+        : `¡VICTORIA! +${gained} 🪙 • COMBATE ${info.nextFight} DE ${info.totalFights}`;
+      document.getElementById('arcadeNextDesc').textContent = `Siguiente rival: ${info.nextOpponent.name}${info.isBoss ? ' (LEGENDARIO)' : ''}`;
       modals.arcadeNext.classList.remove('hidden');
       setTimeout(() => {
         modals.arcadeNext.classList.add('hidden');
-      }, 1750);
+      }, 1850);
     },
     onMatchEnd: (result) => {
       showVictoryModal(result);
@@ -325,7 +380,16 @@ function showVictoryModal(result) {
 
   if (result.isArcadeChampion) {
     tagEl.textContent = '🏆 ¡CAMPEÓN DEL MODO ARCADE! 🏆';
-    titleEl.textContent = `¡${result.winnerFighter.data.name.toUpperCase()} CONQUISTÓ LA LIGA!`;
+    titleEl.textContent = `¡${result.winnerFighter.data.name.toUpperCase()} DERROTÓ AL JEFE LEGENDARIO!`;
+  } else if (result.mode === 'raid') {
+    tagEl.textContent =
+      result.winnerTeam === 0
+        ? `🐉 ¡JEFE LEGENDARIO DERROTADO (${result.raidPlayers || 2} JUGADORES)! 🐉`
+        : '💀 ¡EL JEFE LEGENDARIO ARRASÓ A LA INCURSIÓN!';
+    titleEl.textContent =
+      result.winnerTeam === 0
+        ? `¡VICTORIA COOPERATIVA! (MVP: ${result.winnerFighter.name})`
+        : `¡${result.winnerFighter.name.toUpperCase()} DOMINA LA ARENA!`;
   } else if (result.teamSize > 1) {
     const teamLabel = result.winnerTeam === 0 ? 'EQUIPO AZUL' : 'EQUIPO ROJO';
     tagEl.textContent = `⚡ VICTORIA ${result.teamSize}vs${result.teamSize} ⚡`;
@@ -360,6 +424,13 @@ function showVictoryModal(result) {
     const parts = [
       `🔥 Racha: <strong>${nextStreak}</strong> (Récord: ${bestStreak}) • 💥 Daño: <strong>${result.localDamageDealt || 0}</strong> • ⚡ Combo Máx: <strong>${result.localMaxCombo || 0}</strong> • 🏆 K.O.s: <strong>${result.localKos || 0}</strong>`,
     ];
+    if (result.coinsBonus && result.localWon) {
+      const newBalance = progression.addCoins(result.coinsBonus);
+      syncCoinLabels();
+      parts.push(
+        `🪙 <strong>¡RECOMPENSA DE CAMPEÓN!</strong> Ganaste <strong>+${result.coinsBonus} Monedas Arcade</strong> (Saldo: <strong>${newBalance} 🪙</strong> para la Tienda)`
+      );
+    }
     if (xpRes.evolved) {
       parts.push(
         `✨ <strong>¡EVOLUCIÓN!</strong> ${xpRes.fromForm.name} evolucionó a <strong>${xpRes.toForm.name}</strong> (+${xpRes.xpGained} XP)`
@@ -517,23 +588,33 @@ function flashLockedNotice(form) {
   }, 3100);
 }
 
+function getVisibleRosterLines() {
+  if (!progression.isRotomHackUnlocked()) {
+    return POKEMON_LINES;
+  }
+  const extraUnlocked = ALL_GAME_LINES.filter(
+    (l) => isLegendaryOrSecret(l.lineId) && progression.isUnlocked(l.lineId)
+  );
+  return [...POKEMON_LINES, ...extraUnlocked];
+}
+
 function buildRosterGrid() {
   const grid = document.getElementById('rosterGrid');
   grid.innerHTML = '';
 
-  for (const line of POKEMON_LINES) {
+  for (const line of getVisibleRosterLines()) {
     const form = progression.getCurrentForm(line.lineId);
     const card = document.createElement('button');
     card.type = 'button';
-    card.className = 'poke-card';
+    card.className = `poke-card ${isLegendaryOrSecret(line.lineId) ? 'legendary-card' : ''}`;
     card.dataset.id = line.lineId;
 
     const thumb = document.createElement('canvas');
-    thumb.width = 96;
-    thumb.height = 96;
+    thumb.width = 128;
+    thumb.height = 128;
     thumb.className = 'poke-card-thumb';
     thumb.id = `thumb-${line.lineId}`;
-    bindAnimatedSpriteCanvas(thumb, form.id, false, { action: 'idle', zoom: 1.34 });
+    bindAnimatedSpriteCanvas(thumb, form.id, false, { action: 'idle', zoom: 1.72 });
 
     card.addEventListener('mouseenter', () => {
       const sp = uiAnimatedSprites.get(thumb);
@@ -570,14 +651,17 @@ function buildRosterGrid() {
 
       if (state.activePickSlot === 1) {
         state.p1Id = line.lineId;
+        state.p1ExactFormOverride = null;
         state.p1Shiny =
           progression.hasShinyUnlocked(line.lineId) && progression.ensureBuildEntry(line.lineId).useShiny;
         if (roomClient.room) {
+          const eq = progression.ensureBuildEntry(line.lineId);
           roomClient.updateFighter({
             pokeId: progression.getCurrentForm(line.lineId).id,
             isShiny: state.p1Shiny,
+            altSkin: eq.altSkin !== 'none' ? eq.altSkin : null,
           });
-        } else if (state.mode === 'pvp') {
+        } else if (state.mode === 'pvp' || state.mode === 'raid_local') {
           state.activePickSlot = 2;
         }
       } else {
@@ -585,12 +669,12 @@ function buildRosterGrid() {
         state.cpuRandomRival = false;
         const lineP2 = getLineById(line.lineId);
         const p1Stage = progression.getCurrentForm(state.p1Id).evoStage || 0;
+        const isHumanP2 = state.mode === 'pvp' || state.mode === 'raid_local';
         const defaultCpuStage = Math.min(lineP2.stages.length - 1, p1Stage);
-        state.p2StageOverride = state.mode === 'pvp' ? null : defaultCpuStage;
-        state.p2FormOverride =
-          state.mode === 'pvp'
-            ? progression.getCurrentForm(line.lineId)
-            : getPokemonByLineAndStage(line.lineId, defaultCpuStage);
+        state.p2StageOverride = isHumanP2 ? null : defaultCpuStage;
+        state.p2FormOverride = isHumanP2
+          ? progression.getCurrentForm(line.lineId)
+          : getPokemonByLineAndStage(line.lineId, defaultCpuStage);
       }
       refreshSelectionUI();
     });
@@ -913,42 +997,82 @@ function openStageSelectScreen() {
   renderStagePreview();
 }
 
+function formatTypeIconsList(typeList = []) {
+  if (!typeList || typeList.length === 0) return 'Neutral';
+  return typeList
+    .map((t) => {
+      const m = getElementMeta(t);
+      return `${m.icon} ${m.label}`;
+    })
+    .join(', ');
+}
+
 function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isShiny = false, allowPlayerBuild = true) {
   const evoStatus = progression.getEvolutionStatus(lineOrFormId);
   const isCpuSlot = !allowPlayerBuild;
-  const poke = isCpuSlot ? getPokemonById(lineOrFormId) : evoStatus.currentForm;
+  const poke =
+    slotRole === 'p1' && state.p1ExactFormOverride && getLineById(state.p1ExactFormOverride.id).lineId === evoStatus.lineId
+      ? state.p1ExactFormOverride
+      : isCpuSlot
+        ? getPokemonById(lineOrFormId)
+        : evoStatus.currentForm;
   const bs = poke.baseStats;
   const el = document.getElementById(containerId);
   const cs = progression.getCombatSettings();
-  const ultStyleTag = poke.moves.ultimate.style === 'melee' ? 'Cerca' : 'Disparo';
+  const ultStyleTag =
+    poke.moves.ultimate.style === 'melee' ? '⚔️ Cuerpo a Cuerpo' : '✨ Largo Alcance';
 
   const ownedDelta = allowPlayerBuild ? progression.getDeltaType(evoStatus.lineId) : null;
   const eq = allowPlayerBuild ? progression.ensureBuildEntry(evoStatus.lineId) : null;
   const activeDelta = ownedDelta && eq?.useDelta ? ownedDelta : null;
   const deltaMeta = activeDelta ? getElementMeta(activeDelta) : null;
-  const displayedTypeLabel = deltaMeta ? `${deltaMeta.icon} δ Delta ${deltaMeta.label}` : poke.typeLabel;
+  const primaryType = activeDelta || poke.type;
+  const secondaryType = activeDelta ? null : poke.secondaryType;
+  const displayedTypeLabel = deltaMeta
+    ? `${deltaMeta.icon} δ Delta ${deltaMeta.label}`
+    : `${getElementMeta(poke.type).icon} ${poke.typeLabel}`;
+
+  const matchups = getTypeMatchupSummary(primaryType, secondaryType);
+  const strongTxt = formatTypeIconsList(matchups.strongAgainst);
+  const weakTxt = formatTypeIconsList(matchups.weakTo);
+
+  const canMega = cs.enableMega !== false && MEGA_CAPABLE_LINES.has(evoStatus.lineId);
+  const canDyna = cs.enableDynamax !== false;
+  const isGiga = GIGAMAX_CAPABLE_LINES.has(evoStatus.lineId);
+  const transformNote = canMega
+    ? '🧬 Round 2 (50% HP): Mega Evolución disponible'
+    : canDyna
+      ? `🌩️ Round 2 (50% HP): ${isGiga ? 'Forma Gigamax' : 'Dinamax'} disponible`
+      : '';
 
   const evoChipsHtml = evoStatus.line.stages
     .map((st, idx) => {
       const unlocked = isCpuSlot || state.mode === 'spectate' ? true : idx <= evoStatus.maxStage;
-      const active = isCpuSlot ? st.id === poke.id : idx === evoStatus.activeStage;
+      const active = st.id === poke.id;
       return `<button type="button" class="evo-stage-chip ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-evo-line="${evoStatus.lineId}" data-evo-idx="${idx}" data-cpu-slot="${isCpuSlot ? '1' : '0'}" title="${unlocked ? `Usar ${st.name}` : `Desbloquea con ${st.xpRequired} XP`}">${unlocked ? '' : '🔒 '}${st.name}</button>`;
     })
     .join('');
 
   const evoXpText = isCpuSlot
-    ? 'Elige fase evolutiva del Rival'
-    : evoStatus.isMaxStage
-      ? '⭐ Fase Final'
-      : `XP ${evoStatus.xpCurrentTier}/${evoStatus.xpTargetTier} → ${evoStatus.nextForm.name}`;
+    ? 'Fase evolutiva seleccionada'
+    : poke.isLegendary
+      ? '👑 Jefe Pokémon Legendario'
+      : evoStatus.isMaxStage
+        ? '⭐ Fase Evolutiva Final'
+        : `XP ${evoStatus.xpCurrentTier}/${evoStatus.xpTargetTier} → ${evoStatus.nextForm.name}`;
+
+  const hpPct = Math.min(100, Math.round((poke.hp / 2250) * 100));
+  const atkPct = Math.min(100, Math.round((bs.atk / 150) * 100));
+  const spaPct = Math.min(100, Math.round((bs.spa / 154) * 100));
+  const defAvg = Math.round((bs.def + bs.spd) * 0.5);
+  const defPct = Math.min(100, Math.round((defAvg / 140) * 100));
+  const spePct = Math.min(100, Math.round((bs.spe / 130) * 100));
 
   let builderHtml = '';
   if (allowPlayerBuild && progression.isUnlocked(evoStatus.lineId)) {
     const physAvail = progression.getAvailableMovesForSlot(evoStatus.lineId, 'physical');
     const specAvail = progression.getAvailableMovesForSlot(evoStatus.lineId, 'special');
-    const nextLocked = [...physAvail.lockedLearnset, ...specAvail.lockedLearnset].sort(
-      (a, b) => a.reqBattles - b.reqBattles
-    )[0];
+    const ownedSkins = progression.getOwnedAltSkins(evoStatus.lineId);
 
     const physOpts = physAvail.unlockedOptions
       .map(
@@ -963,14 +1087,24 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
       )
       .join('');
 
+    const skinOpts = [
+      `<option value="none" ${!eq.altSkin || eq.altSkin === 'none' ? 'selected' : ''}>Color Original</option>`,
+      ...ownedSkins.map((sid) => {
+        const sm = getAltSkinMeta(sid);
+        return sm
+          ? `<option value="${sm.id}" ${eq.altSkin === sm.id ? 'selected' : ''}>${sm.icon} ${sm.name}</option>`
+          : '';
+      }),
+    ].join('');
+
     const deltaChipHtml = ownedDelta
-      ? `<button type="button" class="delta-toggle-chip ${eq.useDelta ? '' : 'off'}" data-delta-line="${evoStatus.lineId}" title="Activar/Desactivar Especie Delta descubierta">${getElementMeta(ownedDelta).icon} δ Delta ${getElementMeta(ownedDelta).label}: ${eq.useDelta ? 'ON' : 'OFF'}</button>`
-      : `<span class="builder-hint">δ Delta: rara al jugar</span>`;
+      ? `<button type="button" class="delta-toggle-chip ${eq.useDelta ? '' : 'off'}" data-delta-line="${evoStatus.lineId}" title="Activar/Desactivar Especie Delta">${getElementMeta(ownedDelta).icon} δ ${getElementMeta(ownedDelta).label}: ${eq.useDelta ? 'ON' : 'OFF'}</button>`
+      : `<span class="builder-hint">δ Delta: Azar / Tienda</span>`;
 
     builderHtml = `
       <div class="builder-box">
         <div class="builder-head">
-          <span>🛠️ ATAQUES Y MT</span>
+          <span>🛠️ BUILD Y ATAQUES</span>
           ${deltaChipHtml}
         </div>
         <div class="builder-row">
@@ -982,9 +1116,9 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
           <select data-move-slot="special" data-move-line="${evoStatus.lineId}">${specOpts}</select>
         </div>
         ${
-          nextLocked
-            ? `<div class="builder-hint">🔒 Próximo ataque (${nextLocked.name}) en ${nextLocked.reqBattles - evoStatus.battles} comb. • MTs jugando</div>`
-            : `<div class="builder-hint">💿 Equipa MTs desbloqueadas jugando combates</div>`
+          ownedSkins.length > 0
+            ? `<div class="builder-row"><label>🎨</label><select data-skin-line="${evoStatus.lineId}">${skinOpts}</select></div>`
+            : ''
         }
       </div>
     `;
@@ -995,21 +1129,62 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
       <span>${activeDelta ? 'δ ' : ''}${poke.name}${isShiny ? ' ✨' : ''}</span>
       <span class="mini-tag">${displayedTypeLabel}</span>
     </h3>
+    <div class="tactical-role-line">${poke.role || 'Combatiente Pokémon'}</div>
     <div class="evo-box">
       <div class="evo-chain-row">${evoChipsHtml}</div>
       <div class="evo-xp-label">${evoXpText}</div>
-      ${isCpuSlot ? '' : `<div class="evo-xp-track"><div class="evo-xp-fill" style="width:${evoStatus.progressPct}%"></div></div>`}
+      ${isCpuSlot || poke.isLegendary ? '' : `<div class="evo-xp-track"><div class="evo-xp-fill" style="width:${evoStatus.progressPct}%"></div></div>`}
     </div>
-    <div class="simple-stats-pills">
-      <span>❤️ ${poke.hp}</span>
-      <span>⚔️ ${bs.atk}</span>
-      <span>✨ ${bs.spa}</span>
-      <span>⚡ ${bs.spe}</span>
+
+    <div class="tactical-type-box">
+      <div><strong>⚔️ Ventaja de Tipo:</strong> ${strongTxt}</div>
+      <div><strong>⚠️ Débil contra:</strong> ${weakTxt}</div>
     </div>
+
+    <div class="tactical-stats-box">
+      <div class="t-stat-row" title="Puntos de salud totales en combate">
+        <span>❤️ VIDA</span>
+        <div class="stat-meter"><div style="width:${hpPct}%"></div></div>
+        <span class="t-stat-val">${poke.hp}</span>
+      </div>
+      <div class="t-stat-row" title="Potencia de tus combos cuerpo a cuerpo con [X]">
+        <span>⚔️ FÍSICO</span>
+        <div class="stat-meter"><div class="bar-phys" style="width:${atkPct}%"></div></div>
+        <span class="t-stat-val">${bs.atk}</span>
+      </div>
+      <div class="t-stat-row" title="Potencia de tus disparos elementales a distancia con [Z]">
+        <span>✨ ESPECIAL</span>
+        <div class="stat-meter"><div class="bar-spec" style="width:${spaPct}%"></div></div>
+        <span class="t-stat-val">${bs.spa}</span>
+      </div>
+      <div class="t-stat-row" title="Resistencia frente a golpes físicos y especiales">
+        <span>🛡️ DEFENSA</span>
+        <div class="stat-meter"><div style="width:${defPct}%"></div></div>
+        <span class="t-stat-val">${defAvg}</span>
+      </div>
+      <div class="t-stat-row" title="Velocidad de movimiento, cadencia de combos y proyectiles">
+        <span>⚡ VELOC.</span>
+        <div class="stat-meter"><div class="bar-spd" style="width:${spePct}%"></div></div>
+        <span class="t-stat-val">${bs.spe}</span>
+      </div>
+    </div>
+
     ${builderHtml}
-    <div class="passive-box" title="${poke.passive.desc}"><strong>✦ ${poke.passive.name}</strong></div>
-    <div class="moves-list">
-      <div class="move-row ult" title="${poke.moves.ultimate.desc}"><strong>★ ${cs.enableZMoves !== false ? poke.moves.ultimate.name : 'Mov. Z Desactivado'}</strong> <span class="move-power-tag">${ultStyleTag}</span></div>
+
+    <div class="tactical-ability-card">
+      <div class="tactical-ability-head">
+        <strong>✦ PASIVA: ${poke.passive.name}</strong>
+        <span class="mini-tag">${poke.passive.badge || '50% HP'}</span>
+      </div>
+      <div class="tactical-ability-desc">${poke.passive.desc}${transformNote ? `<br/><em>${transformNote}</em>` : ''}</div>
+    </div>
+
+    <div class="tactical-ability-card ult-card">
+      <div class="tactical-ability-head">
+        <strong>★ ULTIMATE: ${cs.enableZMoves !== false ? poke.moves.ultimate.name : 'Mov. Z OFF'}</strong>
+        <span class="move-power-tag">${ultStyleTag}</span>
+      </div>
+      <div class="tactical-ability-desc">Se activa al llegar a <strong>1/4 de vida</strong>: ${poke.moves.ultimate.desc}</div>
     </div>
   `;
 
@@ -1023,6 +1198,7 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
         state.p2StageOverride = idx;
         state.p2FormOverride = getPokemonByLineAndStage(lId, idx);
       } else {
+        state.p1ExactFormOverride = null;
         progression.setSelectedStage(lId, idx);
         if (roomClient.room) {
           roomClient.updateFighter({ pokeId: progression.getCurrentForm(lId).id, isShiny: state.p1Shiny });
@@ -1036,6 +1212,21 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
     sel.addEventListener('change', (e) => {
       e.stopPropagation();
       progression.setEquippedMove(sel.dataset.moveLine, sel.dataset.moveSlot, sel.value);
+      refreshSelectionUI();
+    });
+  });
+
+  el.querySelectorAll('select[data-skin-line]').forEach((sel) => {
+    sel.addEventListener('change', (e) => {
+      e.stopPropagation();
+      progression.setEquippedAltSkin(sel.dataset.skinLine, sel.value);
+      if (roomClient.room && sel.dataset.skinLine === state.p1Id) {
+        roomClient.updateFighter({
+          pokeId: progression.getCurrentForm(state.p1Id).id,
+          isShiny: state.p1Shiny,
+          altSkin: sel.value !== 'none' ? sel.value : null,
+        });
+      }
       refreshSelectionUI();
     });
   });
@@ -1055,20 +1246,28 @@ function ensureValidUnlockedSelections() {
   if (!progression.isUnlocked(state.p1Id)) {
     state.p1Id = getLineById(progression.getRandomUnlockedId()).lineId;
   }
-  if (state.mode === 'pvp' && !progression.isUnlocked(state.p2Id)) {
+  const isHumanP2 = state.mode === 'pvp' || state.mode === 'raid_local';
+  if (isHumanP2 && !progression.isUnlocked(state.p2Id)) {
     const unlocked = progression.getUnlockedIds();
     state.p2Id = unlocked.find((id) => id !== state.p1Id) || unlocked[0];
+  } else if (!isHumanP2 && isLegendaryOrSecret(state.p2Id) && !progression.isRotomHackUnlocked()) {
+    // Los Legendarios son exclusivos de Jefes Arcade / Modo Run salvo que Rotom FASO esté activo
+    const fallback = pickRandomCpuRival(state.p1Id, 0);
+    state.p2Id = fallback.lineId;
+    state.p2FormOverride = fallback.form;
   }
 }
 
 function refreshSelectionUI() {
   ensureValidUnlockedSelections();
+  syncCoinLabels();
   if (!state.lockNoticeTimer) {
     updateDailyBannerDefault();
   }
 
   const modeNames = {
     arcade: '🏆 MODO ARCADE',
+    raid_local: '🐉 MODO RUN DÚO LOCAL',
     cpu: '⚔️ 1J VS CPU',
     pvp: '🎮 1J VS 2J LOCAL',
     spectate: '🍿 CPU VS CPU',
@@ -1077,25 +1276,28 @@ function refreshSelectionUI() {
   document.getElementById('selectModeBadge').textContent = modeNames[state.mode] || '⚔️ COMBATE';
 
   const isArcade = state.mode === 'arcade';
-  const isPvp = state.mode === 'pvp';
+  const isRaidLocal = state.mode === 'raid_local';
+  const isPvp = state.mode === 'pvp' || isRaidLocal;
   const isSpectate = state.mode === 'spectate';
   const isOnlinePick = Boolean(roomClient.room);
 
-  document.getElementById('slotLabelP2').textContent = isArcade
-    ? '1.er RIVAL CPU'
-    : isPvp
-      ? 'JUGADOR 2'
-      : isSpectate
-        ? 'CPU ROJO'
-        : 'RIVAL CPU';
+  document.getElementById('slotLabelP2').textContent = isRaidLocal
+    ? 'JUGADOR 2 (ALIADO RUN)'
+    : isArcade
+      ? '1.er RIVAL CPU'
+      : isPvp
+        ? 'JUGADOR 2'
+        : isSpectate
+          ? 'CPU ROJO'
+          : 'RIVAL CPU';
 
   const pickP2Btn = document.getElementById('btnPickForP2');
   pickP2Btn.classList.toggle('hidden', isOnlinePick);
-  pickP2Btn.textContent = isPvp ? 'J2' : isSpectate ? 'CPU 2' : 'Rival CPU';
+  pickP2Btn.textContent = isRaidLocal ? 'J2 Aliado' : isPvp ? 'J2' : isSpectate ? 'CPU 2' : 'Rival CPU';
 
-  document.getElementById('optTeamSizeWrap').classList.toggle('hidden', isArcade || isOnlinePick);
+  document.getElementById('optTeamSizeWrap').classList.toggle('hidden', isArcade || isRaidLocal || isOnlinePick);
   document.getElementById('optDiffWrap').classList.toggle('hidden', isPvp || isArcade || isOnlinePick);
-  document.getElementById('optRoundsWrap').classList.toggle('hidden', isArcade || isOnlinePick);
+  document.getElementById('optRoundsWrap').classList.toggle('hidden', isArcade || isRaidLocal || isOnlinePick);
 
   if (isOnlinePick) {
     state.activePickSlot = 1;
@@ -1104,11 +1306,16 @@ function refreshSelectionUI() {
   document.getElementById('pickingLabel').innerHTML =
     state.activePickSlot === 1
       ? `Turno: <strong>${isSpectate ? 'CPU 1' : 'J1'}</strong>`
-      : `Turno: <strong>${isPvp ? 'J2' : isSpectate ? 'CPU 2' : 'RIVAL CPU'}</strong>`;
+      : `Turno: <strong>${isRaidLocal ? 'J2 (ALIADO)' : isPvp ? 'J2' : isSpectate ? 'CPU 2' : 'RIVAL CPU'}</strong>`;
 
+  const raidBossForm = getPokemonById(
+    state.raidBossId === 'random' ? 'rayquaza' : state.raidBossId
+  );
   document.getElementById('btnStartFight').textContent = isOnlinePick
     ? '✔ CONFIRMAR POKÉMON'
-    : '🏟️ ELEGIR ESTADIO →';
+    : isRaidLocal
+      ? `🐉 INICIAR RUN VS ${state.raidBossId === 'random' ? 'JEFE LEGENDARIO' : raidBossForm.name.toUpperCase()} →`
+      : '🏟️ ELEGIR ESTADIO →';
 
   document.getElementById('btnPickForP1').classList.toggle('active', state.activePickSlot === 1);
   document.getElementById('btnPickForP2').classList.toggle('active', state.activePickSlot === 2);
@@ -1139,17 +1346,18 @@ function refreshSelectionUI() {
     if (thumbEl) {
       bindAnimatedSpriteCanvas(thumbEl, form.id, isP1 ? state.p1Shiny : isP2 ? state.p2Shiny : false, {
         action: canPickHere && (isP1 || isP2) ? 'walk' : 'idle',
-        zoom: 1.34,
+        zoom: 1.72,
       });
     }
 
-    const lockPillTxt = remToday > 0 ? '🔒 Juega' : `🔒 +${daysLeft}d`;
+    const lockPillTxt = remToday > 0 ? '🔒 Juega' : `🔒 ${SHOP_PRICES.pokemon}🪙`;
     const metaWrap = document.getElementById(`meta-${lineId}`);
     if (metaWrap) {
       const hasD = progression.getDeltaType(lineId);
       const dTag = hasD ? ` ${getElementMeta(hasD).icon}δ` : '';
       const sTag = progression.hasShinyUnlocked(lineId) ? ' ✨' : '';
-      metaWrap.innerHTML = `<span class="poke-name">${form.name}${dTag}${sTag}</span>`;
+      const legTag = lineId === 'rotom' ? ' ⚡' : isLegendaryOrSecret(lineId) ? ' 👑' : '';
+      metaWrap.innerHTML = `<span class="poke-name">${form.name}${legTag}${dTag}${sTag}</span>`;
     }
 
     const badgeWrap = document.getElementById(`badges-${lineId}`);
@@ -1174,7 +1382,10 @@ function refreshSelectionUI() {
   btnShiny2.classList.toggle('random-only', !p2HasShiny);
   btnShiny2.textContent = p2HasShiny ? (state.p2Shiny ? '✨ Shiny ON' : '✨ Shiny OFF') : '🎲 Shiny (Azar)';
 
-  const p1Form = progression.getCurrentForm(state.p1Id);
+  const p1Form =
+    state.p1ExactFormOverride && getLineById(state.p1ExactFormOverride.id).lineId === state.p1Id
+      ? state.p1ExactFormOverride
+      : progression.getCurrentForm(state.p1Id);
   let p2Form = isPvp
     ? progression.getCurrentForm(state.p2Id)
     : state.p2FormOverride && getLineById(state.p2FormOverride.id).lineId === state.p2Id
@@ -1184,26 +1395,33 @@ function refreshSelectionUI() {
           Math.min(getLineById(state.p2Id).stages.length - 1, p1Form.evoStage || 0)
         );
 
+  const p1Eq = progression.ensureBuildEntry(state.p1Id);
+  const p2Eq = isPvp ? progression.ensureBuildEntry(state.p2Id) : null;
+  const p1AltMeta = p1Eq?.altSkin ? getAltSkinMeta(p1Eq.altSkin) : null;
+  const p2AltMeta = p2Eq?.altSkin ? getAltSkinMeta(p2Eq.altSkin) : null;
+
   const p1Delta =
-    progression.getDeltaType(state.p1Id) && progression.ensureBuildEntry(state.p1Id).useDelta
+    progression.getDeltaType(state.p1Id) && p1Eq.useDelta
       ? getElementMeta(progression.getDeltaType(state.p1Id)).color
-      : p1Form.color;
+      : p1AltMeta?.auraColor || p1Form.color;
 
   bindAnimatedSpriteCanvas(document.getElementById('previewSpriteP1'), p1Form.id, state.p1Shiny, {
     action: 'idle',
     flairOnMount: true,
     flairOnChange: true,
     flairAction: 'attack1',
-    zoom: 1.38,
+    zoom: 1.78,
     glowColor: p1Delta,
+    cssFilter: p1AltMeta?.filter || 'none',
   });
   bindAnimatedSpriteCanvas(document.getElementById('previewSpriteP2'), p2Form.id, state.p2Shiny, {
     action: 'idle',
     flairOnMount: true,
     flairOnChange: true,
     flairAction: 'attack1',
-    zoom: 1.38,
-    glowColor: p2Form.color,
+    zoom: 1.78,
+    glowColor: p2AltMeta?.auraColor || p2Form.color,
+    cssFilter: p2AltMeta?.filter || 'none',
   });
 
   renderFighterInfoPanel('previewInfoP1', state.p1Id, 'p1', state.p1Shiny, !isSpectate);
@@ -1234,25 +1452,96 @@ function openOnlineModal(prefillRoomCode = '') {
 
 function renderOnlineLobby(room) {
   if (!room) return;
+  modals.raid.classList.add('hidden');
+  modals.online.classList.remove('hidden');
   document.getElementById('onlineConnectView').classList.add('hidden');
   document.getElementById('onlineLobbyView').classList.remove('hidden');
   document.getElementById('lblRoomCode').textContent = room.code;
 
+  const isRaid = room.roomMode === 'raid';
   const isHost = roomClient.isHost();
   const teamSizeSel = document.getElementById('selLobbyTeamSize');
+  const bossSel = document.getElementById('selLobbyBoss');
   const stageSel = document.getElementById('selLobbyStage');
   const timeSel = document.getElementById('selLobbyTime');
 
+  document.getElementById('lobbyTeamSizeWrap').classList.toggle('hidden', isRaid);
+  document.getElementById('lobbyBossWrap').classList.toggle('hidden', !isRaid);
+  document.getElementById('btnJoinBlue').classList.toggle('hidden', isRaid);
+  document.getElementById('btnJoinRed').classList.toggle('hidden', isRaid);
+
   teamSizeSel.value = String(room.teamSize);
+  if (bossSel) bossSel.value = room.bossId || 'rayquaza';
   stageSel.value = room.stageId;
   timeSel.value = String(room.timeLimit || 150);
   teamSizeSel.disabled = !isHost;
+  if (bossSel) bossSel.disabled = !isHost;
   stageSel.disabled = !isHost;
   timeSel.disabled = !isHost;
-  document.getElementById('btnLobbyStart').classList.toggle('hidden', !isHost);
+
+  const startBtn = document.getElementById('btnLobbyStart');
+  startBtn.classList.toggle('hidden', !isHost);
+  if (isRaid) {
+    const count = room.members.length;
+    startBtn.disabled = count < 2;
+    startBtn.textContent =
+      count < 2
+        ? '🔒 MÍNIMO 2 JUGADORES PARA INICIAR RUN'
+        : `🐉 ¡INICIAR MODO RUN (${count} CAZADORES VS JEFE)!`;
+    document.getElementById('lobbyHintMsg').textContent =
+      count < 2
+        ? '⚠️ No puedes ir a pelearle solo al Jefe Legendario. Comparte el código o link para que entren de 2 a 4 jugadores.'
+        : `🔥 Escuadrón listo (${count}/4 jugadores) — Dificultad del Jefe escalada a Nivel ${count} (${count === 2 ? 'Dúo x2.2 HP' : count === 3 ? 'Trío x3.25 HP' : 'Pesadilla x4.35 HP'}).`;
+  } else {
+    startBtn.disabled = false;
+    startBtn.textContent = '⚡ ¡INICIAR COMBATE ONLINE!';
+    document.getElementById('lobbyHintMsg').textContent =
+      'Los espacios vacíos en 2v2 o 3v3 se completan automáticamente con CPU.';
+  }
 
   const myForm = progression.getCurrentForm(state.p1Id);
   document.getElementById('lobbyMyPokeName').textContent = `${myForm.name}${state.p1Shiny ? ' ✨' : ''}`;
+
+  if (isRaid) {
+    const huntersEl = document.getElementById('lobbyTeamBlue');
+    const hunterItems = [];
+    for (let i = 0; i < 4; i++) {
+      const m = room.members[i];
+      if (m) {
+        const pf = getPokemonById(m.pokeId);
+        const meTag = m.clientId === roomClient.clientId ? ' (Tú)' : '';
+        const hostTag = m.isHost ? ' 👑' : '';
+        hunterItems.push(`
+          <div class="lobby-slot-item">
+            <img src="${getGbaPortraitUrl(pf.id, m.isShiny)}" alt="${pf.name}" />
+            <span><strong>${m.name}${hostTag}${meTag}</strong> — ${pf.name}${m.isShiny ? ' ✨' : ''}</span>
+          </div>
+        `);
+      } else {
+        hunterItems.push(`
+          <div class="lobby-slot-item" style="opacity:0.58">
+            <span>👤 Espacio libre Cazador ${i + 1}/4</span>
+          </div>
+        `);
+      }
+    }
+    huntersEl.innerHTML = hunterItems.join('');
+
+    const bossEl = document.getElementById('lobbyTeamRed');
+    const bId = room.bossId === 'random' ? 'rayquaza' : room.bossId || 'rayquaza';
+    const bf = getPokemonById(bId);
+    const pCount = Math.max(2, room.members.length);
+    bossEl.innerHTML = `
+      <div class="lobby-slot-item" style="border-color:rgba(250,204,21,0.75); padding:10px">
+        <img src="${getGbaPortraitUrl(bf.id, true)}" alt="${bf.name}" style="width:44px;height:44px" />
+        <div>
+          <strong>🐉 JEFE: ${room.bossId === 'random' ? '🎲 Legendario Aleatorio' : bf.name}</strong><br/>
+          <span style="color:#fde047;font-size:0.74rem">Escala activa (${pCount}J): Vida x${pCount === 2 ? '2.2' : pCount === 3 ? '3.25' : '4.35'} • Ataque +${pCount === 2 ? '14' : pCount === 3 ? '25' : '36'}%</span>
+        </div>
+      </div>
+    `;
+    return;
+  }
 
   const renderTeamList = (teamIdx, containerId) => {
     const el = document.getElementById(containerId);
@@ -1285,11 +1574,42 @@ function renderOnlineLobby(room) {
   renderTeamList(1, 'lobbyTeamRed');
 }
 
+function resolveRaidBossForm(bossIdChoice) {
+  if (!bossIdChoice || bossIdChoice === 'random') {
+    return LEGENDARY_BOSSES[Math.floor(Math.random() * LEGENDARY_BOSSES.length)] || getPokemonById('rayquaza');
+  }
+  return getPokemonById(bossIdChoice);
+}
+
 function buildOnlineLineup(room) {
+  if (room.roomMode === 'raid') {
+    const hunters = room.members.slice(0, 4);
+    const bossForm = resolveRaidBossForm(room.bossId);
+    const lineup = hunters.map((m) => ({
+      team: 0,
+      pokeId: m.pokeId,
+      isShiny: m.isShiny,
+      altSkin: m.altSkin || null,
+      label: m.name,
+      clientId: m.clientId,
+      control: m.clientId === room.hostId ? 'local0' : 'remote',
+    }));
+    lineup.push({
+      team: 1,
+      pokeId: bossForm.id,
+      isShiny: Math.random() < 0.35,
+      isBoss: true,
+      raidPlayers: Math.max(2, hunters.length),
+      label: `JEFE ${bossForm.name.toUpperCase()}`,
+      control: 'cpu',
+    });
+    return lineup;
+  }
+
   const hostForm = getPokemonById(room.members[0]?.pokeId || 'charmander');
   const targetEvo = hostForm.evoStage || 0;
   const usedLineIds = new Set(room.members.map((m) => getPokemonById(m.pokeId).lineId));
-  const extraLines = POKEMON_LINES.filter((l) => !usedLineIds.has(l.lineId) && l.lineId !== 'mewtwo');
+  const extraLines = POKEMON_LINES.filter((l) => !usedLineIds.has(l.lineId));
   extraLines.sort(() => Math.random() - 0.5);
   let cursor = 0;
   const nextBot = () => {
@@ -1310,6 +1630,7 @@ function buildOnlineLineup(room) {
           team: teamIdx,
           pokeId: m.pokeId,
           isShiny: m.isShiny,
+          altSkin: m.altSkin || null,
           label: m.name,
           clientId: m.clientId,
           control: m.clientId === room.hostId ? 'local0' : 'remote',
@@ -1329,7 +1650,8 @@ function buildOnlineLineup(room) {
 }
 
 function startOnlineMatchFromRoom(room, rawLineup) {
-  state.mode = 'online';
+  const isRaid = room.roomMode === 'raid';
+  state.mode = isRaid ? 'raid' : 'online';
   state.isOnlineMatch = true;
   const isHost = room.hostId === roomClient.clientId;
   const lineup = rawLineup.map((entry) => ({
@@ -1341,14 +1663,16 @@ function startOnlineMatchFromRoom(room, rawLineup) {
   showScreen('battle');
 
   game.startMatch({
-    mode: 'online',
+    mode: isRaid ? 'raid' : 'online',
     netRole: isHost ? 'host' : 'guest',
     localClientId: roomClient.clientId,
-    teamSize: room.teamSize,
+    teamSize: isRaid ? Math.max(2, room.members.length) : room.teamSize,
     stageId: room.stageId,
-    roundsToWin: room.roundsToWin || 2,
+    difficulty: isRaid ? 'hard' : 'normal',
+    roundsToWin: isRaid ? 1 : room.roundsToWin || 2,
     itemsEnabled: room.itemsEnabled !== undefined ? room.itemsEnabled : true,
-    timeLimit: room.timeLimit || 150,
+    timeLimit: room.timeLimit || (isRaid ? 300 : 150),
+    combatSettings: progression.getCombatSettings(),
     lineup,
   });
 }
@@ -1432,9 +1756,12 @@ function launchBattle() {
   refreshDockKeyLabels();
   showScreen('battle');
 
-  const p1Form = progression.getCurrentForm(state.p1Id);
+  const p1Form =
+    state.p1ExactFormOverride && getLineById(state.p1ExactFormOverride.id).lineId === state.p1Id
+      ? state.p1ExactFormOverride
+      : progression.getCurrentForm(state.p1Id);
   let p2Form;
-  if (state.mode === 'pvp') {
+  if (state.mode === 'pvp' || state.mode === 'raid_local') {
     p2Form = progression.getCurrentForm(state.p2Id);
   } else if (!state.cpuRandomRival && state.p2FormOverride && getLineById(state.p2FormOverride.id).lineId === state.p2Id) {
     p2Form = state.p2FormOverride;
@@ -1450,7 +1777,56 @@ function launchBattle() {
 
   const combatSettings = progression.getCombatSettings();
   const p1Build = progression.getFighterBuildConfig(state.p1Id, { forCpu: state.mode === 'spectate' });
-  const p2Build = progression.getFighterBuildConfig(p2Form.id, { forCpu: state.mode !== 'pvp' });
+  const p2Build = progression.getFighterBuildConfig(p2Form.id, {
+    forCpu: state.mode !== 'pvp' && state.mode !== 'raid_local',
+  });
+
+  if (state.mode === 'raid_local') {
+    // Modo Run Cooperativo Local: 2 Jugadores (J1 + J2 en Equipo 0) vs Jefe Legendario (Equipo 1, escalado Dúo)
+    const bossForm = resolveRaidBossForm(state.raidBossId);
+    const raidLineup = [
+      {
+        team: 0,
+        pokeId: p1Form.id,
+        isShiny: p1Build.isShiny,
+        buildConfig: p1Build,
+        label: 'J1',
+        control: 'local0',
+        isLocalPlayer: true,
+      },
+      {
+        team: 0,
+        pokeId: p2Form.id,
+        isShiny: p2Build.isShiny,
+        buildConfig: p2Build,
+        label: 'J2',
+        control: 'local1',
+        isLocalPlayer: false,
+      },
+      {
+        team: 1,
+        pokeId: bossForm.id,
+        isShiny: Math.random() < 0.35,
+        isBoss: true,
+        raidPlayers: 2,
+        label: `JEFE ${bossForm.name.toUpperCase()}`,
+        control: 'cpu',
+        isLocalPlayer: false,
+      },
+    ];
+    game.startMatch({
+      mode: 'raid',
+      teamSize: 2,
+      combatSettings,
+      stageId: state.stageId,
+      difficulty: 'hard',
+      roundsToWin: 1,
+      itemsEnabled: document.getElementById('selItems').value === 'true',
+      timeLimit: 300,
+      lineup: raidLineup,
+    });
+    return;
+  }
 
   game.startMatch({
     mode: state.mode,
@@ -1597,7 +1973,15 @@ function updateSingleFighterHud(suffix, fSnap, winsCount, roundsToWin, keyHint) 
 
   const comboEl = document.getElementById(`comboBadge${suffix}`);
   if (fSnap.combo >= 2) {
-    comboEl.textContent = `${fSnap.combo} HITS`;
+    const tier =
+      fSnap.combo >= 15
+        ? ' • LEYENDA'
+        : fSnap.combo >= 10
+          ? ' • IMPARABLE'
+          : fSnap.combo >= 6
+            ? ' • BRUTAL'
+            : '';
+    comboEl.textContent = `${fSnap.combo} HITS${tier}`;
     comboEl.classList.remove('hidden');
   } else {
     comboEl.classList.add('hidden');
@@ -1768,6 +2152,297 @@ function bindTouchControls() {
   });
 }
 
+// ============================================================================
+// TERMINAL ROTOM (CÓDIGO ESTRICTO "FASO"), TIENDA ARCADE Y MODO RUN
+// ============================================================================
+function openRotomModal() {
+  const inp = document.getElementById('inpRotomCode');
+  const msg = document.getElementById('rotomFeedbackMsg');
+  const panel = document.getElementById('rotomHackPanel');
+  inp.value = '';
+  if (state.rotomSessionUnlocked) {
+    msg.textContent = '⚡ HackPanel Rotom activo en esta sesión.';
+    msg.classList.add('ok');
+    panel.classList.remove('hidden');
+    renderRotomHackGrid();
+  } else {
+    msg.textContent = '';
+    msg.classList.remove('ok');
+    panel.classList.add('hidden');
+  }
+  modals.rotom.classList.remove('hidden');
+  setTimeout(() => inp.focus(), 40);
+}
+
+function submitRotomTerminalCode() {
+  const rawVal = document.getElementById('inpRotomCode').value;
+  const msg = document.getElementById('rotomFeedbackMsg');
+  const panel = document.getElementById('rotomHackPanel');
+
+  // Validación 100% literal y exacta: únicamente "FASO"
+  if (rawVal !== 'FASO') {
+    state.rotomSessionUnlocked = false;
+    panel.classList.add('hidden');
+    msg.classList.remove('ok');
+    msg.textContent = '¡Lo siento, mis funciones aun no están disponibles!';
+    return;
+  }
+
+  const res = progression.submitRotomCode(rawVal);
+  if (res.ok) {
+    state.rotomSessionUnlocked = true;
+    msg.classList.add('ok');
+    msg.textContent = res.message;
+    panel.classList.remove('hidden');
+    renderRotomHackGrid();
+    buildRosterGrid();
+    refreshSelectionUI();
+  }
+}
+
+function renderRotomHackGrid() {
+  const grid = document.getElementById('rotomAllPokemonGrid');
+  if (!grid) return;
+  const query = (document.getElementById('inpRotomSearch')?.value || '').trim().toLowerCase();
+  document.getElementById('btnRotomTargetP1').classList.toggle('active', state.rotomTargetSlot === 1);
+  document.getElementById('btnRotomTargetP2').classList.toggle('active', state.rotomTargetSlot === 2);
+  document.getElementById('btnRotomToggleShiny').classList.toggle('active', state.rotomPickShiny);
+  document.getElementById('btnRotomToggleShiny').textContent = state.rotomPickShiny
+    ? '✨ Shiny: ON'
+    : '✨ Shiny: OFF';
+
+  const forms = ALL_POKEMON_FORMS.filter(
+    (f) => !query || f.name.toLowerCase().includes(query) || f.typeLabel.toLowerCase().includes(query)
+  );
+
+  grid.innerHTML = forms
+    .map((f) => {
+      const isLeg = Boolean(f.isLegendary || f.isSecret);
+      const tag = f.isLegendary ? '👑 LEGENDARIO' : f.isSecret ? '⚡ SECRETO' : `Fase ${f.evoStage + 1}`;
+      return `
+        <button type="button" class="rotom-poke-item ${isLeg ? 'legendary' : ''}" data-rotom-form="${f.id}">
+          <span class="rotom-poke-tag">${tag}</span>
+          <img src="${getGbaPortraitUrl(f.id, state.rotomPickShiny)}" alt="${f.name}" />
+          <strong>${f.name}</strong>
+          <span style="font-size:0.64rem;color:#94a3b8">${f.typeLabel}</span>
+        </button>
+      `;
+    })
+    .join('');
+
+  grid.querySelectorAll('[data-rotom-form]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const form = getPokemonById(btn.dataset.rotomForm);
+      progression.unlockSinglePokemonViaRotom(form.id);
+      if (state.rotomPickShiny) {
+        progression.buildsData.shinyLines[form.lineId] = true;
+        progression.ensureBuildEntry(form.lineId).useShiny = true;
+        progression.saveBuildsData();
+      }
+      buildRosterGrid();
+
+      if (state.rotomTargetSlot === 1) {
+        state.p1Id = form.lineId;
+        state.p1ExactFormOverride = form;
+        state.p1Shiny = state.rotomPickShiny;
+        if (roomClient.room) {
+          roomClient.updateFighter({ pokeId: form.id, isShiny: state.p1Shiny });
+        }
+      } else {
+        state.p2Id = form.lineId;
+        state.p2FormOverride = form;
+        state.p2StageOverride = form.evoStage;
+        state.p2Shiny = state.rotomPickShiny;
+        state.cpuRandomRival = false;
+      }
+
+      modals.rotom.classList.add('hidden');
+      if (state.screen === 'title') {
+        state.mode = 'cpu';
+        showScreen('select');
+      }
+      refreshSelectionUI();
+    });
+  });
+}
+
+function openShopModal(tab = null) {
+  if (tab) state.activeShopTab = tab;
+  syncCoinLabels();
+  document.getElementById('shopStatusMsg').textContent = '';
+  renderShopItems();
+  modals.shop.classList.remove('hidden');
+}
+
+function renderShopItems() {
+  syncCoinLabels();
+  const container = document.getElementById('shopItemsContainer');
+  const msgEl = document.getElementById('shopStatusMsg');
+  const coins = progression.getCoins();
+
+  document.querySelectorAll('[data-shop-tab]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.shopTab === state.activeShopTab);
+  });
+
+  const cards = [];
+
+  if (state.activeShopTab === 'pokemon') {
+    for (const line of POKEMON_LINES) {
+      const owned = progression.isUnlocked(line.lineId);
+      const form = line.basicForm;
+      cards.push(`
+        <div class="shop-card ${owned ? 'owned' : ''}">
+          <div class="shop-card-top">
+            <img src="${getGbaPortraitUrl(form.id, false)}" alt="${form.name}" />
+            <div>
+              <h4>${form.name}</h4>
+              <p>${getElementMeta(form.type).icon} ${form.typeLabel} • ${line.stages.length} fases</p>
+            </div>
+          </div>
+          <p>${form.passive.name}: ${form.passive.desc}</p>
+          <button type="button" class="shop-buy-btn" data-buy-poke="${line.lineId}" ${owned ? 'disabled' : ''}>
+            ${owned ? '✔ Desbloqueado' : `Desbloquear • ${SHOP_PRICES.pokemon} 🪙`}
+          </button>
+        </div>
+      `);
+    }
+  } else if (state.activeShopTab === 'skins') {
+    const unlockedLines = POKEMON_LINES.filter((l) => progression.isUnlocked(l.lineId));
+    for (const line of unlockedLines) {
+      const form = progression.getCurrentForm(line.lineId);
+      const hasShiny = progression.hasShinyUnlocked(line.lineId);
+      const deltaT = progression.getDeltaType(line.lineId);
+
+      cards.push(`
+        <div class="shop-card ${hasShiny ? 'owned' : ''}">
+          <div class="shop-card-top">
+            <img src="${getGbaPortraitUrl(form.id, true)}" alt="${form.name} Shiny" />
+            <div>
+              <h4>✨ ${form.name} Shiny</h4>
+              <p>Variocolor oficial permanente</p>
+            </div>
+          </div>
+          <button type="button" class="shop-buy-btn" data-buy-shiny="${line.lineId}" ${hasShiny ? 'disabled' : ''}>
+            ${hasShiny ? '✔ En tu colección' : `Comprar Shiny • ${SHOP_PRICES.shiny} 🪙`}
+          </button>
+        </div>
+      `);
+
+      cards.push(`
+        <div class="shop-card ${deltaT ? 'owned' : ''}">
+          <div class="shop-card-top">
+            <img src="${getGbaPortraitUrl(form.id, false)}" alt="${form.name} Delta" />
+            <div>
+              <h4>🧬 ${form.name} Especie Delta (δ)</h4>
+              <p>${deltaT ? `Actual: ${getElementMeta(deltaT).icon} δ ${getElementMeta(deltaT).label}` : 'Cambia su tipo elemental y ataques'}</p>
+            </div>
+          </div>
+          <button type="button" class="shop-buy-btn" data-buy-delta="${line.lineId}">
+            ${deltaT ? `Reroll Tipo δ • ${SHOP_PRICES.delta} 🪙` : `Desbloquear δ • ${SHOP_PRICES.delta} 🪙`}
+          </button>
+        </div>
+      `);
+
+      for (const sk of ALT_SKINS_CATALOG) {
+        const ownedSk = progression.hasAltSkin(line.lineId, sk.id);
+        cards.push(`
+          <div class="shop-card ${ownedSk ? 'owned' : ''}">
+            <div class="shop-card-top">
+              <img src="${getGbaPortraitUrl(form.id, false)}" alt="${sk.name}" style="filter:${sk.filter}" />
+              <div>
+                <h4>${sk.icon} ${form.name} ${sk.name}</h4>
+                <p>${sk.desc}</p>
+              </div>
+            </div>
+            <button type="button" class="shop-buy-btn" data-buy-altskin="${line.lineId}|${sk.id}" ${ownedSk ? 'disabled' : ''}>
+              ${ownedSk ? '✔ Skin adquirida' : `Comprar • ${sk.price} 🪙`}
+            </button>
+          </div>
+        `);
+      }
+    }
+  } else {
+    for (const tm of TM_CATALOG) {
+      const ownedTm = progression.buildsData.unlockedTms.includes(tm.id);
+      const meta = getElementMeta(tm.type);
+      cards.push(`
+        <div class="shop-card ${ownedTm ? 'owned' : ''}">
+          <div>
+            <h4>💿 ${tm.code} • ${tm.name}</h4>
+            <p>${meta.icon} ${meta.label} (${tm.slot === 'physical' ? 'Físico [X]' : 'Especial [Z]'}) — ${tm.desc}</p>
+          </div>
+          <button type="button" class="shop-buy-btn" data-buy-tm="${tm.id}" ${ownedTm ? 'disabled' : ''}>
+            ${ownedTm ? '✔ MT Desbloqueada' : `Comprar MT • ${SHOP_PRICES.tm} 🪙`}
+          </button>
+        </div>
+      `);
+    }
+    for (const line of POKEMON_LINES.filter((l) => progression.isUnlocked(l.lineId))) {
+      const entry = progression.ensureEvoEntry(line.lineId);
+      const allLearned = entry.battles >= 6;
+      const form = progression.getCurrentForm(line.lineId);
+      cards.push(`
+        <div class="shop-card ${allLearned ? 'owned' : ''}">
+          <div class="shop-card-top">
+            <img src="${getGbaPortraitUrl(form.id, false)}" alt="${form.name}" />
+            <div>
+              <h4>⚔️ Set Completo: ${form.name}</h4>
+              <p>Desbloquea al instante sus 4 ataques de nivel.</p>
+            </div>
+          </div>
+          <button type="button" class="shop-buy-btn" data-buy-sig="${line.lineId}" ${allLearned ? 'disabled' : ''}>
+            ${allLearned ? '✔ Todos aprendidos' : `Desbloquear • ${SHOP_PRICES.signatureMoves} 🪙`}
+          </button>
+        </div>
+      `);
+    }
+  }
+
+  container.innerHTML =
+    cards.join('') || `<p class="modal-sub">Desbloquea Pokémon para ver más opciones (Saldo: ${coins} 🪙).</p>`;
+
+  const handleRes = (res) => {
+    msgEl.textContent = `${res.ok ? '✅' : '⚠️'} ${res.msg}`;
+    if (res.ok) {
+      buildRosterGrid();
+      refreshSelectionUI();
+      renderShopItems();
+    }
+  };
+
+  container.querySelectorAll('[data-buy-poke]').forEach((b) =>
+    b.addEventListener('click', () => handleRes(progression.buyPokemonWithCoins(b.dataset.buyPoke)))
+  );
+  container.querySelectorAll('[data-buy-shiny]').forEach((b) =>
+    b.addEventListener('click', () => handleRes(progression.buyShinyWithCoins(b.dataset.buyShiny)))
+  );
+  container.querySelectorAll('[data-buy-delta]').forEach((b) =>
+    b.addEventListener('click', () => handleRes(progression.buyDeltaWithCoins(b.dataset.buyDelta)))
+  );
+  container.querySelectorAll('[data-buy-altskin]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const [lId, sId] = b.dataset.buyAltskin.split('|');
+      handleRes(progression.buyAltSkinWithCoins(lId, sId));
+    })
+  );
+  container.querySelectorAll('[data-buy-tm]').forEach((b) =>
+    b.addEventListener('click', () => handleRes(progression.buyTmWithCoins(b.dataset.buyTm)))
+  );
+  container.querySelectorAll('[data-buy-sig]').forEach((b) =>
+    b.addEventListener('click', () => handleRes(progression.buySignatureMovesWithCoins(b.dataset.buySig)))
+  );
+}
+
+function openRaidModal() {
+  const nickInp = document.getElementById('inpRaidNick');
+  if (!nickInp.value) {
+    nickInp.value = progression.getPlayerNick() || `Cazador${Math.floor(10 + Math.random() * 89)}`;
+  }
+  document.getElementById('raidStatusMsg').textContent = '';
+  roomClient.connect();
+  modals.raid.classList.remove('hidden');
+}
+
 function bindEvents() {
   bindTouchControls();
   game.input.onGamepadChange(() => refreshGamepadBadges());
@@ -1809,6 +2484,10 @@ function bindEvents() {
         openOnlineModal();
         return;
       }
+      if (m === 'raid') {
+        openRaidModal();
+        return;
+      }
       roomClient.leaveRoom();
       state.mode = m;
       state.activePickSlot = 1;
@@ -1823,6 +2502,104 @@ function bindEvents() {
       showScreen('select');
     });
   });
+
+  // Eventos Terminal Rotom (FASO), Tienda Arcade y Modo Run
+  document.getElementById('btnRotomTerminal').addEventListener('click', openRotomModal);
+  document.getElementById('btnCloseRotom').addEventListener('click', () => modals.rotom.classList.add('hidden'));
+  document.getElementById('btnSubmitRotomCode').addEventListener('click', submitRotomTerminalCode);
+  document.getElementById('inpRotomCode').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      submitRotomTerminalCode();
+    }
+  });
+  document.getElementById('btnRotomUnlockAll').addEventListener('click', () => {
+    progression.unlockEverythingViaRotomFaso();
+    document.getElementById('rotomFeedbackMsg').textContent =
+      '🔓 ¡TODOS los Pokémon (incluidos Legendarios, evoluciones, Shinies, Delta y MTs) han sido desbloqueados!';
+    buildRosterGrid();
+    renderRotomHackGrid();
+    refreshSelectionUI();
+  });
+  document.getElementById('btnRotomTargetP1').addEventListener('click', () => {
+    state.rotomTargetSlot = 1;
+    renderRotomHackGrid();
+  });
+  document.getElementById('btnRotomTargetP2').addEventListener('click', () => {
+    state.rotomTargetSlot = 2;
+    renderRotomHackGrid();
+  });
+  document.getElementById('btnRotomToggleShiny').addEventListener('click', () => {
+    state.rotomPickShiny = !state.rotomPickShiny;
+    renderRotomHackGrid();
+  });
+  document.getElementById('inpRotomSearch').addEventListener('input', renderRotomHackGrid);
+
+  ['btnOpenShopTop', 'btnOpenShopSelect'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', () => openShopModal());
+  });
+  document.getElementById('btnCloseShop').addEventListener('click', () => modals.shop.classList.add('hidden'));
+  document.querySelectorAll('[data-shop-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.activeShopTab = btn.dataset.shopTab;
+      document.getElementById('shopStatusMsg').textContent = '';
+      renderShopItems();
+    });
+  });
+
+  document.getElementById('btnCloseRaid').addEventListener('click', () => modals.raid.classList.add('hidden'));
+  document.getElementById('btnCreateRaidRoom').addEventListener('click', () => {
+    const nick = document.getElementById('inpRaidNick').value.trim() || 'Líder Run';
+    progression.setPlayerNick(nick);
+    const bossChoice = document.getElementById('selRaidBoss').value || 'rayquaza';
+    const myForm = progression.getCurrentForm(state.p1Id);
+    const eq = progression.ensureBuildEntry(state.p1Id);
+    roomClient.createRoom({
+      name: nick,
+      roomMode: 'raid',
+      bossId: bossChoice,
+      stageId: bossChoice === 'groudon' ? 'volcano' : bossChoice === 'mewtwo' ? 'distortion' : 'skypillar',
+      pokeId: myForm.id,
+      isShiny: state.p1Shiny,
+      altSkin: eq.altSkin !== 'none' ? eq.altSkin : null,
+    });
+  });
+
+  document.getElementById('btnJoinRaidRoom').addEventListener('click', () => {
+    const code = document.getElementById('inpRaidCode').value.trim().toUpperCase();
+    if (!code) {
+      document.getElementById('raidStatusMsg').textContent = '⚠️ Ingresa el código de la Sala Modo Run.';
+      return;
+    }
+    const nick = document.getElementById('inpRaidNick').value.trim() || 'Cazador';
+    progression.setPlayerNick(nick);
+    const myForm = progression.getCurrentForm(state.p1Id);
+    const eq = progression.ensureBuildEntry(state.p1Id);
+    roomClient.joinRoom(code, {
+      name: nick,
+      pokeId: myForm.id,
+      isShiny: state.p1Shiny,
+      altSkin: eq.altSkin !== 'none' ? eq.altSkin : null,
+    });
+  });
+
+  document.getElementById('btnStartLocalRaid2P').addEventListener('click', () => {
+    roomClient.leaveRoom();
+    state.raidBossId = document.getElementById('selRaidBoss').value || 'rayquaza';
+    state.mode = 'raid_local';
+    state.activePickSlot = 1;
+    modals.raid.classList.add('hidden');
+    refreshSelectionUI();
+    showScreen('select');
+  });
+
+  const lobbyBossSel = document.getElementById('selLobbyBoss');
+  if (lobbyBossSel) {
+    lobbyBossSel.addEventListener('change', (e) => {
+      roomClient.updateRoomConfig({ bossId: e.target.value });
+    });
+  }
 
   // Eventos de Salas Online
   document.getElementById('btnCreateRoom').addEventListener('click', () => {
@@ -1896,6 +2673,11 @@ function bindEvents() {
 
   document.getElementById('btnLobbyStart').addEventListener('click', () => {
     if (!roomClient.room || !roomClient.isHost()) return;
+    if (roomClient.room.roomMode === 'raid' && roomClient.room.members.length < 2) {
+      document.getElementById('lobbyHintMsg').textContent =
+        '❌ ¡No puedes ir solo! Deben entrar al menos 2 jugadores (máx. 4) para enfrentar al Jefe Legendario.';
+      return;
+    }
     const lineup = buildOnlineLineup(roomClient.room);
     roomClient.startMatch(lineup);
   });

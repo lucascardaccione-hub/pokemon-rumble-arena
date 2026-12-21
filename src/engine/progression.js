@@ -4,13 +4,21 @@
 // 3. Las versiones Shiny y las raras Especies Delta (δ, de otro tipo elemental) aparecen de forma aleatoria jugando.
 // 4. Guarda también los Ajustes de Combate (Mega Evolución, Dinamax/Gigamax, Movimientos Z/Ulti, Tiempo/Bloodmoon).
 
-import { POKEMON_LINES, getLineById, getPokemonByLineAndStage } from '../data/pokemon.js';
+import {
+  POKEMON_LINES,
+  ALL_GAME_LINES,
+  getLineById,
+  getPokemonByLineAndStage,
+  isLegendaryOrSecret,
+} from '../data/pokemon.js';
 import {
   TM_CATALOG,
   LINE_LEARNSETS,
   DELTA_CANDIDATE_TYPES,
   ELEMENT_META,
+  ALT_SKINS_CATALOG,
   getMoveById,
+  getAltSkinMeta,
 } from '../data/movesCatalog.js';
 
 const UNLOCK_STORAGE_KEY = 'pokemon_rumble_daily_unlocks_v3';
@@ -21,6 +29,14 @@ const SETTINGS_STORAGE_KEY = 'pokemon_rumble_combat_settings_v1';
 const NICK_STORAGE_KEY = 'pokemon_rumble_player_nick_v1';
 
 export const DAILY_UNLOCK_LIMIT = 5;
+
+export const SHOP_PRICES = {
+  pokemon: 240,
+  shiny: 180,
+  delta: 220,
+  tm: 120,
+  signatureMoves: 90,
+};
 
 function randomInt(maxExclusive) {
   if (maxExclusive <= 1) return 0;
@@ -66,9 +82,9 @@ export function rollRandomDeltaTypeForPokemon(pokeData) {
 
 class DailyAndEvolutionProgression {
   constructor() {
+    this.buildsData = this.loadBuildsData();
     this.state = this.loadOrInitUnlocks();
     this.evoMap = this.loadEvoProgress();
-    this.buildsData = this.loadBuildsData();
     this.combatSettings = this.loadCombatSettings();
     this.syncWithToday();
   }
@@ -128,13 +144,16 @@ class DailyAndEvolutionProgression {
     return this.getCombatSettings();
   }
 
-  // --- BUILDS, MTs, SHINY DESCUBIERTOS Y ESPECIES DELTA (δ) ---
+  // --- BUILDS, MONEDAS ARCADE, SKINS ALTERNATIVAS, MTs, SHINY Y ESPECIES DELTA (δ) ---
   loadBuildsData() {
     const empty = {
-      unlockedTms: [], // IDs de TM_CATALOG obtenidos jugando
+      coins: 0, // PokéMonedas ganadas en Arcade / Modo Run
+      rotomHackUnlocked: false, // Solo true tras introducir literalmente "FASO" en Rotom
+      unlockedTms: [], // IDs de TM_CATALOG obtenidos jugando o en tienda
       shinyLines: {}, // { [lineId]: true }
       deltaLines: {}, // { [lineId]: 'electric' | 'fire' | ... }
-      equipped: {}, // { [lineId]: { physical: 'default'|id, special: 'default'|id, useShiny: bool, useDelta: bool } }
+      altSkins: {}, // { [lineId]: ['shadow', 'crystal', ...] }
+      equipped: {}, // { [lineId]: { physical, special, useShiny, useDelta, altSkin } }
     };
     try {
       const raw = localStorage.getItem(BUILD_STORAGE_KEY);
@@ -142,9 +161,12 @@ class DailyAndEvolutionProgression {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
           return {
+            coins: Math.max(0, Math.floor(Number(parsed.coins) || 0)),
+            rotomHackUnlocked: Boolean(parsed.rotomHackUnlocked),
             unlockedTms: Array.isArray(parsed.unlockedTms) ? parsed.unlockedTms : [],
             shinyLines: parsed.shinyLines && typeof parsed.shinyLines === 'object' ? parsed.shinyLines : {},
             deltaLines: parsed.deltaLines && typeof parsed.deltaLines === 'object' ? parsed.deltaLines : {},
+            altSkins: parsed.altSkins && typeof parsed.altSkins === 'object' ? parsed.altSkins : {},
             equipped: parsed.equipped && typeof parsed.equipped === 'object' ? parsed.equipped : {},
           };
         }
@@ -171,9 +193,227 @@ class DailyAndEvolutionProgression {
         special: 'default',
         useShiny: Boolean(this.buildsData.shinyLines[lineId]),
         useDelta: Boolean(this.buildsData.deltaLines[lineId]),
+        altSkin: 'none',
       };
     }
+    if (!this.buildsData.equipped[lineId].altSkin) {
+      this.buildsData.equipped[lineId].altSkin = 'none';
+    }
     return this.buildsData.equipped[lineId];
+  }
+
+  // --- MONEDAS ARCADE Y TIENDA ---
+  getCoins() {
+    return Math.max(0, Math.floor(Number(this.buildsData.coins) || 0));
+  }
+
+  addCoins(amount) {
+    const delta = Math.max(0, Math.floor(Number(amount) || 0));
+    this.buildsData.coins = this.getCoins() + delta;
+    this.saveBuildsData();
+    return this.buildsData.coins;
+  }
+
+  spendCoins(cost) {
+    const c = Math.max(0, Math.floor(Number(cost) || 0));
+    if (this.getCoins() < c) return false;
+    this.buildsData.coins = this.getCoins() - c;
+    this.saveBuildsData();
+    return true;
+  }
+
+  getOwnedAltSkins(lineOrFormId) {
+    const lineId = getLineById(lineOrFormId).lineId;
+    return Array.isArray(this.buildsData.altSkins[lineId]) ? this.buildsData.altSkins[lineId] : [];
+  }
+
+  hasAltSkin(lineOrFormId, skinId) {
+    return this.getOwnedAltSkins(lineOrFormId).includes(skinId);
+  }
+
+  setEquippedAltSkin(lineOrFormId, skinId) {
+    const lineId = getLineById(lineOrFormId).lineId;
+    const eq = this.ensureBuildEntry(lineId);
+    if (!skinId || skinId === 'none') {
+      eq.altSkin = 'none';
+    } else if (this.hasAltSkin(lineId, skinId)) {
+      eq.altSkin = skinId;
+    }
+    this.saveBuildsData();
+    return eq.altSkin;
+  }
+
+  buyPokemonWithCoins(lineId) {
+    const line = getLineById(lineId);
+    if (!line || isLegendaryOrSecret(line.lineId)) {
+      return { ok: false, msg: 'Los Pokémon Legendarios solo son Jefes de Arcade y Modo Run.' };
+    }
+    if (this.isUnlocked(line.lineId)) {
+      return { ok: false, msg: 'Ya tienes desbloqueado este Pokémon.' };
+    }
+    if (!this.spendCoins(SHOP_PRICES.pokemon)) {
+      return { ok: false, msg: `Necesitas ${SHOP_PRICES.pokemon} 🪙 Monedas Arcade.` };
+    }
+    this.state.unlockedIds.push(line.lineId);
+    this.saveUnlocks();
+    this.syncWithToday();
+    return { ok: true, msg: `¡Desbloqueaste a ${line.basicForm.name}!` };
+  }
+
+  buyShinyWithCoins(lineId) {
+    const line = getLineById(lineId);
+    if (!this.isUnlocked(line.lineId)) {
+      return { ok: false, msg: 'Primero debes desbloquear a este Pokémon.' };
+    }
+    if (this.hasShinyUnlocked(line.lineId)) {
+      return { ok: false, msg: 'Ya posees la versión Shiny.' };
+    }
+    if (!this.spendCoins(SHOP_PRICES.shiny)) {
+      return { ok: false, msg: `Necesitas ${SHOP_PRICES.shiny} 🪙 Monedas Arcade.` };
+    }
+    this.buildsData.shinyLines[line.lineId] = true;
+    const eq = this.ensureBuildEntry(line.lineId);
+    eq.useShiny = true;
+    this.saveBuildsData();
+    return { ok: true, msg: `¡Compraste la Skin Shiny ✨ de ${line.basicForm.name}!` };
+  }
+
+  buyDeltaWithCoins(lineId, chosenDeltaType = null) {
+    const line = getLineById(lineId);
+    if (!this.isUnlocked(line.lineId)) {
+      return { ok: false, msg: 'Primero debes desbloquear a este Pokémon.' };
+    }
+    if (!this.spendCoins(SHOP_PRICES.delta)) {
+      return { ok: false, msg: `Necesitas ${SHOP_PRICES.delta} 🪙 Monedas Arcade.` };
+    }
+    const dType =
+      chosenDeltaType && DELTA_CANDIDATE_TYPES.includes(chosenDeltaType)
+        ? chosenDeltaType
+        : rollRandomDeltaTypeForPokemon(line.basicForm);
+    this.buildsData.deltaLines[line.lineId] = dType;
+    const eq = this.ensureBuildEntry(line.lineId);
+    eq.useDelta = true;
+    this.saveBuildsData();
+    const meta = ELEMENT_META[dType] || ELEMENT_META.electric;
+    return { ok: true, msg: `¡Obtuviste a ${line.basicForm.name} δ Delta ${meta.icon} ${meta.label}!` };
+  }
+
+  buyAltSkinWithCoins(lineId, skinId) {
+    const line = getLineById(lineId);
+    const skinMeta = getAltSkinMeta(skinId);
+    if (!skinMeta) return { ok: false, msg: 'Skin no válida.' };
+    if (!this.isUnlocked(line.lineId)) {
+      return { ok: false, msg: 'Primero debes desbloquear a este Pokémon.' };
+    }
+    if (this.hasAltSkin(line.lineId, skinId)) {
+      return { ok: false, msg: 'Ya posees esta skin alternativa.' };
+    }
+    if (!this.spendCoins(skinMeta.price)) {
+      return { ok: false, msg: `Necesitas ${skinMeta.price} 🪙 Monedas Arcade.` };
+    }
+    if (!Array.isArray(this.buildsData.altSkins[line.lineId])) {
+      this.buildsData.altSkins[line.lineId] = [];
+    }
+    this.buildsData.altSkins[line.lineId].push(skinId);
+    const eq = this.ensureBuildEntry(line.lineId);
+    eq.altSkin = skinId;
+    this.saveBuildsData();
+    return { ok: true, msg: `¡Compraste ${skinMeta.icon} ${skinMeta.name} para ${line.basicForm.name}!` };
+  }
+
+  buyTmWithCoins(tmId) {
+    const tm = TM_CATALOG.find((t) => t.id === tmId);
+    if (!tm) return { ok: false, msg: 'MT no encontrada.' };
+    if (this.buildsData.unlockedTms.includes(tm.id)) {
+      return { ok: false, msg: 'Ya posees esta MT.' };
+    }
+    if (!this.spendCoins(SHOP_PRICES.tm)) {
+      return { ok: false, msg: `Necesitas ${SHOP_PRICES.tm} 🪙 Monedas Arcade.` };
+    }
+    this.buildsData.unlockedTms.push(tm.id);
+    this.saveBuildsData();
+    return { ok: true, msg: `¡Compraste ${tm.code} ${tm.name}!` };
+  }
+
+  buySignatureMovesWithCoins(lineId) {
+    const line = getLineById(lineId);
+    if (!this.isUnlocked(line.lineId)) {
+      return { ok: false, msg: 'Primero debes desbloquear a este Pokémon.' };
+    }
+    const entry = this.ensureEvoEntry(line.lineId);
+    if (entry.battles >= 6) {
+      return { ok: false, msg: 'Ya desbloqueaste todos sus ataques propios.' };
+    }
+    if (!this.spendCoins(SHOP_PRICES.signatureMoves)) {
+      return { ok: false, msg: `Necesitas ${SHOP_PRICES.signatureMoves} 🪙 Monedas Arcade.` };
+    }
+    entry.battles = 6;
+    this.saveEvoProgress();
+    return { ok: true, msg: `¡Desbloqueaste todos los ataques de ${this.getCurrentForm(line.lineId).name}!` };
+  }
+
+  // --- TERMINAL SECRETO ROTOM: ÚNICO CÓDIGO VÁLIDO LITERAL "FASO" ---
+  isRotomHackUnlocked() {
+    return Boolean(this.buildsData.rotomHackUnlocked);
+  }
+
+  unlockSinglePokemonViaRotom(formOrLineId) {
+    if (!this.isRotomHackUnlocked()) return false;
+    const line = getLineById(formOrLineId);
+    if (!this.state.unlockedIds.includes(line.lineId)) {
+      this.state.unlockedIds.push(line.lineId);
+      this.saveUnlocks();
+      this.syncWithToday();
+    }
+    const stageIdx = line.stages.findIndex((s) => s.id === formOrLineId);
+    const entry = this.ensureEvoEntry(line.lineId);
+    const maxThresh = line.xpThresholds[line.xpThresholds.length - 1] || 0;
+    entry.xp = Math.max(entry.xp, maxThresh);
+    entry.battles = Math.max(entry.battles, 6);
+    if (stageIdx >= 0) {
+      entry.selectedStage = stageIdx;
+    }
+    this.saveEvoProgress();
+    return true;
+  }
+
+  unlockEverythingViaRotomFaso() {
+    this.buildsData.rotomHackUnlocked = true;
+    for (const line of ALL_GAME_LINES) {
+      if (!this.state.unlockedIds.includes(line.lineId)) {
+        this.state.unlockedIds.push(line.lineId);
+      }
+      const entry = this.ensureEvoEntry(line.lineId);
+      const maxThresh = line.xpThresholds[line.xpThresholds.length - 1] || 0;
+      entry.xp = Math.max(entry.xp, maxThresh);
+      entry.battles = Math.max(entry.battles, 6);
+      this.buildsData.shinyLines[line.lineId] = true;
+      if (!this.buildsData.deltaLines[line.lineId]) {
+        this.buildsData.deltaLines[line.lineId] = rollRandomDeltaTypeForPokemon(line.basicForm);
+      }
+      this.buildsData.altSkins[line.lineId] = ALT_SKINS_CATALOG.map((s) => s.id);
+    }
+    this.buildsData.unlockedTms = TM_CATALOG.map((t) => t.id);
+    this.saveUnlocks();
+    this.saveEvoProgress();
+    this.saveBuildsData();
+    this.syncWithToday();
+  }
+
+  submitRotomCode(rawInput) {
+    // Validación 100% literal y case-sensitive: SOLO "FASO" es válido
+    if (rawInput !== 'FASO') {
+      return {
+        ok: false,
+        message: '¡Lo siento, mis funciones aun no están disponibles!',
+      };
+    }
+    this.buildsData.rotomHackUnlocked = true;
+    this.saveBuildsData();
+    return {
+      ok: true,
+      message: '⚡ ¡CÓDIGO FASO ACEPTADO! HackPanel Rotom desbloqueado.',
+    };
   }
 
   hasShinyUnlocked(lineOrFormId) {
@@ -266,6 +506,7 @@ class DailyAndEvolutionProgression {
 
     const ownedDelta = this.getDeltaType(line.lineId);
     const activeDelta = ownedDelta && eq.useDelta ? ownedDelta : null;
+    const activeAltSkin = eq.altSkin && eq.altSkin !== 'none' && this.hasAltSkin(line.lineId, eq.altSkin) ? eq.altSkin : null;
 
     return {
       physicalMove: physMove,
@@ -273,6 +514,7 @@ class DailyAndEvolutionProgression {
       isShiny: activeShiny,
       wildShinyProc: !ownedShiny && activeShiny,
       deltaType: activeDelta,
+      altSkin: activeAltSkin,
     };
   }
 
@@ -313,9 +555,16 @@ class DailyAndEvolutionProgression {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed.unlockedIds)) {
+          const validPoolIds = ALL_GAME_LINES.map((l) => l.lineId);
           const unlockedIds = parsed.unlockedIds
             .map((id) => getLineById(id)?.lineId)
-            .filter((id, idx, arr) => id && allLineIds.includes(id) && arr.indexOf(id) === idx);
+            .filter(
+              (id, idx, arr) =>
+                id &&
+                validPoolIds.includes(id) &&
+                (!isLegendaryOrSecret(id) || Boolean(this.buildsData?.rotomHackUnlocked)) &&
+                arr.indexOf(id) === idx
+            );
 
           const keepExisting = Boolean(rawV3) || unlockedIds.length > 1 || Number(parsed.matchesToday) > 0;
           if (keepExisting) {
@@ -422,7 +671,8 @@ class DailyAndEvolutionProgression {
 
   getRemainingToday() {
     this.syncWithToday();
-    const lockedCount = POKEMON_LINES.length - this.state.unlockedIds.length;
+    const normalUnlockedCount = this.state.unlockedIds.filter((id) => !isLegendaryOrSecret(id)).length;
+    const lockedCount = Math.max(0, POKEMON_LINES.length - normalUnlockedCount);
     return Math.min(lockedCount, Math.max(0, DAILY_UNLOCK_LIMIT - this.state.unlockedToday));
   }
 
@@ -437,14 +687,15 @@ class DailyAndEvolutionProgression {
   getNextUnlockCountdownText() {
     this.syncWithToday();
     const total = POKEMON_LINES.length;
-    const cur = this.state.unlockedIds.length;
+    const cur = this.state.unlockedIds.filter((id) => !isLegendaryOrSecret(id)).length;
     const tmsCount = this.buildsData.unlockedTms.length;
+    const coins = this.getCoins();
     if (cur >= total) {
-      return `🏆 ¡${total}/${total} Pokémon! • 💿 ${tmsCount}/${TM_CATALOG.length} MTs desbloqueadas`;
+      return `🏆 ¡${total}/${total} Pokémon! • 💿 ${tmsCount}/${TM_CATALOG.length} MTs • 🪙 ${coins} Monedas`;
     }
     const remToday = this.getRemainingToday();
     if (remToday > 0) {
-      return `🎁 ${cur}/${total} Pokémon (azar) • 💿 ${tmsCount}/${TM_CATALOG.length} MTs • ¡${remToday} desbloqueos más hoy jugando!`;
+      return `🎁 ${cur}/${total} Pokémon • 💿 ${tmsCount}/${TM_CATALOG.length} MTs • 🪙 ${coins} • ¡${remToday} más hoy jugando!`;
     }
     const now = new Date();
     const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
@@ -452,7 +703,7 @@ class DailyAndEvolutionProgression {
     const totalMins = Math.ceil(diffMs / 60000);
     const hours = Math.floor(totalMins / 60);
     const mins = totalMins % 60;
-    return `🎁 ${cur}/${total} Pokémon • 💿 ${tmsCount}/${TM_CATALOG.length} MTs • Nuevos Pokémon en ${hours}h ${String(mins).padStart(2, '0')}m (sigue jugando por MTs/Shiny/δ)`;
+    return `🎁 ${cur}/${total} Pokémon • 🪙 ${coins} Monedas • Nuevos gratis en ${hours}h ${String(mins).padStart(2, '0')}m o en Tienda`;
   }
 
   // Desbloquea 1 Pokémon 100% aleatorio entre todos los bloqueados + tirada rara de Shiny o Delta Species

@@ -45,6 +45,8 @@ function serializeRoom(room) {
   return {
     code: room.code,
     hostId: room.hostId,
+    roomMode: room.roomMode || 'versus',
+    bossId: room.bossId || 'rayquaza',
     teamSize: room.teamSize,
     stageId: room.stageId,
     roundsToWin: room.roundsToWin,
@@ -57,6 +59,7 @@ function serializeRoom(room) {
       team: m.team,
       pokeId: m.pokeId,
       isShiny: m.isShiny,
+      altSkin: m.altSkin || null,
       isHost: m.clientId === room.hostId,
     })),
   };
@@ -70,6 +73,7 @@ function broadcastRoomState(room) {
 }
 
 function pickBalancedTeam(room) {
+  if (room.roomMode === 'raid') return 0;
   const c0 = room.members.filter((m) => m.team === 0).length;
   const c1 = room.members.filter((m) => m.team === 1).length;
   if (c1 < room.teamSize && c1 <= c0) return 1;
@@ -165,14 +169,17 @@ wss.on('connection', (ws) => {
     if (msg.type === 'create_room') {
       leaveCurrentRoom(ws);
       const code = generateRoomCode();
-      const teamSize = Math.min(3, Math.max(1, Number(msg.teamSize) || 1));
+      const roomMode = msg.roomMode === 'raid' ? 'raid' : 'versus';
+      const teamSize = roomMode === 'raid' ? 4 : Math.min(3, Math.max(1, Number(msg.teamSize) || 1));
       const room = {
         code,
         hostId: ws.clientId,
+        roomMode,
+        bossId: msg.bossId || 'rayquaza',
         teamSize,
-        stageId: msg.stageId || 'indigo',
-        roundsToWin: Number(msg.roundsToWin) || 2,
-        timeLimit: Number(msg.timeLimit) || 150,
+        stageId: msg.stageId || (roomMode === 'raid' ? 'skypillar' : 'indigo'),
+        roundsToWin: Number(msg.roundsToWin) || (roomMode === 'raid' ? 1 : 2),
+        timeLimit: Number(msg.timeLimit) || (roomMode === 'raid' ? 300 : 150),
         itemsEnabled: msg.itemsEnabled !== undefined ? Boolean(msg.itemsEnabled) : true,
         started: false,
         members: [
@@ -183,6 +190,7 @@ wss.on('connection', (ws) => {
             team: 0,
             pokeId: msg.pokeId || 'charmander',
             isShiny: Boolean(msg.isShiny),
+            altSkin: msg.altSkin || null,
           },
         ],
       };
@@ -203,10 +211,14 @@ wss.on('connection', (ws) => {
         sendJson(ws, { type: 'room_error', message: `La sala ${code} ya está en combate.` });
         return;
       }
-      if (room.members.length >= room.teamSize * 2) {
+      const maxPlayers = room.roomMode === 'raid' ? 4 : room.teamSize * 2;
+      if (room.members.length >= maxPlayers) {
         sendJson(ws, {
           type: 'room_error',
-          message: `La sala ${code} está llena (${room.teamSize}vs${room.teamSize}).`,
+          message:
+            room.roomMode === 'raid'
+              ? `La sala Modo Run ${code} está llena (máx. 4 jugadores).`
+              : `La sala ${code} está llena (${room.teamSize}vs${room.teamSize}).`,
         });
         return;
       }
@@ -220,6 +232,7 @@ wss.on('connection', (ws) => {
         team: pickBalancedTeam(room),
         pokeId: msg.pokeId || 'squirtle',
         isShiny: Boolean(msg.isShiny),
+        altSkin: msg.altSkin || null,
       });
       broadcastRoomState(room);
       return;
@@ -238,9 +251,11 @@ wss.on('connection', (ws) => {
     if (msg.type === 'update_fighter') {
       if (msg.pokeId) member.pokeId = msg.pokeId;
       if (msg.isShiny !== undefined) member.isShiny = Boolean(msg.isShiny);
+      if (msg.altSkin !== undefined) member.altSkin = msg.altSkin || null;
       if (msg.name) member.name = String(msg.name).slice(0, 14);
       broadcastRoomState(room);
     } else if (msg.type === 'set_team') {
+      if (room.roomMode === 'raid') return;
       const targetTeam = msg.team === 1 ? 1 : 0;
       const countInTarget = room.members.filter((m) => m.team === targetTeam).length;
       if (countInTarget < room.teamSize) {
@@ -248,15 +263,23 @@ wss.on('connection', (ws) => {
         broadcastRoomState(room);
       }
     } else if (msg.type === 'update_room_config' && ws.clientId === room.hostId) {
-      if (msg.teamSize) {
+      if (msg.teamSize && room.roomMode !== 'raid') {
         room.teamSize = Math.min(3, Math.max(1, Number(msg.teamSize)));
       }
+      if (msg.bossId) room.bossId = String(msg.bossId);
       if (msg.stageId) room.stageId = msg.stageId;
       if (msg.roundsToWin) room.roundsToWin = Number(msg.roundsToWin);
       if (msg.timeLimit) room.timeLimit = Number(msg.timeLimit);
       if (msg.itemsEnabled !== undefined) room.itemsEnabled = Boolean(msg.itemsEnabled);
       broadcastRoomState(room);
     } else if (msg.type === 'start_match' && ws.clientId === room.hostId) {
+      if (room.roomMode === 'raid' && room.members.length < 2) {
+        sendJson(ws, {
+          type: 'room_error',
+          message: '¡No puedes ir a pelearle solo al Jefe Legendario! Deben entrar entre 2 y 4 jugadores.',
+        });
+        return;
+      }
       room.started = true;
       const startPkt = {
         type: 'match_started',

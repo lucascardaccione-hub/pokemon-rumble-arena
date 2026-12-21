@@ -9,6 +9,7 @@ import {
   MEGA_CAPABLE_LINES,
   GIGAMAX_CAPABLE_LINES,
   getElementMeta,
+  getAltSkinMeta,
 } from '../data/movesCatalog.js';
 import { audio } from './audio.js';
 
@@ -67,18 +68,41 @@ export class Fighter {
     this.clientId = extra.clientId || null;
     this.isBoss = isBoss;
     this.bossPowerScale = extra.bossPowerScale || 1.0;
+    this.raidPlayers = isBoss ? Math.max(0, Number(extra.raidPlayers) || 0) : 0;
     this.isShiny = isShiny;
+    this.altSkin = build?.altSkin || extra.altSkin || null;
+    this.altSkinMeta = getAltSkinMeta(this.altSkin);
     this.wildShinyProc = Boolean(build?.wildShinyProc);
     this.zMovesEnabled = extra.zMovesEnabled !== false;
     this.koCount = 0;
 
+    this.baseVisualScale =
+      this.raidPlayers >= 4
+        ? 1.54
+        : this.raidPlayers === 3
+          ? 1.44
+          : this.raidPlayers === 2
+            ? 1.34
+            : isBoss
+              ? 1.18
+              : 1.0;
     this.transformedMode = null; // null | 'mega' | 'gigamax'
     this.transformTriggered = false;
-    this.visualScaleMult = 1.0;
+    this.visualScaleMult = this.baseVisualScale;
 
     this.width = pokemonData.width;
     this.height = pokemonData.height;
-    this.maxHp = Math.round(pokemonData.hp * (isBoss ? 1.12 * this.bossPowerScale : 1));
+    const raidHpMult =
+      this.raidPlayers >= 4
+        ? 4.35
+        : this.raidPlayers === 3
+          ? 3.25
+          : this.raidPlayers === 2
+            ? 2.2
+            : isBoss
+              ? 1.16 * this.bossPowerScale
+              : 1;
+    this.maxHp = Math.round(pokemonData.hp * raidHpMult);
     this.resetForRound(spawn, facing, false);
   }
 
@@ -116,7 +140,7 @@ export class Fighter {
     this.passiveActive = false;
     this.transformedMode = null;
     this.transformTriggered = false;
-    this.visualScaleMult = 1.0;
+    this.visualScaleMult = this.baseVisualScale || 1.0;
 
     this.isFainted = false;
     this.soulSpawned = false;
@@ -323,7 +347,7 @@ export class Fighter {
       if (chosenKind) {
         this.transformTriggered = true;
         this.transformedMode = chosenKind;
-        this.visualScaleMult = chosenKind === 'gigamax' ? 1.52 : 1.2;
+        this.visualScaleMult = Math.max(this.baseVisualScale || 1, chosenKind === 'gigamax' ? 1.52 : 1.2);
         this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * 0.08));
         this.poiseHits = 0;
         this.invulnTimer = Math.max(this.invulnTimer, 0.5);
@@ -336,7 +360,10 @@ export class Fighter {
 
   getDamageMultiplier() {
     let mult = 1.0;
-    if (this.isBoss) mult *= 1.06 * (this.bossPowerScale || 1.0);
+    if (this.raidPlayers >= 4) mult *= 1.36;
+    else if (this.raidPlayers === 3) mult *= 1.25;
+    else if (this.raidPlayers === 2) mult *= 1.14;
+    else if (this.isBoss) mult *= 1.08 * (this.bossPowerScale || 1.0);
     if (this.transformedMode === 'mega') mult *= 1.2;
     else if (this.transformedMode === 'gigamax') mult *= 1.24;
     if (this.attackBuffTimer > 0) mult *= 1.25;
@@ -1173,10 +1200,12 @@ export class Fighter {
     if (moveDir !== 0) this.facing = moveDir;
 
     const move = this.data.moves.special;
+    const raidCdMult =
+      this.raidPlayers >= 4 ? 0.68 : this.raidPlayers === 3 ? 0.78 : this.raidPlayers === 2 ? 0.88 : 1.0;
     const spCdMult =
-      this.passiveActive && (this.data.passive?.kind === 'speed' || this.data.passive?.kind === 'boost')
+      (this.passiveActive && (this.data.passive?.kind === 'speed' || this.data.passive?.kind === 'boost')
         ? 0.65
-        : 1.0;
+        : 1.0) * raidCdMult;
     this.specialCooldown = move.cooldown * spCdMult;
     this.attackAnimTimer = 0.22 / Math.max(0.85, this.getAttackSpeedMultiplier() * 0.9);
     this.state = 'shoot';
@@ -1574,6 +1603,30 @@ export class Fighter {
           });
         }, idx * 58);
       });
+    } else {
+      // Metagross, Lugia, Kyogre, Groudon, Rayquaza, Rotom y cualquier línea adicional
+      const meta = getElementMeta(this.data.type);
+      audio.play(meta.sfx || 'aura');
+      match.vfx.spawnBurst(ox, oy, 8, { color: meta.color, speedMax: 165 });
+      match.spawnProjectile(this, {
+        kind: meta.projKind,
+        elemType: this.data.type,
+        category: cat,
+        x: ox,
+        y: oy,
+        vx: dir * 695 * projSpdMult,
+        vy: 0,
+        radius: this.isBoss ? 24 : 20,
+        damage: move.power,
+        color: meta.color,
+        coreColor: meta.core,
+        knockX: dir * 395 * armorPushBonus,
+        knockY: -125,
+        hitstun: 0.25,
+        homing: this.data.type === 'psychic' || id === 'rotom' ? 1.4 : 0,
+        burn: id === 'groudon' ? 2.0 : 0,
+        life: 1.6,
+      });
     }
     match.spawnProjectile = prevSpawn;
   }
@@ -1665,16 +1718,22 @@ export class Fighter {
 
       const kindByLine = {
         pikachu: 'electric',
+        rotom: 'electric',
         charizard: 'fireball',
-        dragonite: 'fireball',
+        dragonite: 'dragon',
+        rayquaza: 'dragon',
         venusaur: 'leaf',
         sceptile: 'leaf',
         greninja: 'shuriken',
         gengar: 'shadow',
         alakazam: 'psychic',
         mewtwo: 'psychic',
+        lugia: 'psychic',
         gardevoir: 'psychic',
-        blastoise: 'aura',
+        blastoise: 'water',
+        kyogre: 'water',
+        groudon: 'rock',
+        metagross: 'steel',
         lucario: 'aura',
       };
       const ultProjKind = kindByLine[id] || 'aura';
@@ -1939,16 +1998,18 @@ export class Fighter {
       if (category === 'special') {
         const spa = attacker.data.baseStats.spa;
         const spd = this.data.baseStats.spd;
-        statRatio = (spa / 100) * Math.pow(75 / spd, 0.55);
+        statRatio = Math.pow(spa / 96, 0.82) * Math.pow(76 / spd, 0.46);
       } else {
         const atk = attacker.data.baseStats.atk;
         const def = this.data.baseStats.def;
-        statRatio = (atk / 92) * Math.pow(75 / def, 0.55);
+        statRatio = Math.pow(atk / 90, 0.82) * Math.pow(76 / def, 0.46);
       }
     }
 
     const atkMult = attacker ? attacker.getDamageMultiplier() : 1;
-    const typeMult = attackInfo.type ? getTypeMultiplier(attackInfo.type, this.data.type) : 1;
+    const typeMult = attackInfo.type
+      ? getTypeMultiplier(attackInfo.type, this.data.type, this.data.secondaryType)
+      : 1;
     const pKind = this.passiveActive ? this.data.passive?.kind : null;
     let defPassiveMult =
       pKind === 'armor' ? 0.8 : pKind === 'teleport_shield' || pKind === 'flight_armor' ? 0.85 : 1.0;
@@ -2012,26 +2073,9 @@ export class Fighter {
       attacker.comboHitsDisplay++;
       attacker.comboDisplayTimer = 1.8;
       attacker.maxCombo = Math.max(attacker.maxCombo || 0, attacker.comboHitsDisplay);
-      const cHits = attacker.comboHitsDisplay;
-      if (cHits === 3 || cHits === 6 || cHits === 10 || cHits === 15) {
-        const hype =
-          cHits >= 15
-            ? '¡LEYENDA!'
-            : cHits >= 10
-              ? '¡IMPARABLE!'
-              : cHits >= 6
-                ? '¡BRUTAL!'
-                : '¡GENIAL!';
-        match.vfx.spawnText(attacker.x, attacker.y - attacker.height - 26, `${cHits} HITS • ${hype}`, '#fde047', 1.05);
-      }
-    }
-    if (isCrit) {
-      match.vfx.spawnText(this.x, this.y - this.height - 28, '¡CRÍTICO!', '#facc15', 1.0);
     }
 
-    // Sistema de Tolerancia de 3 Golpes (Poise):
-    // El Pokémon puede tanquear hasta 3 golpes normales sin ser empujado ni cortar su carga (X/Z).
-    // El 4.º golpe seguido, un ataque cargado (>=45%) o una Ultimate rompe la tolerancia y lo empuja.
+    // Sistema de Tolerancia de 3 Golpes (Poise) — Jefes de Raid tienen tolerancia mayor según jugadores:
     const incomingPoise =
       attackInfo.poiseDamage ||
       (attacker && attacker.isExecutingUltHit ? 4 : attackInfo.damage >= 110 ? 4 : 1);
@@ -2039,7 +2083,9 @@ export class Fighter {
     this.poiseResetTimer = 2.4;
 
     const hitDir = Math.sign(attackInfo.knockX || (attacker && attacker.x < this.x ? 1 : -1)) || 1;
-    const maxPoiseTolerance = this.transformedMode === 'gigamax' ? 4 : 3;
+    const raidPoise =
+      this.raidPlayers >= 4 ? 9 : this.raidPlayers === 3 ? 7 : this.raidPlayers === 2 ? 5 : 0;
+    const maxPoiseTolerance = Math.max(raidPoise, this.transformedMode === 'gigamax' ? 4 : 3);
     const tankedByPoise = this.poiseHits <= maxPoiseTolerance && this.hp > 0;
 
     if (tankedByPoise) {
@@ -2090,35 +2136,38 @@ export class Fighter {
     }
 
     const dmgColor =
-      typeMult > 1.05
+      typeMult >= 1.25
         ? '#fb923c'
-        : finalDmg >= 95
-          ? '#fde047'
-          : category === 'special'
-            ? '#67e8f9'
-            : '#ffffff';
+        : typeMult <= 0.8
+          ? '#94a3b8'
+          : isCrit || finalDmg >= 95
+            ? '#fde047'
+            : category === 'special'
+              ? '#67e8f9'
+              : '#f8fafc';
+
+    const effSuffix = typeMult >= 1.25 ? ' ▲' : typeMult <= 0.8 ? ' ▼' : isCrit ? '!' : '';
 
     if (attacker && attackInfo.isCloseMelee) {
       attacker.physComboHits = (attacker.physComboHits || 0) + 1;
       attacker.physComboAccumDmg = (attacker.physComboAccumDmg || 0) + finalDmg;
       attacker.physComboTimer = 2.1;
-      if (attacker.physComboHits >= 2) {
-        const isFin = attackInfo.comboStep === 4;
-        const cTag = isFin
-          ? `¡REMATE x${attacker.physComboHits}! -${finalDmg} (Σ ${attacker.physComboAccumDmg})`
-          : `COMBO x${attacker.physComboHits} -${finalDmg} (Σ ${attacker.physComboAccumDmg})`;
-        match.vfx.spawnText(
-          this.x,
-          this.y - this.height - 14,
-          cTag,
-          isFin ? '#fde047' : '#38bdf8',
-          isFin ? 1.16 : 0.98
-        );
-      } else {
-        match.vfx.spawnText(this.x, this.y - this.height - 12, `${finalDmg}`, dmgColor, finalDmg >= 90 ? 1.12 : 0.94);
-      }
+      const isFin = attackInfo.comboStep === 4 && attacker.physComboHits >= 2;
+      match.vfx.spawnText(
+        this.x + hitDir * 14,
+        this.y - this.height - 6,
+        `${finalDmg}${effSuffix}${isFin ? ' ★' : ''}`,
+        isFin ? '#fde047' : dmgColor,
+        isFin ? 0.86 : 0.74
+      );
     } else {
-      match.vfx.spawnText(this.x, this.y - this.height - 12, `${finalDmg}`, dmgColor, finalDmg >= 90 ? 1.12 : 0.94);
+      match.vfx.spawnText(
+        this.x + hitDir * 14,
+        this.y - this.height - 6,
+        `${finalDmg}${effSuffix}`,
+        dmgColor,
+        finalDmg >= 95 ? 0.86 : 0.74
+      );
     }
 
     if (this.hp <= 0) {

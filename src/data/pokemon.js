@@ -43,16 +43,56 @@ const SECONDARY_TYPE_BY_ID = {
   garchomp: 'ground',
   lucario: 'steel',
   greninja: 'dark',
+  beldum: 'psychic',
+  metang: 'psychic',
+  metagross: 'psychic',
+  lugia: 'flying',
+  groudon: 'fire',
+  rayquaza: 'flying',
+  rotom: 'ghost',
 };
 
-const MELEE_ULT_LINES = new Set(['machamp', 'blaziken', 'scizor', 'garchomp']);
+const MELEE_ULT_LINES = new Set(['machamp', 'blaziken', 'scizor', 'garchomp', 'metagross', 'groudon', 'rayquaza']);
 
-export function getTypeMultiplier(attackType, defenderType) {
-  const row = TYPE_CHART[attackType];
-  if (!row) return 1;
-  if (row.strong && row.strong.includes(defenderType)) return 1.15;
-  if (row.weak && row.weak.includes(defenderType)) return 0.9;
-  return 1;
+export function getTypeMultiplier(attackType, defenderPrimaryType, defenderSecondaryType = null) {
+  if (!attackType || !defenderPrimaryType) return 1;
+  const calcSingle = (atkT, defT) => {
+    const row = TYPE_CHART[atkT];
+    if (!row || !defT) return 1;
+    if (row.strong && row.strong.includes(defT)) return 1.42;
+    if (row.weak && row.weak.includes(defT)) return 0.68;
+    return 1;
+  };
+  let mult = calcSingle(attackType, defenderPrimaryType);
+  if (defenderSecondaryType && defenderSecondaryType !== defenderPrimaryType) {
+    const sec = calcSingle(attackType, defenderSecondaryType);
+    mult *= sec > 1 ? 1.18 : sec < 1 ? 0.82 : 1;
+  }
+  return Number(Math.max(0.55, Math.min(1.68, mult)).toFixed(2));
+}
+
+export function getTypeMatchupSummary(primaryType, secondaryType = null) {
+  const strongSet = new Set();
+  const weakToSet = new Set();
+  const resistSet = new Set();
+
+  const row1 = TYPE_CHART[primaryType];
+  if (row1?.strong) row1.strong.forEach((t) => strongSet.add(t));
+  if ( secondaryType && TYPE_CHART[secondaryType]?.strong ) {
+    TYPE_CHART[secondaryType].strong.forEach((t) => strongSet.add(t));
+  }
+
+  for (const candType of Object.keys(TYPE_CHART)) {
+    const mult = getTypeMultiplier(candType, primaryType, secondaryType);
+    if (mult >= 1.25) weakToSet.add(candType);
+    else if (mult <= 0.8) resistSet.add(candType);
+  }
+
+  return {
+    strongAgainst: [...strongSet].slice(0, 4),
+    weakTo: [...weakToSet].slice(0, 4),
+    resists: [...resistSet].slice(0, 4),
+  };
 }
 
 function withDerivedStats(poke) {
@@ -663,30 +703,73 @@ const RAW_LINES = [
     ],
   },
   {
-    lineId: 'mewtwo',
-    color: '#c084fc',
-    xpThresholds: [0],
+    lineId: 'metagross',
+    color: '#60a5fa',
+    xpThresholds: [0, 100, 260],
     stages: [
       {
-        id: 'mewtwo',
-        dex: '#150',
-        name: 'Mewtwo',
-        type: 'psychic',
-        typeLabel: 'Psíquico',
-        role: 'Legendario • Dominio Psíquico (SpA 136)',
-        baseStats: { hp: 92, atk: 92, def: 80, spa: 136, spd: 82, spe: 118 },
-        jumpForce: 630,
+        id: 'beldum',
+        dex: '#374',
+        name: 'Beldum',
+        type: 'steel',
+        typeLabel: 'Acero / Psíquico',
+        role: 'Fase Básica • Núcleo Magnético',
+        baseStats: { hp: 46, atk: 62, def: 80, spa: 42, spd: 60, spe: 42 },
+        jumpForce: 605,
         maxJumps: 2,
-        weight: 1.06,
-        width: 42,
-        height: 56,
-        muzzleY: 34,
-        floatGravity: 0.88,
-        passive: { kind: 'teleport', name: 'Teletransporte Psíquico', badge: '🔮 TELETRANSPORTE', desc: 'A 50% HP: Su Dash o ↑ extra lo teletransporta.' },
+        weight: 0.95,
+        width: 34,
+        height: 36,
+        muzzleY: 20,
+        floatGravity: 0.9,
+        passive: { kind: 'armor', name: 'Cuerpo Puro', badge: '⚙️ BLINDAJE -20%', desc: 'A 50% HP: Blindaje magnético que reduce 20% todo el daño recibido.' },
         moves: {
-          physical: { name: 'Psicocorte', power: 43, category: 'physical', desc: 'Golpes rápidos defensivos.' },
-          special: { name: 'Psicorrayo', power: 37, hits: 2, baseCd: 0.84, category: 'special', desc: 'Dos orbes psíquicos veloces que empujan.' },
-          ultimate: { name: 'Onda Mental', power: 162, category: 'special', desc: 'Explosión de energía mental concentrada.' },
+          physical: { name: 'Derribo Férreo', power: 40, category: 'physical', desc: 'Embestida magnética contundente.' },
+          special: { name: 'Onda Magnética', power: 58, baseCd: 0.9, category: 'special', desc: 'Pulso de acero psíquico que empuja.' },
+          ultimate: { name: 'Impacto Meteoro', power: 148, style: 'melee', category: 'physical', desc: 'Cañonazo magnético a quemarropa.' },
+        },
+      },
+      {
+        id: 'metang',
+        dex: '#375',
+        name: 'Metang',
+        type: 'steel',
+        typeLabel: 'Acero / Psíquico',
+        role: 'Fase Media • Garras Magnéticas',
+        baseStats: { hp: 64, atk: 84, def: 100, spa: 62, spd: 80, spe: 58 },
+        jumpForce: 610,
+        maxJumps: 2,
+        weight: 1.18,
+        width: 42,
+        height: 46,
+        muzzleY: 25,
+        floatGravity: 0.92,
+        passive: { kind: 'armor', name: 'Aleación Pura', badge: '⚙️ BLINDAJE -20%', desc: 'A 50% HP: Reduce 20% el daño recibido y aumenta el empuje.' },
+        moves: {
+          physical: { name: 'Garra Metal', power: 46, category: 'physical', desc: 'Zarpazos dobles de acero templado.' },
+          special: { name: 'Foco Psíquico', power: 65, baseCd: 0.88, category: 'special', desc: 'Proyectil cromado de energía mental.' },
+          ultimate: { name: 'Puño Meteoro', power: 156, style: 'melee', category: 'physical', desc: 'Asalto meteórico devastador de cerca.' },
+        },
+      },
+      {
+        id: 'metagross',
+        dex: '#376',
+        name: 'Metagross',
+        type: 'steel',
+        typeLabel: 'Acero / Psíquico',
+        role: 'Fase Final • Supercomputadora Acorazada (Atk 135 / Def 130)',
+        baseStats: { hp: 84, atk: 135, def: 122, spa: 95, spd: 92, spe: 72 },
+        jumpForce: 605,
+        maxJumps: 2,
+        weight: 1.42,
+        width: 50,
+        height: 56,
+        muzzleY: 30,
+        passive: { kind: 'armor', name: 'Cuerpo Puro Supremo', badge: '⚙️ CORAZA -20%', desc: 'A 50% HP: Reduce 20% todo daño recibido e impulsa sus golpes de acero.' },
+        moves: {
+          physical: { name: 'Puño Meteoro', power: 53, category: 'physical', desc: 'Cuatro patas de acero con potencia colosal (Atk 135).' },
+          special: { name: 'Foco Resplandor', power: 70, baseCd: 0.86, category: 'special', desc: 'Haz metálico psíquico de alto empuje.' },
+          ultimate: { name: 'Meteoro Cruzado', power: 165, style: 'melee', category: 'physical', desc: 'Impacto sísmico-magnético que destroza defensas.' },
         },
       },
     ],
@@ -1143,13 +1226,206 @@ const RAW_LINES = [
   },
 ];
 
-// Construir catálogo indexado de todas las líneas y las 44 formas evolutivas
-export const POKEMON_LINES = RAW_LINES.map((line) => {
+// Jefes Pokémon Legendarios (exclusivos como Jefes de Arcade y Modo Run; solo jugables vía código secreto FASO de Rotom)
+const RAW_LEGENDARY_LINES = [
+  {
+    lineId: 'mewtwo',
+    isLegendary: true,
+    color: '#c084fc',
+    xpThresholds: [0],
+    stages: [
+      {
+        id: 'mewtwo',
+        dex: '#150',
+        name: 'Mewtwo',
+        isLegendary: true,
+        type: 'psychic',
+        typeLabel: 'Psíquico',
+        role: 'Jefe Legendario • Dominio Psíquico (SpA 154)',
+        baseStats: { hp: 106, atk: 110, def: 90, spa: 154, spd: 90, spe: 130 },
+        jumpForce: 635,
+        maxJumps: 2,
+        weight: 1.12,
+        width: 44,
+        height: 58,
+        muzzleY: 34,
+        floatGravity: 0.88,
+        passive: { kind: 'teleport', name: 'Presión Psíquica', badge: '🔮 TELETRANSPORTE', desc: 'A 50% HP: Su Dash y salto aéreo lo teletransportan instantáneamente.' },
+        moves: {
+          physical: { name: 'Psicocorte', power: 47, category: 'physical', desc: 'Cuchillas telequinéticas ultrarrápidas.' },
+          special: { name: 'Onda Mental', power: 40, hits: 2, baseCd: 0.8, category: 'special', desc: 'Doble esfera psíquica en espiral.' },
+          ultimate: { name: 'Psystrike Supremo', power: 172, style: 'ranged', category: 'special', desc: 'Singularidad mental colosal que colapsa sobre el rival.' },
+        },
+      },
+    ],
+  },
+  {
+    lineId: 'lugia',
+    isLegendary: true,
+    color: '#7dd3fc',
+    xpThresholds: [0],
+    stages: [
+      {
+        id: 'lugia',
+        dex: '#249',
+        name: 'Lugia',
+        isLegendary: true,
+        type: 'psychic',
+        typeLabel: 'Psíquico / Volador',
+        role: 'Jefe Legendario • Guardián de los Mares (Def 130 / SpD 154)',
+        baseStats: { hp: 108, atk: 92, def: 130, spa: 112, spd: 148, spe: 110 },
+        jumpForce: 630,
+        maxJumps: 3,
+        weight: 1.32,
+        width: 52,
+        height: 62,
+        muzzleY: 36,
+        floatGravity: 0.86,
+        passive: { kind: 'flight_armor', name: 'Compensación Aérea', badge: '🌪️ VUELO + ESCUDO', desc: 'A 50% HP: Vuela libremente manteniendo ↑ y reduce 15% el daño recibido.' },
+        moves: {
+          physical: { name: 'Ala de Plata', power: 46, category: 'physical', desc: 'Barrido de alas ciclónicas.' },
+          special: { name: 'Aerochorro', power: 76, baseCd: 0.82, category: 'special', desc: 'Vórtice supersónico aéreo de gran empuje.' },
+          ultimate: { name: 'Tempestad Plateada', power: 170, style: 'ranged', category: 'special', desc: 'Cañón ciclónico ancestral que arrasa toda la arena.' },
+        },
+      },
+    ],
+  },
+  {
+    lineId: 'kyogre',
+    isLegendary: true,
+    color: '#2563eb',
+    xpThresholds: [0],
+    stages: [
+      {
+        id: 'kyogre',
+        dex: '#382',
+        name: 'Kyogre',
+        isLegendary: true,
+        type: 'water',
+        typeLabel: 'Agua',
+        role: 'Jefe Legendario • Señor de los Océanos (SpA 150)',
+        baseStats: { hp: 104, atk: 100, def: 92, spa: 150, spd: 140, spe: 92 },
+        jumpForce: 605,
+        maxJumps: 2,
+        weight: 1.38,
+        width: 54,
+        height: 54,
+        muzzleY: 28,
+        passive: { kind: 'armor', name: 'Mar Primordial', badge: '💧 DILUVIO -20%', desc: 'A 50% HP: Manto oceánico que reduce 20% el daño y potencia su empuje.' },
+        moves: {
+          physical: { name: 'Acua Cola Abismal', power: 48, category: 'physical', desc: 'Aletazo oceánico demoledor.' },
+          special: { name: 'Pulso Primigenio', power: 78, baseCd: 0.84, category: 'special', desc: 'Marejada gigante de presión abismal.' },
+          ultimate: { name: 'Salpicar Primigenio', power: 174, style: 'ranged', category: 'special', desc: 'Cataclismo oceánico de alta presión.' },
+        },
+      },
+    ],
+  },
+  {
+    lineId: 'groudon',
+    isLegendary: true,
+    color: '#ea580c',
+    xpThresholds: [0],
+    stages: [
+      {
+        id: 'groudon',
+        dex: '#383',
+        name: 'Groudon',
+        isLegendary: true,
+        type: 'ground',
+        typeLabel: 'Tierra / Fuego',
+        role: 'Jefe Legendario • Titán Continental (Atk 150 / Def 140)',
+        baseStats: { hp: 106, atk: 150, def: 140, spa: 102, spd: 92, spe: 90 },
+        jumpForce: 595,
+        maxJumps: 2,
+        weight: 1.55,
+        width: 54,
+        height: 60,
+        muzzleY: 32,
+        passive: { kind: 'guts', name: 'Tierra del Ocaso', badge: '🌋 MAGMA +25%', desc: 'A 50% HP: +25% poder físico sísmico e inmunidad a ralentizaciones.' },
+        moves: {
+          physical: { name: 'Garra Continental', power: 55, category: 'physical', desc: 'Zarpazos tectónicos de fuerza descomunal.' },
+          special: { name: 'Estallido Magma', power: 72, baseCd: 0.88, category: 'physical', desc: 'Peñasco volcánico incandescente.' },
+          ultimate: { name: 'Filo del Abismo', power: 176, style: 'melee', category: 'physical', desc: 'Cataclismo tectónico cuerpo a cuerpo.' },
+        },
+      },
+    ],
+  },
+  {
+    lineId: 'rayquaza',
+    isLegendary: true,
+    color: '#10b981',
+    xpThresholds: [0],
+    stages: [
+      {
+        id: 'rayquaza',
+        dex: '#384',
+        name: 'Rayquaza',
+        isLegendary: true,
+        type: 'dragon',
+        typeLabel: 'Dragón / Volador',
+        role: 'Jefe Legendario • Soberano de los Cielos (Atk 150 / SpA 150)',
+        baseStats: { hp: 105, atk: 150, def: 92, spa: 150, spd: 92, spe: 115 },
+        jumpForce: 640,
+        maxJumps: 3,
+        weight: 1.3,
+        width: 52,
+        height: 64,
+        muzzleY: 38,
+        floatGravity: 0.86,
+        passive: { kind: 'flight', name: 'Ráfaga Delta', badge: '🐉 VUELO DELTA', desc: 'A 50% HP: Vuela libremente manteniendo ↑ y aumenta +14% todo su daño.' },
+        moves: {
+          physical: { name: 'Garra Celeste', power: 52, category: 'physical', desc: 'Embestida dracónica supersónica.' },
+          special: { name: 'Pulso Dracónico', power: 77, baseCd: 0.82, category: 'special', desc: 'Cometa esmeralda de fuego dracónico.' },
+          ultimate: { name: 'Ascenso Draco', power: 178, style: 'melee', category: 'physical', desc: 'Descenso meteórico desde la estratósfera.' },
+        },
+      },
+    ],
+  },
+];
+
+// Pokémon Secreto del Terminal Rotom (desbloqueable vía código FASO)
+const RAW_SECRET_LINES = [
+  {
+    lineId: 'rotom',
+    isSecret: true,
+    color: '#f97316',
+    xpThresholds: [0],
+    stages: [
+      {
+        id: 'rotom',
+        dex: '#479',
+        name: 'Rotom',
+        isSecret: true,
+        type: 'electric',
+        typeLabel: 'Eléctrico / Fantasma',
+        role: 'Secreto HackPanel • Espíritu de Plasma (Spe 112)',
+        baseStats: { hp: 68, atk: 65, def: 82, spa: 115, spd: 82, spe: 112 },
+        jumpForce: 640,
+        maxJumps: 3,
+        weight: 0.78,
+        width: 36,
+        height: 42,
+        muzzleY: 22,
+        floatGravity: 0.85,
+        passive: { kind: 'teleport', name: 'Hackeo de Plasma', badge: '⚡ TELEPORT PLASMA', desc: 'A 50% HP: Dash con teletransporte eléctrico instantáneo.' },
+        moves: {
+          physical: { name: 'Chispazo Corto', power: 42, category: 'physical', desc: 'Descarga estática ultrarrápida.' },
+          special: { name: 'Bola Voltio Fantasma', power: 72, baseCd: 0.78, category: 'special', desc: 'Plasma eléctrico con rastreo.' },
+          ultimate: { name: 'Sobrecarga Rotom', power: 164, style: 'ranged', category: 'special', desc: 'Explosión electromagnética total.' },
+        },
+      },
+    ],
+  },
+];
+
+function hydrateLine(line) {
   const totalStages = line.stages.length;
   const derivedStages = line.stages.map((st, idx) =>
     withDerivedStats({
       ...st,
       lineId: line.lineId,
+      isLegendary: Boolean(line.isLegendary || st.isLegendary),
+      isSecret: Boolean(line.isSecret || st.isSecret),
       color: line.color,
       evoStage: idx,
       totalStages,
@@ -1166,20 +1442,33 @@ export const POKEMON_LINES = RAW_LINES.map((line) => {
     finalForm: derivedStages[derivedStages.length - 1],
     stages: derivedStages,
   };
-});
+}
 
-export const ALL_POKEMON_FORMS = POKEMON_LINES.flatMap((l) => l.stages);
+// 16 líneas evolutivas normales seleccionables
+export const POKEMON_LINES = RAW_LINES.map(hydrateLine);
+// 5 Jefes Legendarios exclusivos de Arcade y Modo Run (salvo HackPanel FASO)
+export const LEGENDARY_LINES = RAW_LEGENDARY_LINES.map(hydrateLine);
+export const SECRET_LINES = RAW_SECRET_LINES.map(hydrateLine);
+export const LEGENDARY_BOSSES = LEGENDARY_LINES.map((l) => l.basicForm);
 
-// Compatibilidad: POKEMON_ROSTER representa las 16 casillas seleccionables (una por línea evolutiva)
+export const ALL_GAME_LINES = [...POKEMON_LINES, ...LEGENDARY_LINES, ...SECRET_LINES];
+export const ALL_POKEMON_FORMS = ALL_GAME_LINES.flatMap((l) => l.stages);
+
+// Compatibilidad: POKEMON_ROSTER representa las 16 casillas normales seleccionables
 export const POKEMON_ROSTER = POKEMON_LINES.map((l) => l.basicForm);
 
 const FORM_BY_ID = new Map(ALL_POKEMON_FORMS.map((f) => [f.id, f]));
 const LINE_BY_ID = new Map();
-for (const line of POKEMON_LINES) {
+for (const line of ALL_GAME_LINES) {
   LINE_BY_ID.set(line.lineId, line);
   for (const st of line.stages) {
     LINE_BY_ID.set(st.id, line);
   }
+}
+
+export function isLegendaryOrSecret(lineOrFormId) {
+  const line = LINE_BY_ID.get(lineOrFormId);
+  return Boolean(line && (line.isLegendary || line.isSecret));
 }
 
 export function getPokemonById(id) {

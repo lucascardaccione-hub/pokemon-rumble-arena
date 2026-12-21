@@ -50,7 +50,45 @@ export const MEGA_CAPABLE_LINES = new Set([
   'gardevoir',
   'garchomp',
   'lucario',
+  'metagross',
+  'rayquaza',
 ]);
+
+// Skins / Versiones cromáticas alternativas desbloqueables en la Tienda con Monedas Arcade
+export const ALT_SKINS_CATALOG = [
+  {
+    id: 'shadow',
+    name: 'Sombra Oscura',
+    icon: '🌑',
+    price: 140,
+    filter: 'hue-rotate(245deg) saturate(1.65) brightness(0.84) contrast(1.18)',
+    auraColor: '#7e22ce',
+    desc: 'Versión oscura corrupta al estilo Pokémon Oscuro.',
+  },
+  {
+    id: 'crystal',
+    name: 'Cristal Astral',
+    icon: '💎',
+    price: 140,
+    filter: 'hue-rotate(155deg) saturate(1.45) brightness(1.12) contrast(1.08)',
+    auraColor: '#38bdf8',
+    desc: 'Cuerpo cristalino reluciente con destellos diamante.',
+  },
+  {
+    id: 'champion',
+    name: 'Áurea Campeón',
+    icon: '👑',
+    price: 160,
+    filter: 'sepia(0.55) hue-rotate(-12deg) saturate(2.1) brightness(1.08)',
+    auraColor: '#facc15',
+    desc: 'Edición dorada de Campeón de la Liga Arcade.',
+  },
+];
+
+export function getAltSkinMeta(skinId) {
+  if (!skinId || skinId === 'none') return null;
+  return ALT_SKINS_CATALOG.find((s) => s.id === skinId) || null;
+}
 
 export const GIGAMAX_CAPABLE_LINES = new Set([
   'pikachu',
@@ -317,6 +355,32 @@ export const LINE_LEARNSETS = {
     { id: 'lrn_gren_icebeam', name: 'Shuriken Glacial', slot: 'special', type: 'ice', reqBattles: 2, powerMult: 1.12, slow: 1.8 },
     { id: 'lrn_gren_aerial', name: 'Golpe Aéreo', slot: 'physical', type: 'flying', reqBattles: 4, powerMult: 1.13 },
     { id: 'lrn_gren_extrasens', name: 'Paranormal', slot: 'special', type: 'psychic', reqBattles: 6, powerMult: 1.15 },
+  ],
+  metagross: [
+    { id: 'lrn_meta_bullet', name: 'Puño Bala', slot: 'physical', type: 'steel', reqBattles: 1, powerMult: 1.1 },
+    { id: 'lrn_meta_psychic', name: 'Psicorrayo', slot: 'special', type: 'psychic', reqBattles: 2, powerMult: 1.12, homing: 1.4 },
+    { id: 'lrn_meta_icepunch', name: 'Puño Hielo', slot: 'physical', type: 'ice', reqBattles: 4, powerMult: 1.14, slow: 1.6 },
+    { id: 'lrn_meta_eq', name: 'Terremoto', slot: 'physical', type: 'ground', reqBattles: 6, powerMult: 1.17 },
+  ],
+  lugia: [
+    { id: 'lrn_lugia_hydro', name: 'Hidrobomba', slot: 'special', type: 'water', reqBattles: 1, powerMult: 1.12 },
+    { id: 'lrn_lugia_dragon', name: 'Carga Dragón', slot: 'physical', type: 'dragon', reqBattles: 2, powerMult: 1.14 },
+  ],
+  kyogre: [
+    { id: 'lrn_kyogre_ice', name: 'Ventisca', slot: 'special', type: 'ice', reqBattles: 1, powerMult: 1.12, slow: 2.0 },
+    { id: 'lrn_kyogre_thunder', name: 'Trueno Marino', slot: 'special', type: 'electric', reqBattles: 2, powerMult: 1.14 },
+  ],
+  groudon: [
+    { id: 'lrn_groudon_fire', name: 'Puño Fuego', slot: 'physical', type: 'fire', reqBattles: 1, powerMult: 1.12, burn: 2.0 },
+    { id: 'lrn_groudon_solar', name: 'Rayo Solar', slot: 'special', type: 'grass', reqBattles: 2, powerMult: 1.15 },
+  ],
+  rayquaza: [
+    { id: 'lrn_ray_extremespeed', name: 'Velocidad Extrema', slot: 'physical', type: 'flying', reqBattles: 1, powerMult: 1.12 },
+    { id: 'lrn_ray_vcreate', name: 'V de Fuego', slot: 'special', type: 'fire', reqBattles: 2, powerMult: 1.16, burn: 2.0 },
+  ],
+  rotom: [
+    { id: 'lrn_rotom_hex', name: 'Infortunio', slot: 'special', type: 'ghost', reqBattles: 1, powerMult: 1.12, slow: 1.8 },
+    { id: 'lrn_rotom_overheat', name: 'Sofoco Rotom', slot: 'special', type: 'fire', reqBattles: 2, powerMult: 1.15, burn: 2.0 },
   ],
 };
 

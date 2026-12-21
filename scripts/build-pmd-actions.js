@@ -98,6 +98,16 @@ const POKEMON_PMD = [
   makePmd('froakie', 656),
   makePmd('frogadier', 657),
   makePmd('greninja', 658),
+  // 17. Línea Beldum / Metang / Metagross (Jugable no legendario)
+  makePmd('beldum', 374),
+  makePmd('metang', 375),
+  makePmd('metagross', 376),
+  // Jefes Legendarios (Arcade & Modo Run Raid) + Rotom Secret
+  makePmd('lugia', 249),
+  makePmd('kyogre', 382),
+  makePmd('groudon', 383),
+  makePmd('rayquaza', 384),
+  makePmd('rotom', 479),
 ];
 
 function downloadBuffer(url, redirects = 3) {

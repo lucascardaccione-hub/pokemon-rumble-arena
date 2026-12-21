@@ -7,6 +7,7 @@ import { ARENA_WIDTH, ARENA_HEIGHT, CRUMBLE_SEGMENTS, ITEM_TYPES, getStageById }
 import {
   getPokemonById,
   POKEMON_LINES,
+  LEGENDARY_BOSSES,
   getLineById,
   getPokemonByLineAndStage,
 } from '../data/pokemon.js';
@@ -96,7 +97,7 @@ export class RumbleGame {
 
   getTeamSpawn(team, indexInTeam) {
     const base = team === 0 ? this.stage.spawn1 : this.stage.spawn2;
-    const offsets = team === 0 ? [0, -64, 54] : [0, 64, -54];
+    const offsets = team === 0 ? [0, -76, 66, -146] : [0, 66, -56, 132];
     const ox = offsets[indexInTeam % offsets.length] || 0;
     const clampedX = Math.max(this.stage.wallLeft + 46, Math.min(this.stage.wallRight - 46, base.x + ox));
     return { x: clampedX, y: base.y };
@@ -156,22 +157,34 @@ export class RumbleGame {
       const pickStage = (line, desired) =>
         getPokemonByLineAndStage(line.lineId, Math.min(line.stages.length - 1, maxAllowedEvo, desired)).id;
 
+      // Jefe Final exclusivamente Legendario (Mewtwo, Lugia, Kyogre, Groudon o Rayquaza)
+      const bossForm = LEGENDARY_BOSSES[Math.floor(Math.random() * LEGENDARY_BOSSES.length)] || getPokemonById('mewtwo');
+      const bossStageMap = {
+        mewtwo: 'distortion',
+        lugia: 'skypillar',
+        kyogre: 'indigo',
+        groudon: 'volcano',
+        rayquaza: 'skypillar',
+      };
+
       this.arcadeOpponents = [
         {
           pokeId: this.customP2Picked ? this.p2Id : pickStage(pool[0], baseEvo),
           stageId: config.stageId || 'indigo',
           diff: 'easy',
           boss: false,
+          coinReward: 90,
         },
-        { pokeId: pickStage(pool[1], baseEvo), stageId: 'powerplant', diff: 'normal', boss: false },
-        { pokeId: pickStage(pool[2], baseEvo + 1), stageId: 'volcano', diff: 'normal', boss: false },
-        { pokeId: pickStage(pool[3], baseEvo + 1), stageId: 'skypillar', diff: 'hard', boss: false },
+        { pokeId: pickStage(pool[1], baseEvo), stageId: 'powerplant', diff: 'normal', boss: false, coinReward: 115 },
+        { pokeId: pickStage(pool[2], baseEvo + 1), stageId: 'volcano', diff: 'normal', boss: false, coinReward: 140 },
+        { pokeId: pickStage(pool[3], baseEvo + 1), stageId: 'rockcanyon', diff: 'hard', boss: false, coinReward: 175 },
         {
-          pokeId: 'mewtwo',
-          stageId: 'distortion',
+          pokeId: bossForm.id,
+          stageId: bossStageMap[bossForm.id] || 'distortion',
           diff: 'hard',
           boss: true,
           bossPowerScale: baseEvo === 0 ? 0.78 : baseEvo === 1 ? 0.9 : 1.0,
+          coinReward: 350,
         },
       ];
       this.setupArcadeEncounter();
@@ -331,6 +344,8 @@ export class RumbleGame {
           isLocalPlayer: Boolean(entry.isLocalPlayer),
           clientId: entry.clientId || null,
           bossPowerScale: entry.bossPowerScale || 1.0,
+          raidPlayers: entry.raidPlayers || 0,
+          altSkin: entry.altSkin || null,
           buildConfig: entry.buildConfig || null,
           zMovesEnabled: this.combatSettings?.enableZMoves !== false,
         }
@@ -1450,6 +1465,7 @@ export class RumbleGame {
     this.projectiles.push({
       owner,
       kind: proj.kind || 'energy',
+      elemType: proj.elemType || owner?.data?.type || 'normal',
       category: proj.category || 'special',
       x: proj.x,
       y: proj.y,
@@ -1577,7 +1593,7 @@ export class RumbleGame {
             poiseDamage: p.poiseDamage || 1,
             burn: p.burn,
             slow: p.slow,
-            type: p.owner.data.type,
+            type: p.elemType || p.owner.data.type,
           });
         }
         this.projectiles.splice(i, 1);
@@ -1601,7 +1617,7 @@ export class RumbleGame {
           heavy: true,
           burn: p.burn,
           slow: p.slow,
-          type: p.owner.data.type,
+          type: p.elemType || p.owner.data.type,
         });
       }
     }
@@ -1661,6 +1677,8 @@ export class RumbleGame {
         if (!this.running) return;
 
         if (this.mode === 'arcade' && matchWinnerTeam === 0 && this.arcadeStageIndex < this.arcadeOpponents.length - 1) {
+          const clearedStep = this.arcadeOpponents[this.arcadeStageIndex];
+          const stageCoins = clearedStep?.coinReward || 100;
           this.arcadeStageIndex++;
           if (this.callbacks.onArcadeAdvance) {
             this.callbacks.onArcadeAdvance({
@@ -1668,6 +1686,7 @@ export class RumbleGame {
               totalFights: this.arcadeOpponents.length,
               nextOpponent: getPokemonById(this.arcadeOpponents[this.arcadeStageIndex].pokeId),
               isBoss: this.arcadeOpponents[this.arcadeStageIndex].boss,
+              coinsEarned: stageCoins,
             });
           }
           setTimeout(() => {
@@ -1683,6 +1702,15 @@ export class RumbleGame {
           winTeamFighters.slice().sort((a, b) => b.koCount - a.koCount || b.hp - a.hp)[0] ||
           this.fighters[0];
 
+        const isArcadeChamp = this.mode === 'arcade' && matchWinnerTeam === 0;
+        const isRaidVictory = this.mode === 'raid' && matchWinnerTeam === 0;
+        const raidBossFighter = this.fighters.find((f) => f.isBoss && f.raidPlayers >= 2);
+        const coinsBonus = isArcadeChamp
+          ? this.arcadeOpponents[this.arcadeStageIndex]?.coinReward || 350
+          : isRaidVictory
+            ? 180 + (raidBossFighter?.raidPlayers || 2) * 65
+            : 0;
+
         const payload = {
           winnerTeam: matchWinnerTeam,
           winnerSlot: matchWinnerTeam,
@@ -1697,7 +1725,10 @@ export class RumbleGame {
           localDamageDealt: localF ? Math.round(localF.totalDamageDealt || 0) : 0,
           localWildShiny: Boolean(localF?.wildShinyProc),
           wins: [...this.wins],
-          isArcadeChampion: this.mode === 'arcade' && matchWinnerTeam === 0,
+          isArcadeChampion: isArcadeChamp,
+          isRaidVictory,
+          raidPlayers: raidBossFighter?.raidPlayers || 0,
+          coinsBonus,
           mode: this.mode,
         };
 
