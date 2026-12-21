@@ -73,6 +73,10 @@ export class Fighter {
     this.comboResetTimer = 0;
     this.comboHitsDisplay = 0;
     this.comboDisplayTimer = 0;
+    this.physComboHits = 0;
+    this.physComboAccumDmg = 0;
+    this.physComboTimer = 0;
+    this.comboSpinTimer = 0;
     this.maxCombo = 0;
     this.totalDamageDealt = 0;
 
@@ -286,7 +290,15 @@ export class Fighter {
     if (this.jumpSquashTimer > 0) this.jumpSquashTimer = Math.max(0, this.jumpSquashTimer - dt);
     if (this.landSquashTimer > 0) this.landSquashTimer = Math.max(0, this.landSquashTimer - dt);
     if (this.airFlipTimer > 0) this.airFlipTimer = Math.max(0, this.airFlipTimer - dt);
+    if (this.comboSpinTimer > 0) this.comboSpinTimer = Math.max(0, this.comboSpinTimer - dt);
     if (this.lungeTimer > 0) this.lungeTimer = Math.max(0, this.lungeTimer - dt);
+    if (this.physComboTimer > 0) {
+      this.physComboTimer -= dt;
+      if (this.physComboTimer <= 0) {
+        this.physComboHits = 0;
+        this.physComboAccumDmg = 0;
+      }
+    }
     if (this.afterimageSampleCd > 0) this.afterimageSampleCd = Math.max(0, this.afterimageSampleCd - dt);
     if (this.stepDustCd > 0) this.stepDustCd = Math.max(0, this.stepDustCd - dt);
 
@@ -550,7 +562,10 @@ export class Fighter {
       if (moveDir !== 0) this.facing = moveDir;
       this.chargeTime = Math.min(1.05, this.chargeTime + dt);
       this.chargeRatio = Math.min(1, this.chargeTime / 0.95);
-      this.vx *= Math.pow(0.05, dt);
+      // En toques rápidos (<0.16s) no frenar el impulso para encadenar combos físicos con fluidez
+      if (this.chargeTime >= 0.16 || this.chargeKind === 'special') {
+        this.vx *= Math.pow(0.05, dt);
+      }
 
       if (!stillHolding) {
         const kind = this.chargeKind;
@@ -870,7 +885,7 @@ export class Fighter {
 
   performPhysical(match, holdingUp, holdingDown, chargeRatio = 0) {
     const rival = match.getOpponent(this);
-    if (rival && Math.abs(rival.x - this.x) < 75) {
+    if (rival && Math.abs(rival.x - this.x) < 84) {
       this.facing = rival.x >= this.x ? 1 : -1;
     }
 
@@ -879,107 +894,162 @@ export class Fighter {
     const isMeteor = holdingDown && inAir;
     const isCharged = chargeRatio >= 0.25;
 
+    // Cadena de 4 golpes físicos distintos al pulsar repetidamente X:
+    // 1: Jab Rápido -> 2: Gancho Cruzado -> 3: Giro Doble -> 4: Remate Devastador
     if (isUppercut || isMeteor || isCharged) {
-      this.comboStep = 3;
+      this.comboStep = 4;
     } else {
-      this.comboStep = (this.comboStep % 3) + 1;
+      this.comboStep = (this.comboStep % 4) + 1;
     }
 
-    this.comboResetTimer = 0.78;
-    const isFinisher = this.comboStep === 3;
+    this.comboResetTimer = 1.25;
+    const isFinisher = this.comboStep === 4;
+    const isSpinFlurry = this.comboStep === 3 && !isUppercut && !isMeteor && !isCharged;
+    const isCrossHook = this.comboStep === 2 && !isUppercut && !isMeteor && !isCharged;
 
     const cdBoost = this.passiveActive && this.data.passive?.kind === 'boost' ? 0.8 : 1.0;
     const baseInterval = this.data.physInterval || 0.32;
-    this.physicalCooldown = (isFinisher ? baseInterval * 1.95 : baseInterval) * cdBoost;
-    this.attackAnimTimer = (isFinisher ? 0.36 : 0.25) / Math.max(0.8, this.getAttackSpeedMultiplier() * 0.9);
-    this.state = isFinisher ? 'attack2' : 'attack1';
+    const stepCdMult = isFinisher ? 1.85 : this.comboStep >= 2 ? 0.88 : 0.92;
+    this.physicalCooldown = baseInterval * stepCdMult * cdBoost;
+    this.attackAnimTimer = (isFinisher ? 0.36 : isSpinFlurry ? 0.28 : 0.24) / Math.max(0.8, this.getAttackSpeedMultiplier() * 0.9);
+
+    // Alternar poses reales del sprite (attack1 -> attack2 -> attack1 con giro -> attack2 remate)
+    this.state = this.comboStep % 2 === 0 ? 'attack2' : 'attack1';
     this.visualAnimState = this.state;
-    this.visualAnimTimer = isFinisher ? 0.34 : 0.29;
-    this.lungeMax = isFinisher ? 0.32 : 0.24;
+    this.visualAnimTimer = isFinisher ? 0.36 : 0.3;
+    this.lungeMax = isFinisher ? 0.33 : isSpinFlurry ? 0.27 : 0.23;
     this.lungeTimer = this.lungeMax;
-    this.lungeStyle = isUppercut ? 'uppercut' : isMeteor ? 'meteor' : isFinisher ? 'finisher' : 'jab';
+    this.lungeStyle = isUppercut
+      ? 'uppercut'
+      : isMeteor
+        ? 'meteor'
+        : isFinisher
+          ? 'finisher'
+          : isCrossHook
+            ? 'cross'
+            : isSpinFlurry
+              ? 'flurry'
+              : 'jab';
+    if (isSpinFlurry) {
+      this.comboSpinTimer = 0.24;
+    }
     this.actionAnim = '';
     this.setActionAnim(this.state);
-    if (this.data.type === 'bug' || this.data.type === 'grass' || this.data.type === 'dragon' || this.data.type === 'water') {
-      audio.play('slash');
+
+    const isSlashType =
+      this.data.type === 'bug' ||
+      this.data.type === 'grass' ||
+      this.data.type === 'dragon' ||
+      this.data.type === 'water';
+    if (audio.playComboSwing) {
+      audio.playComboSwing(this.comboStep, isSlashType, isCharged);
     } else {
-      audio.play('punchSwing');
+      audio.play(isSlashType ? 'slash' : 'punchSwing');
     }
-    if (audio.playPokemonCry && (isFinisher || isCharged || Math.random() < 0.55)) {
-      audio.playPokemonCry(this.data.lineId || this.data.id, isFinisher || isCharged ? 'heavy' : 'light');
+    if (audio.playPokemonCry && (isFinisher || isCharged || this.comboStep === 3 || Math.random() < 0.45)) {
+      audio.playPokemonCry(this.data.id, isFinisher || isCharged ? 'heavy' : 'light');
     }
 
     if (!isUppercut) {
-      this.vx += this.facing * (isFinisher ? 130 + chargeRatio * 90 : 72);
+      const stepImpulse = isFinisher ? 155 + chargeRatio * 95 : isSpinFlurry ? 115 : isCrossHook ? 92 : 76;
+      this.vx += this.facing * stepImpulse;
     } else {
-      this.vy = -240;
+      this.vy = -245;
       this.onGround = false;
     }
 
     if (inAir && !isMeteor && !isFinisher) {
-      this.vy = Math.min(this.vy, -70);
+      this.vy = Math.min(this.vy, -75);
     }
 
-    const dmgScale = 1 + chargeRatio * 0.75;
+    // Escalado progresivo de daño por etapa del combo (x1.00 -> x1.22 -> x1.46 -> x1.82) + bonus acumulado por cadena
+    const stageMultipliers = [1.0, 1.0, 1.22, 1.46, 1.82];
+    const chainStackBonus = 1 + Math.min(0.42, (this.physComboHits || 0) * 0.07);
+    const dmgScale = (1 + chargeRatio * 0.75) * stageMultipliers[this.comboStep] * chainStackBonus;
     const knockScale = 1 + chargeRatio * 0.45;
-    const basePower =
-      this.data.moves.physical.power *
-      (isFinisher ? 1.3 : this.comboStep === 2 ? 1.06 : 0.92) *
-      dmgScale;
-    const hitX = this.x + this.facing * (isUppercut ? 32 : 42);
-    const hitY = isUppercut ? this.centerY - 16 : isMeteor ? this.centerY + 14 : this.centerY;
+    const basePower = this.data.moves.physical.power * dmgScale;
+    const hitX = this.x + this.facing * (isUppercut ? 34 : isFinisher ? 48 : 43);
+    const hitY = isUppercut
+      ? this.centerY - 16
+      : isMeteor
+        ? this.centerY + 14
+        : isCrossHook
+          ? this.centerY - 6
+          : this.centerY;
 
     const atkForceScale = (0.75 + (this.data.baseStats.atk / 100) * 0.3) * knockScale;
-    let knockX = this.facing * 145 * atkForceScale;
-    let knockY = -75;
+    // Golpes 1..3 mantienen al rival cerca para seguir conectando el combo; el 4.º golpe lo lanza con fuerza
+    let knockX = this.facing * (this.comboStep <= 3 ? 95 + this.comboStep * 12 : 395) * atkForceScale;
+    let knockY = this.comboStep === 2 ? -95 : -65;
 
     if (isUppercut) {
-      knockX = this.facing * 110 * knockScale;
-      knockY = -520;
+      knockX = this.facing * 115 * knockScale;
+      knockY = -530;
     } else if (isMeteor) {
-      knockX = this.facing * 240 * knockScale;
-      knockY = 460;
+      knockX = this.facing * 245 * knockScale;
+      knockY = 465;
     } else if (isFinisher) {
-      knockX = this.facing * 375 * atkForceScale;
-      knockY = -185 - chargeRatio * 55;
+      knockX = this.facing * 395 * atkForceScale;
+      knockY = -205 - chargeRatio * 55;
     }
 
-    const tilt = isUppercut ? -0.65 : isMeteor ? 0.65 : this.comboStep === 1 ? -0.25 : 0.28;
+    const tilt = isUppercut
+      ? -0.68
+      : isMeteor
+        ? 0.68
+        : this.comboStep === 1
+          ? -0.22
+          : this.comboStep === 2
+            ? 0.42
+            : this.comboStep === 3
+              ? -0.46
+              : 0.12;
+    const slashColor =
+      isCharged || isFinisher
+        ? '#fde047'
+        : this.comboStep === 3
+          ? '#38bdf8'
+          : this.data.color;
+
     match.vfx.spawnSlash(
-      this.x + this.facing * 26,
+      this.x + this.facing * (24 + this.comboStep * 2),
       hitY,
       this.facing,
-      (isFinisher ? 56 : 44) * (1 + chargeRatio * 0.38),
-      isCharged ? '#fde047' : this.data.color,
+      (isFinisher ? 64 : 42 + this.comboStep * 5) * (1 + chargeRatio * 0.36),
+      slashColor,
       tilt,
       false,
       {
         isFinisher,
         isCharged,
+        isDoubleSlash: isSpinFlurry,
         elemType: this.data.type,
         comboStep: this.comboStep,
       }
     );
-    if (isCharged) {
-      match.vfx.spawnShockwave(hitX, hitY, 72 + chargeRatio * 36, this.data.color, 5, 0.22);
-      match.vfx.spawnBurst(hitX, hitY, 10, { color: '#fde047', speedMax: 210 });
-    } else if (this.data.type === 'grass' || this.data.type === 'fire' || this.data.type === 'electric' || this.data.type === 'fighting') {
-      match.vfx.spawnBurst(hitX, hitY, isFinisher ? 7 : 3, { color: this.data.color, speedMax: 130 });
+    if (isCharged || isFinisher) {
+      match.vfx.spawnShockwave(hitX, hitY, 76 + chargeRatio * 36, this.data.color, 5, 0.24);
+      match.vfx.spawnBurst(hitX, hitY, 12, { color: '#fde047', speedMax: 230 });
+    } else if (isSpinFlurry) {
+      match.vfx.spawnBurst(hitX, hitY, 8, { color: this.data.color, speedMax: 175 });
+    } else {
+      match.vfx.spawnBurst(hitX, hitY, 4, { color: this.data.color, speedMax: 130 });
     }
 
-    // Un ataque cargado (>= 45%) rompe de inmediato la tolerancia de 3 golpes; golpes rápidos suman 1 punto
-    const poiseDamage = chargeRatio >= 0.45 ? 4 : 1;
+    // Golpes 1..3 suman 1 punto de ruptura; el 4.º golpe (Finisher) o ataque cargado (>=45%) rompe toda tolerancia
+    const poiseDamage = isFinisher || chargeRatio >= 0.45 ? 4 : 1;
 
     match.checkMeleeHitbox(this, {
       x: hitX,
       y: hitY,
-      radius: (isFinisher ? 58 : 48) * (1 + chargeRatio * 0.32),
+      radius: (isFinisher ? 62 : 48 + this.comboStep * 3) * (1 + chargeRatio * 0.3),
       damage: basePower,
       category: 'physical',
       isCloseMelee: true,
+      comboStep: this.comboStep,
       knockX,
       knockY,
-      hitstun: (isFinisher ? 0.26 : 0.12) + chargeRatio * 0.1,
+      hitstun: (isFinisher ? 0.3 : 0.15) + chargeRatio * 0.1,
       heavy: isFinisher || isCharged,
       poiseDamage,
       type: this.data.type,
@@ -1005,7 +1075,7 @@ export class Fighter {
     this.actionAnim = '';
     this.setActionAnim('shoot');
     if (audio.playPokemonCry) {
-      audio.playPokemonCry(this.data.lineId || this.data.id, chargeRatio >= 0.35 ? 'heavy' : 'light');
+      audio.playPokemonCry(this.data.id, chargeRatio >= 0.35 ? 'heavy' : 'light');
     }
 
     const id = this.data.lineId || this.data.id;
@@ -1385,7 +1455,7 @@ export class Fighter {
     this.attackAnimTimer = 0.36;
     audio.play('ultimate');
     if (audio.playPokemonCry) {
-      audio.playPokemonCry(this.data.lineId || this.data.id, 'ult');
+      audio.playPokemonCry(this.data.id, 'ult');
     }
 
     if (isMelee) {
@@ -1880,7 +1950,29 @@ export class Fighter {
           : category === 'special'
             ? '#67e8f9'
             : '#ffffff';
-    match.vfx.spawnText(this.x, this.y - this.height - 12, `${finalDmg}`, dmgColor, finalDmg >= 90 ? 1.12 : 0.94);
+
+    if (attacker && attackInfo.isCloseMelee) {
+      attacker.physComboHits = (attacker.physComboHits || 0) + 1;
+      attacker.physComboAccumDmg = (attacker.physComboAccumDmg || 0) + finalDmg;
+      attacker.physComboTimer = 2.1;
+      if (attacker.physComboHits >= 2) {
+        const isFin = attackInfo.comboStep === 4;
+        const cTag = isFin
+          ? `¡REMATE x${attacker.physComboHits}! -${finalDmg} (Σ ${attacker.physComboAccumDmg})`
+          : `COMBO x${attacker.physComboHits} -${finalDmg} (Σ ${attacker.physComboAccumDmg})`;
+        match.vfx.spawnText(
+          this.x,
+          this.y - this.height - 14,
+          cTag,
+          isFin ? '#fde047' : '#38bdf8',
+          isFin ? 1.16 : 0.98
+        );
+      } else {
+        match.vfx.spawnText(this.x, this.y - this.height - 12, `${finalDmg}`, dmgColor, finalDmg >= 90 ? 1.12 : 0.94);
+      }
+    } else {
+      match.vfx.spawnText(this.x, this.y - this.height - 12, `${finalDmg}`, dmgColor, finalDmg >= 90 ? 1.12 : 0.94);
+    }
 
     if (this.hp <= 0) {
       if (attacker) attacker.koCount = (attacker.koCount || 0) + 1;

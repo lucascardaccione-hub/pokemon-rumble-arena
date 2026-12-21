@@ -440,7 +440,7 @@ body {
 
 .preview-pixel-main {
   height: 136px;
-  width: auto;
+  width: 136px;
   object-fit: contain;
   filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.85));
 }
@@ -722,9 +722,10 @@ body {
   font-weight: 800;
 }
 
-.stage-matchup-pill img {
-  width: 28px;
-  height: 28px;
+.stage-matchup-pill img,
+.stage-matchup-pill canvas {
+  width: 34px;
+  height: 34px;
   object-fit: contain;
   image-rendering: pixelated;
 }
@@ -1618,8 +1619,8 @@ kbd {
 }
 
 .victory-pixel-img {
-  height: 128px;
-  width: auto;
+  height: 132px;
+  width: 132px;
   object-fit: contain;
 }
 

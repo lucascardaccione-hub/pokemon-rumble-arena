@@ -241,6 +241,7 @@ export class VFXManager {
       tilt,
       isFinisher: Boolean(extra.isFinisher),
       isCharged: Boolean(extra.isCharged),
+      isDoubleSlash: Boolean(extra.isDoubleSlash),
       elemType: extra.elemType || 'normal',
       comboStep: extra.comboStep || 1,
       seed: Math.random() * Math.PI * 2,
@@ -551,8 +552,15 @@ export class VFXManager {
           } else if (f.lungeStyle === 'meteor') {
             offsetY += 10 * Math.max(0, curve);
             bodyTilt += (f.facing || 1) * 0.32 * curve;
+          } else if (f.lungeStyle === 'cross') {
+            offsetY -= 7 * Math.max(0, curve);
+            bodyTilt -= (f.facing || 1) * 0.18 * curve;
+            squashY *= 1 + 0.08 * Math.max(0, curve);
+          } else if (f.lungeStyle === 'flurry') {
+            offsetY -= 5 * Math.max(0, curve);
+            squashX *= 1 + 0.14 * Math.max(0, curve);
           } else {
-            bodyTilt += (f.facing || 1) * (f.lungeStyle === 'finisher' ? 0.2 : 0.13) * curve;
+            bodyTilt += (f.facing || 1) * (f.lungeStyle === 'finisher' ? 0.22 : 0.13) * curve;
             squashX *= 1 + 0.1 * Math.max(0, curve);
           }
         }
@@ -721,7 +729,9 @@ export class VFXManager {
         ctx.rotate(bodyTilt);
       }
 
-      ctx.scale(f.facing, 1);
+      const spinScaleX =
+        f.comboSpinTimer > 0 ? Math.cos((1 - f.comboSpinTimer / 0.24) * Math.PI * 2) : 1;
+      ctx.scale(f.facing * (Math.abs(spinScaleX) < 0.22 ? Math.sign(spinScaleX || 1) * 0.22 : spinScaleX), 1);
 
       if (f.isFainted || f.reviveDownTimer > 0) {
         ctx.globalAlpha = 0.72;
@@ -939,13 +949,21 @@ export class VFXManager {
       drawCrescentBlade(r * 1.02, 14 * alpha, Math.PI * 0.48, sl.color, alpha);
       drawCrescentBlade(r * 1.03, 6.5 * alpha, Math.PI * 0.4, '#ffffff', alpha);
 
-      // Segundo tajo cruzado en remates de combo (Finisher) o golpes cargados
-      if (sl.isFinisher || sl.isCharged) {
+      // Segundo tajo en tijera (Golpe 3 Giro Doble) o Triple Tajo Dorado en Remate (Golpe 4 Finisher / Cargado)
+      if (sl.isDoubleSlash) {
         ctx.save();
-        ctx.rotate(-0.68);
-        drawCrescentBlade(r * 0.92, 13 * alpha, Math.PI * 0.46, '#fde047', alpha * 0.9);
-        drawCrescentBlade(r * 0.93, 5 * alpha, Math.PI * 0.38, '#ffffff', alpha * 0.95);
+        ctx.rotate(0.82);
+        drawCrescentBlade(r * 0.96, 12 * alpha, Math.PI * 0.46, sl.color, alpha * 0.92);
+        drawCrescentBlade(r * 0.97, 5 * alpha, Math.PI * 0.38, '#ffffff', alpha * 0.95);
         ctx.restore();
+      } else if (sl.isFinisher || sl.isCharged) {
+        for (const rotAng of [-0.72, 0.72]) {
+          ctx.save();
+          ctx.rotate(rotAng);
+          drawCrescentBlade(r * 0.95, 14 * alpha, Math.PI * 0.48, '#fde047', alpha * 0.9);
+          drawCrescentBlade(r * 0.96, 5.5 * alpha, Math.PI * 0.4, '#ffffff', alpha * 0.96);
+          ctx.restore();
+        }
       }
 
       // Líneas de velocidad cortantes acompañando el golpe

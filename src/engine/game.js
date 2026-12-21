@@ -320,6 +320,7 @@ export class RumbleGame {
     this.teamSize = Math.max(teamCounts[0], teamCounts[1], 1);
     if (this.vfx.preloadHdSprites) {
       this.vfx.preloadHdSprites(this.fighters);
+    if (audio.preloadCries) audio.preloadCries(this.fighters);
     }
     this.beginRound();
   }
@@ -375,6 +376,7 @@ export class RumbleGame {
       }
     });
     this.vfx.preloadHdSprites(this.fighters);
+    if (audio.preloadCries) audio.preloadCries(this.fighters);
 
     if (this.roundNumber === 1 && this.fighters.length > 0) {
       this.introQueue = this.fighters.map((f) => f.slot);
@@ -407,7 +409,7 @@ export class RumbleGame {
     f.setActionAnim('attack1');
     f.attackAnimTimer = 0.55;
     if (audio.playPokemonCry) {
-      audio.playPokemonCry(f.data.lineId || f.data.id, 'heavy');
+      audio.playPokemonCry(f.data.id, 'heavy');
     }
     this.vfx.spawnShockwave(f.x, f.centerY, 92, f.data.color, 5, 0.34, fromNet);
     this.vfx.spawnBurst(f.x, f.centerY, 14, { color: f.data.color, speedMax: 230 }, fromNet);
@@ -456,7 +458,7 @@ export class RumbleGame {
     if (!attacker || !defender) return;
     audio.play('ultCinematicHit');
     if (audio.playPokemonCry) {
-      audio.playPokemonCry(attacker.data.lineId || attacker.data.id, 'ult');
+      audio.playPokemonCry(attacker.data.id, 'ult');
     }
     this.activeCutscene = {
       kind: 'ultHit',

@@ -17,6 +17,141 @@ import { progression } from './engine/progression.js';
 import { RumbleGame } from './engine/game.js';
 import { RoomClient } from './net/roomClient.js';
 import { audio } from './engine/audio.js';
+import { FighterSpriteAnimator } from './render/spriteAnimator.js';
+
+// ============================================================================
+// MOTOR DE SPRITES GBA ANIMADOS EN TIEMPO REAL PARA MENÚS, SELECCIÓN Y VICTORIA
+// ============================================================================
+const uiAnimatedSprites = new Map();
+let uiSpritesRaf = null;
+let uiSpritesLastTs = performance.now();
+
+function bindAnimatedSpriteCanvas(canvas, pokeId, isShiny = false, opts = {}) {
+  if (!canvas) return;
+  const existing = uiAnimatedSprites.get(canvas);
+  const key = isShiny ? `${pokeId}_shiny` : pokeId;
+  const changed = !existing || existing.key !== key;
+
+  if (!existing) {
+    const animator = new FighterSpriteAnimator();
+    animator.loadPokemon(pokeId, isShiny);
+    uiAnimatedSprites.set(canvas, {
+      canvas,
+      animator,
+      key,
+      pokeId,
+      isShiny,
+      baseAction: opts.action || 'idle',
+      flairAction: opts.flairOnMount ? opts.flairAction || 'attack1' : null,
+      flairTimer: opts.flairOnMount ? 0.55 : 0,
+      elapsed: opts.phaseOffset ?? Math.random() * 1.4,
+      zoom: opts.zoom || 1.35,
+      glowColor: opts.glowColor || null,
+      hovered: false,
+    });
+  } else {
+    if (changed) {
+      existing.key = key;
+      existing.pokeId = pokeId;
+      existing.isShiny = isShiny;
+      existing.animator.loadPokemon(pokeId, isShiny);
+      if (opts.flairOnChange) {
+        existing.flairAction = opts.flairAction || 'attack1';
+        existing.flairTimer = 0.55;
+        existing.elapsed = 0;
+      }
+    }
+    if (opts.action) existing.baseAction = opts.action;
+    if (opts.zoom) existing.zoom = opts.zoom;
+    if (opts.glowColor !== undefined) existing.glowColor = opts.glowColor;
+  }
+
+  ensureUiSpriteLoop();
+}
+
+function triggerSpriteCanvasFlair(canvas, action = 'attack1', duration = 0.52) {
+  const item = uiAnimatedSprites.get(canvas);
+  if (!item) return;
+  item.flairAction = action;
+  item.flairTimer = duration;
+  item.elapsed = 0;
+}
+
+function ensureUiSpriteLoop() {
+  if (uiSpritesRaf) return;
+  uiSpritesLastTs = performance.now();
+
+  const tick = (ts) => {
+    const dt = Math.min(0.05, Math.max(0.001, (ts - uiSpritesLastTs) / 1000));
+    uiSpritesLastTs = ts;
+
+    // Pausar renderizado de menús durante la batalla activa salvo que el modal de Victoria esté abierto
+    const victoryOpen = document.getElementById('modalVictory') && !document.getElementById('modalVictory').classList.contains('hidden');
+    if (state.screen !== 'battle' || victoryOpen) {
+      for (const [canvas, item] of uiAnimatedSprites.entries()) {
+        if (!canvas.isConnected) {
+          uiAnimatedSprites.delete(canvas);
+          continue;
+        }
+        if (canvas.offsetWidth === 0 || canvas.offsetHeight === 0) continue;
+
+        let activeAction = item.baseAction;
+        let rate = 1.15;
+        if (item.flairTimer > 0) {
+          item.flairTimer = Math.max(0, item.flairTimer - dt);
+          activeAction = item.flairAction || 'attack1';
+          rate = 1.35;
+        } else if (item.hovered) {
+          activeAction = 'walk';
+          rate = 1.45;
+        }
+        item.elapsed += dt * rate;
+
+        const frame =
+          item.animator.getFrameRect(activeAction, item.elapsed) ||
+          item.animator.getFrameRect('idle', item.elapsed);
+        if (!frame) continue;
+
+        const ctx = canvas.getContext('2d');
+        const cw = canvas.width;
+        const ch = canvas.height;
+        ctx.clearRect(0, 0, cw, ch);
+
+        if (item.glowColor) {
+          const pulse = 0.85 + Math.sin(ts * 0.005) * 0.15;
+          const grad = ctx.createRadialGradient(cw * 0.5, ch * 0.78, 3, cw * 0.5, ch * 0.78, cw * 0.36 * pulse);
+          grad.addColorStop(0, `${item.glowColor}66`);
+          grad.addColorStop(1, `${item.glowColor}00`);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.ellipse(cw * 0.5, ch * 0.82, cw * 0.34 * pulse, ch * 0.11 * pulse, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        const drawS = Math.min(cw, ch) * item.zoom;
+        const anchorShiftY = ch * 0.85 + drawS * (frame.anchorYRatio || 0.125);
+        ctx.drawImage(
+          frame.image,
+          frame.sx,
+          frame.sy,
+          frame.sw,
+          frame.sh,
+          (cw - drawS) * 0.5,
+          anchorShiftY - drawS,
+          drawS,
+          drawS
+        );
+        ctx.restore();
+      }
+    }
+
+    uiSpritesRaf = requestAnimationFrame(tick);
+  };
+
+  uiSpritesRaf = requestAnimationFrame(tick);
+}
 
 function pickRandomCpuRival(excludeLineId, playerStage = 0) {
   const maxAllowed = Math.min(2, playerStage + 1);
@@ -141,8 +276,21 @@ const game = new RumbleGame(
 );
 
 function showVictoryModal(result) {
-  const winnerId = result.winnerFighter.data.id;
-  document.getElementById('victorySpriteImg').src = getGbaIdleUrl(winnerId, result.winnerFighter.isShiny);
+  const winnerData = result.winnerFighter.data;
+  bindAnimatedSpriteCanvas(
+    document.getElementById('victorySpriteImg'),
+    winnerData.id,
+    Boolean(result.winnerFighter.isShiny),
+    {
+      action: 'idle',
+      flairOnMount: true,
+      flairOnChange: true,
+      flairAction: 'attack2',
+      zoom: 1.38,
+      glowColor: winnerData.color || '#fde047',
+    }
+  );
+  triggerSpriteCanvasFlair(document.getElementById('victorySpriteImg'), 'attack2', 0.75);
 
   const tagEl = document.getElementById('victoryTag');
   const titleEl = document.getElementById('victoryTitle');
@@ -273,14 +421,19 @@ function buildHeroShowcase() {
 
   ordered.forEach((line, idx) => {
     const activeForm = progression.getCurrentForm(line.lineId);
-    const img = document.createElement('img');
-    img.src = getGbaIdleUrl(activeForm.id);
-    img.alt = activeForm.name;
-    img.className = `hero-sprite-item ${idx >= 5 ? 'flip-right' : ''}`;
-    img.title = progression.isUnlocked(line.lineId)
+    const cv = document.createElement('canvas');
+    cv.width = 96;
+    cv.height = 96;
+    cv.className = `hero-sprite-item ${idx >= 5 ? 'flip-right' : ''}`;
+    cv.title = progression.isUnlocked(line.lineId)
       ? `${activeForm.name} (Desbloqueado)`
       : `${activeForm.name} (Desbloqueo diario)`;
-    wrap.appendChild(img);
+    wrap.appendChild(cv);
+    bindAnimatedSpriteCanvas(cv, activeForm.id, false, {
+      action: idx % 3 === 0 ? 'walk' : 'idle',
+      zoom: 1.34,
+      phaseOffset: idx * 0.35,
+    });
   });
 }
 
@@ -327,11 +480,23 @@ function buildRosterGrid() {
     card.className = 'poke-card';
     card.dataset.id = line.lineId;
 
-    const thumb = document.createElement('img');
-    thumb.src = getGbaPortraitUrl(form.id);
-    thumb.alt = form.name;
+    const thumb = document.createElement('canvas');
+    thumb.width = 96;
+    thumb.height = 96;
     thumb.className = 'poke-card-thumb';
     thumb.id = `thumb-${line.lineId}`;
+    bindAnimatedSpriteCanvas(thumb, form.id, false, { action: 'idle', zoom: 1.34 });
+
+    card.addEventListener('mouseenter', () => {
+      const sp = uiAnimatedSprites.get(thumb);
+      if (sp && progression.isUnlocked(line.lineId)) {
+        sp.hovered = true;
+      }
+    });
+    card.addEventListener('mouseleave', () => {
+      const sp = uiAnimatedSprites.get(thumb);
+      if (sp) sp.hovered = false;
+    });
 
     const meta = document.createElement('div');
     meta.className = 'poke-card-meta';
@@ -672,12 +837,20 @@ function openStageSelectScreen() {
   const bar = document.getElementById('stageMatchupBar');
   if (bar) {
     bar.innerHTML = `
-      <img src="${getGbaPortraitUrl(p1Form.id, state.p1Shiny)}" alt="${p1Form.name}" />
+      <canvas id="matchupSpriteP1" width="64" height="64"></canvas>
       <span>${p1Form.name}</span>
       <strong>VS</strong>
       <span>${p2Form.name}</span>
-      <img src="${getGbaPortraitUrl(p2Form.id, state.p2Shiny)}" alt="${p2Form.name}" />
+      <canvas id="matchupSpriteP2" width="64" height="64" class="flip-right"></canvas>
     `;
+    bindAnimatedSpriteCanvas(document.getElementById('matchupSpriteP1'), p1Form.id, state.p1Shiny, {
+      action: 'walk',
+      zoom: 1.36,
+    });
+    bindAnimatedSpriteCanvas(document.getElementById('matchupSpriteP2'), p2Form.id, state.p2Shiny, {
+      action: 'walk',
+      zoom: 1.36,
+    });
   }
   showScreen('stage');
   renderStagePreview();
@@ -826,7 +999,12 @@ function refreshSelectionUI() {
     card.classList.toggle('sel-p2', isP2);
 
     const thumbEl = document.getElementById(`thumb-${lineId}`);
-    if (thumbEl) thumbEl.src = getGbaPortraitUrl(form.id);
+    if (thumbEl) {
+      bindAnimatedSpriteCanvas(thumbEl, form.id, isP1 ? state.p1Shiny : isP2 ? state.p2Shiny : false, {
+        action: unlocked && (isP1 || isP2) ? 'walk' : 'idle',
+        zoom: 1.34,
+      });
+    }
 
     const lockPillTxt = remToday > 0 ? '🔒 Juega' : `🔒 +${daysLeft}d`;
     const metaWrap = document.getElementById(`meta-${lineId}`);
@@ -858,8 +1036,27 @@ function refreshSelectionUI() {
     }
   }
 
-  document.getElementById('previewSpriteP1').src = getGbaIdleUrl(p1Form.id, state.p1Shiny);
-  document.getElementById('previewSpriteP2').src = getGbaIdleUrl(p2Form.id, isArcade ? true : state.p2Shiny);
+  bindAnimatedSpriteCanvas(document.getElementById('previewSpriteP1'), p1Form.id, state.p1Shiny, {
+    action: 'idle',
+    flairOnMount: true,
+    flairOnChange: true,
+    flairAction: 'attack1',
+    zoom: 1.38,
+    glowColor: p1Form.color,
+  });
+  bindAnimatedSpriteCanvas(
+    document.getElementById('previewSpriteP2'),
+    p2Form.id,
+    isArcade ? true : state.p2Shiny,
+    {
+      action: 'idle',
+      flairOnMount: true,
+      flairOnChange: true,
+      flairAction: 'attack1',
+      zoom: 1.38,
+      glowColor: p2Form.color,
+    }
+  );
 
   renderFighterInfoPanel('previewInfoP1', state.p1Id, 'p1', state.p1Shiny, true);
   renderFighterInfoPanel('previewInfoP2', p2Form.id, isPvp ? 'p2' : 'p1', isArcade ? true : state.p2Shiny, isPvp);
