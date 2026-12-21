@@ -37,6 +37,10 @@ function makePmd(key, dexNum) {
   return { key, dexNum, dexPath, shinyPath: `${dexPath}/0000/0001` };
 }
 
+function makeFormPmd(key, dexPath, shinyPath, pokeApiId) {
+  return { key, dexNum: pokeApiId, dexPath, shinyPath };
+}
+
 const POKEMON_PMD = [
   // 1. Línea Bulbasaur
   makePmd('bulbasaur', 1),
@@ -108,6 +112,18 @@ const POKEMON_PMD = [
   makePmd('groudon', 383),
   makePmd('rayquaza', 384),
   makePmd('rotom', 479),
+  // Sprites GBA reales de Mega Evoluciones, Primigenios y Gigamax disponibles en PMDCollab
+  makeFormPmd('charizard_mega', '0006/0001', '0006/0001/0001', 10034),
+  makeFormPmd('charizard_gmax', '0006/0003', '0006/0003/0001', 10196),
+  makeFormPmd('alakazam_mega', '0065/0001', '0065/0001/0001', 10037),
+  makeFormPmd('gengar_mega', '0094/0001', '0094/0001/0001', 10038),
+  makeFormPmd('mewtwo_mega', '0150/0002', '0150/0002/0001', 10044),
+  makeFormPmd('sceptile_mega', '0254/0001', '0254/0001/0001', 10065),
+  makeFormPmd('gardevoir_mega', '0282/0001', '0282/0001/0001', 10051),
+  makeFormPmd('kyogre_primal', '0382/0001', '0382/0001/0001', 10077),
+  makeFormPmd('groudon_primal', '0383/0001', '0383/0001/0001', 10078),
+  makeFormPmd('rayquaza_mega', '0384/0001', '0384/0001/0001', 10079),
+  makeFormPmd('lucario_mega', '0448/0001', '0448/0001/0001', 10059),
 ];
 
 function downloadBuffer(url, redirects = 3) {

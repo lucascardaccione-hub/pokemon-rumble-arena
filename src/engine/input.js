@@ -3,8 +3,13 @@
 // - Soporte completo de Joystick USB/Bluetooth (Xbox, PlayStation, Switch, genéricos)
 // - Mapeo libre botón por botón y eje/stick por acción tanto en Teclado como en Joystick (J1 y J2).
 
-const STORAGE_KEY = 'pokemon_rumble_controls_v7';
-const LEGACY_STORAGE_KEYS = ['pokemon_rumble_controls_v6', 'pokemon_rumble_controls_v5', 'pokemon_rumble_controls_v4'];
+const STORAGE_KEY = 'pokemon_rumble_controls_v8';
+const LEGACY_STORAGE_KEYS = [
+  'pokemon_rumble_controls_v7',
+  'pokemon_rumble_controls_v6',
+  'pokemon_rumble_controls_v5',
+  'pokemon_rumble_controls_v4',
+];
 
 export const PRESET_ARROWS = {
   up: 'ArrowUp',
@@ -13,8 +18,10 @@ export const PRESET_ARROWS = {
   right: 'ArrowRight',
   physical: 'KeyX',
   special: 'KeyZ',
+  signature: 'KeyA',
   grab: 'KeyC',
   guard: 'KeyV',
+  transform: 'KeyS',
   ultimate: 'Space',
 };
 
@@ -25,8 +32,10 @@ export const PRESET_WASD = {
   right: 'KeyD',
   physical: 'KeyC',
   special: 'KeyF',
+  signature: 'KeyG',
   grab: 'KeyB',
   guard: 'KeyV',
+  transform: 'KeyR',
   ultimate: 'KeyN',
 };
 
@@ -37,8 +46,10 @@ export const DEFAULT_P2 = {
   right: 'KeyL',
   physical: 'KeyU',
   special: 'KeyO',
+  signature: 'KeyY',
   guard: 'KeyP',
   grab: 'KeyH',
+  transform: 'KeyT',
   ultimate: 'Enter',
 };
 
@@ -49,8 +60,10 @@ export const DEFAULT_GAMEPAD = {
   right: { type: 'button', index: 15 }, // D-Pad →
   physical: { type: 'button', index: 2 }, // X / □
   special: { type: 'button', index: 1 }, // B / ○
+  signature: { type: 'button', index: 6 }, // LT / L2 (Habilidad Característica 30s)
   guard: { type: 'button', index: 4 }, // LB / L1
   grab: { type: 'button', index: 3 }, // Y / △
+  transform: { type: 'button', index: 10 }, // L3 (Mega / Gigamax / Dinamax)
   ultimate: { type: 'button', index: 5 }, // RB / R1
 };
 
@@ -61,8 +74,10 @@ export const ACTION_LABELS = [
   { action: 'right', label: 'Derecha (2x = Dash)' },
   { action: 'physical', label: 'Físico (Mantener = Cargar)' },
   { action: 'special', label: 'Especial (Mantener = Cargar)' },
+  { action: 'signature', label: 'Habilidad Característica (30s CD)' },
   { action: 'guard', label: 'Cubrirse (Escudo)' },
   { action: 'grab', label: 'Agarrar y Revolear (Mantener)' },
+  { action: 'transform', label: 'Mega / Gigamax / Dinamax' },
   { action: 'ultimate', label: 'Ultimate (a 1/4 HP)' },
 ];
 
@@ -164,8 +179,8 @@ export class InputManager {
     this.gamepadListeners = new Set();
 
     this.buffers = [
-      { jump: 0, physical: 0, special: 0, grab: 0, ultimate: 0, dashDir: 0, dashBuffer: 0 },
-      { jump: 0, physical: 0, special: 0, grab: 0, ultimate: 0, dashDir: 0, dashBuffer: 0 },
+      { jump: 0, physical: 0, special: 0, signature: 0, grab: 0, transform: 0, ultimate: 0, dashDir: 0, dashBuffer: 0 },
+      { jump: 0, physical: 0, special: 0, signature: 0, grab: 0, transform: 0, ultimate: 0, dashDir: 0, dashBuffer: 0 },
     ];
     this.lastTapTime = [
       { left: -1, right: -1 },
@@ -180,8 +195,10 @@ export class InputManager {
 
     window.addEventListener('keydown', (e) => {
       if (this.isListeningForRemap) return;
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
 
-      if (this.isBoundCode(e.code) && document.activeElement?.tagName !== 'SELECT') {
+      if (this.isBoundCode(e.code) && activeTag !== 'SELECT') {
         e.preventDefault();
       }
 
@@ -268,11 +285,33 @@ export class InputManager {
             p1Merged.physical = 'KeyX';
             p1Merged.grab = 'KeyC';
             p1Merged.guard = 'KeyV';
+            p1Merged.signature = 'KeyA';
+            p1Merged.transform = 'KeyS';
           } else if (preset === 'wasd') {
             p1Merged.special = 'KeyF';
             p1Merged.grab = 'KeyB';
             p1Merged.guard = 'KeyV';
+            p1Merged.signature = 'KeyG';
+            p1Merged.transform = 'KeyR';
           }
+        }
+        const coreUsed = new Set([
+          p1Merged.up,
+          p1Merged.down,
+          p1Merged.left,
+          p1Merged.right,
+          p1Merged.physical,
+          p1Merged.special,
+          p1Merged.grab,
+          p1Merged.guard,
+          p1Merged.ultimate,
+        ]);
+        if (!p1Merged.signature || coreUsed.has(p1Merged.signature)) {
+          p1Merged.signature = coreUsed.has('KeyA') ? 'KeyG' : 'KeyA';
+        }
+        coreUsed.add(p1Merged.signature);
+        if (!p1Merged.transform || coreUsed.has(p1Merged.transform)) {
+          p1Merged.transform = coreUsed.has('KeyS') ? 'KeyR' : 'KeyS';
         }
         return {
           preset,
@@ -480,7 +519,9 @@ export class InputManager {
       if (code === cfg.up) buf.jump = 0.14;
       if (code === cfg.physical) buf.physical = 0.15;
       if (code === cfg.special) buf.special = 0.15;
+      if (code === cfg.signature) buf.signature = 0.18;
       if (code === cfg.grab) buf.grab = 0.16;
+      if (code === cfg.transform) buf.transform = 0.2;
       if (code === cfg.ultimate) buf.ultimate = 0.18;
 
       if (code === cfg.left) {
@@ -508,7 +549,9 @@ export class InputManager {
       if (buf.jump > 0) buf.jump = Math.max(0, buf.jump - dt);
       if (buf.physical > 0) buf.physical = Math.max(0, buf.physical - dt);
       if (buf.special > 0) buf.special = Math.max(0, buf.special - dt);
+      if (buf.signature > 0) buf.signature = Math.max(0, buf.signature - dt);
       if (buf.grab > 0) buf.grab = Math.max(0, buf.grab - dt);
+      if (buf.transform > 0) buf.transform = Math.max(0, buf.transform - dt);
       if (buf.ultimate > 0) buf.ultimate = Math.max(0, buf.ultimate - dt);
       if (buf.dashBuffer > 0) buf.dashBuffer = Math.max(0, buf.dashBuffer - dt);
     }
@@ -534,7 +577,9 @@ export class InputManager {
         if (action === 'up') buf.jump = 0.14;
         if (action === 'physical') buf.physical = 0.15;
         if (action === 'special') buf.special = 0.15;
+        if (action === 'signature') buf.signature = 0.18;
         if (action === 'grab') buf.grab = 0.16;
+        if (action === 'transform') buf.transform = 0.2;
         if (action === 'ultimate') buf.ultimate = 0.18;
         if (action === 'left') {
           if (now - taps.left < 0.25) {
@@ -610,7 +655,9 @@ export class InputManager {
       jumpBuffered: buf.jump > 0,
       physicalBuffered: buf.physical > 0,
       specialBuffered: buf.special > 0,
+      signatureBuffered: buf.signature > 0,
       grabBuffered: buf.grab > 0,
+      transformBuffered: buf.transform > 0,
       ultimateBuffered: buf.ultimate > 0,
       dashDir: buf.dashBuffer > 0 ? buf.dashDir : 0,
       consume: (actionName) => this.consumeBuffer(playerIndex, actionName),
@@ -639,12 +686,14 @@ export class InputManager {
       const gpUp =
         this.evalGamepadBinding(gp, gpCfg.up, 0.52) ||
         (isDefaultUp && (Boolean(gp.buttons[12]?.pressed) || axY < -0.58));
-      const gpGuard =
-        this.evalGamepadBinding(gp, gpCfg.guard, 0.45) ||
-        (isDefaultGuard && Boolean(gp.buttons[6]?.pressed || (gp.buttons[6]?.value || 0) > 0.5));
+      const gpGuard = this.evalGamepadBinding(gp, gpCfg.guard, 0.45);
       const gpPhysical = this.evalGamepadBinding(gp, gpCfg.physical, 0.45);
       const gpSpecial = this.evalGamepadBinding(gp, gpCfg.special, 0.45);
+      const gpSignature = this.evalGamepadBinding(gp, gpCfg.signature, 0.45);
       const gpGrab = this.evalGamepadBinding(gp, gpCfg.grab, 0.45);
+      const gpTransform =
+        this.evalGamepadBinding(gp, gpCfg.transform, 0.45) ||
+        (sameGamepadBinding(gpCfg.transform, DEFAULT_GAMEPAD.transform) && Boolean(gp.buttons[8]?.pressed));
       const gpUltimate =
         this.evalGamepadBinding(gp, gpCfg.ultimate, 0.45) ||
         (isDefaultUlt && Boolean(gp.buttons[7]?.pressed || (gp.buttons[7]?.value || 0) > 0.5));
@@ -674,9 +723,17 @@ export class InputManager {
         buf.special = 0.15;
         out.specialBuffered = true;
       }
+      if (gpSignature && !prev.signature) {
+        buf.signature = 0.18;
+        out.signatureBuffered = true;
+      }
       if (gpGrab && !prev.grab) {
         buf.grab = 0.16;
         out.grabBuffered = true;
+      }
+      if (gpTransform && !prev.transform) {
+        buf.transform = 0.2;
+        out.transformBuffered = true;
       }
       if (gpUltimate && !prev.ultimate) {
         buf.ultimate = 0.18;
@@ -722,7 +779,9 @@ export class InputManager {
       prev.down = gpDown;
       prev.physical = gpPhysical;
       prev.special = gpSpecial;
+      prev.signature = gpSignature;
       prev.grab = gpGrab;
+      prev.transform = gpTransform;
       prev.ultimate = gpUltimate;
       prev.dashLeft = dashLeftTrigger;
       prev.dashRight = dashRightTrigger;

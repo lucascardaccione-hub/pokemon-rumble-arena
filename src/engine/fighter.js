@@ -6,8 +6,9 @@
 import { getTypeMultiplier } from '../data/pokemon.js';
 import { isFighterImmuneToStage } from '../data/stages.js';
 import {
-  MEGA_CAPABLE_LINES,
-  GIGAMAX_CAPABLE_LINES,
+  SIGNATURE_COOLDOWN_SECONDS,
+  resolveTransformationForForm,
+  getSignatureSkillForPokemon,
   getElementMeta,
   getAltSkinMeta,
 } from '../data/movesCatalog.js';
@@ -86,8 +87,16 @@ export class Fighter {
             : isBoss
               ? 1.18
               : 1.0;
-    this.transformedMode = null; // null | 'mega' | 'gigamax'
+    this.signatureSkill = getSignatureSkillForPokemon(this.data);
+    this.signatureCooldown = 0;
+    this.paralyzeTimer = 0;
+    this.paralyzeStyle = 'electric';
+
+    this.transformedMode = null; // null | 'mega' | 'primal' | 'gigamax' | 'dynamax'
+    this.transformSpec = null;
+    this.transformReady = false;
     this.transformTriggered = false;
+    this.activeSpriteId = pokemonData.id;
     this.visualScaleMult = this.baseVisualScale;
 
     this.width = pokemonData.width;
@@ -108,11 +117,13 @@ export class Fighter {
 
   get name() {
     const baseName = this.data.isDelta ? `δ ${this.data.name}` : this.data.name;
-    if (this.transformedMode === 'mega') return `Mega ${baseName}`;
-    if (this.transformedMode === 'gigamax') {
-      const isGiga = GIGAMAX_CAPABLE_LINES.has(this.data.lineId || this.data.id);
-      return `${isGiga ? 'Gigamax' : 'Dinamax'} ${baseName}`;
+    if (this.transformedMode && this.transformSpec?.title) {
+      return this.data.isDelta ? `δ ${this.transformSpec.title}` : this.transformSpec.title;
     }
+    if (this.transformedMode === 'mega') return `Mega ${baseName}`;
+    if (this.transformedMode === 'primal') return `${baseName} Primigenio`;
+    if (this.transformedMode === 'gigamax') return `${baseName} Gigamax`;
+    if (this.transformedMode === 'dynamax') return `${baseName} Dinamax`;
     return baseName;
   }
 
@@ -139,8 +150,15 @@ export class Fighter {
     this.ultimateUsed = false;
     this.passiveActive = false;
     this.transformedMode = null;
+    this.transformSpec = null;
+    this.transformReady = false;
     this.transformTriggered = false;
+    this.activeSpriteId = this.data.id;
     this.visualScaleMult = this.baseVisualScale || 1.0;
+
+    this.signatureCooldown = 0;
+    this.paralyzeTimer = 0;
+    this.paralyzeStyle = 'electric';
 
     this.isFainted = false;
     this.soulSpawned = false;
@@ -318,44 +336,63 @@ export class Fighter {
       }
     }
 
-    // Mega Evolución o Dinamax/Gigamax: se activa en el 2.º round (o superior) al bajar a 50% de vida
+    // Desbloqueo del botón de Transformación (Mega / Primigenio / Gigamax / Dinamax):
+    // Se habilita en Round 2+ (o desde Round 1 si el combate es a 1 sola ronda / Modo Run) al bajar a <= 50% HP,
+    // respetando estrictamente la forma exacta (ej. Riolu NO tiene Mega, solo Lucario tiene Mega Lucario).
     if (
       match &&
       match.phase === 'fight' &&
-      match.roundNumber >= 2 &&
+      (match.roundNumber >= 2 || (match.roundsToWin || 2) <= 1) &&
       !this.transformedMode &&
       !this.transformTriggered &&
+      !this.transformReady &&
       this.hp > 0 &&
-      this.hp <= this.maxHp * 0.5 &&
-      !match.activeCutscene
+      this.hp <= this.maxHp * 0.5
     ) {
-      const cs = match.combatSettings || {};
-      const lineId = this.data.lineId || this.data.id;
-      const canMega = cs.enableMega !== false && MEGA_CAPABLE_LINES.has(lineId);
-      const canDyna = cs.enableDynamax !== false;
-      let chosenKind = null;
-      if (cs.transformPref === 'gigamax' && canDyna) {
-        chosenKind = 'gigamax';
-      } else if (cs.transformPref === 'mega' && canMega) {
-        chosenKind = 'mega';
-      } else if (canMega) {
-        chosenKind = 'mega';
-      } else if (canDyna) {
-        chosenKind = 'gigamax';
-      }
-
-      if (chosenKind) {
-        this.transformTriggered = true;
-        this.transformedMode = chosenKind;
-        this.visualScaleMult = Math.max(this.baseVisualScale || 1, chosenKind === 'gigamax' ? 1.52 : 1.2);
-        this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * 0.08));
-        this.poiseHits = 0;
-        this.invulnTimer = Math.max(this.invulnTimer, 0.5);
-        if (match.triggerTransformationCutscene) {
-          match.triggerTransformationCutscene(this, chosenKind);
-        }
+      const spec = resolveTransformationForForm(this.data, match.combatSettings || {});
+      if (spec) {
+        this.transformSpec = spec;
+        this.transformReady = true;
       }
     }
+  }
+
+  tryPerformTransformation(match) {
+    if (
+      !match ||
+      match.phase !== 'fight' ||
+      !this.transformReady ||
+      this.transformedMode ||
+      this.transformTriggered ||
+      this.hp <= 0 ||
+      this.isFainted ||
+      match.activeCutscene
+    ) {
+      return false;
+    }
+    const spec = this.transformSpec || resolveTransformationForForm(this.data, match.combatSettings || {});
+    if (!spec) {
+      this.transformReady = false;
+      return false;
+    }
+
+    this.releaseAllGrabs();
+    this.transformReady = false;
+    this.transformTriggered = true;
+    this.transformedMode = spec.kind; // 'mega' | 'primal' | 'gigamax' | 'dynamax'
+    this.transformSpec = spec;
+    this.activeSpriteId = spec.spriteId || this.data.id;
+    this.visualScaleMult = Math.max(this.baseVisualScale || 1, spec.scale || 1.2);
+    this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * 0.1));
+    this.poiseHits = 0;
+    this.paralyzeTimer = 0;
+    this.invulnTimer = Math.max(this.invulnTimer, 0.55);
+    this.syncUltimateBar();
+
+    if (match.triggerTransformationCutscene) {
+      match.triggerTransformationCutscene(this, spec.kind, spec);
+    }
+    return true;
   }
 
   getDamageMultiplier() {
@@ -364,8 +401,8 @@ export class Fighter {
     else if (this.raidPlayers === 3) mult *= 1.25;
     else if (this.raidPlayers === 2) mult *= 1.14;
     else if (this.isBoss) mult *= 1.08 * (this.bossPowerScale || 1.0);
-    if (this.transformedMode === 'mega') mult *= 1.2;
-    else if (this.transformedMode === 'gigamax') mult *= 1.24;
+    if (this.transformedMode === 'mega' || this.transformedMode === 'primal') mult *= 1.22;
+    else if (this.transformedMode === 'gigamax' || this.transformedMode === 'dynamax') mult *= 1.24;
     if (this.attackBuffTimer > 0) mult *= 1.25;
     if (this.passiveActive) {
       const kind = this.data.passive?.kind;
@@ -381,7 +418,7 @@ export class Fighter {
 
   getSpeedMultiplier() {
     let mult = 1.0;
-    if (this.transformedMode === 'mega') mult *= 1.12;
+    if (this.transformedMode === 'mega' || this.transformedMode === 'primal') mult *= 1.12;
     const ignoreSlow = this.passiveActive && this.data.passive?.kind === 'guts';
     if (this.slowTimer > 0 && !ignoreSlow) mult *= 0.76;
     if (this.pushResistance > 0) mult *= 0.55;
@@ -509,6 +546,7 @@ export class Fighter {
 
     if (this.physicalCooldown > 0) this.physicalCooldown = Math.max(0, this.physicalCooldown - dt);
     if (this.specialCooldown > 0) this.specialCooldown = Math.max(0, this.specialCooldown - dt);
+    if (this.signatureCooldown > 0) this.signatureCooldown = Math.max(0, this.signatureCooldown - dt);
     if (this.grabCooldown > 0) this.grabCooldown = Math.max(0, this.grabCooldown - dt);
     if (this.dashTimer > 0) this.dashTimer = Math.max(0, this.dashTimer - dt);
     if (this.dropThroughTimer > 0) this.dropThroughTimer = Math.max(0, this.dropThroughTimer - dt);
@@ -611,6 +649,22 @@ export class Fighter {
         this.prevGrabDown = Boolean(input.grabDown);
         return;
       }
+    }
+
+    if (this.paralyzeTimer > 0) {
+      this.releaseAllGrabs();
+      this.paralyzeTimer = Math.max(0, this.paralyzeTimer - dt);
+      this.chargeKind = null;
+      this.chargeTime = 0;
+      this.chargeRatio = 0;
+      this.dashTimer = 0;
+      this.crouching = false;
+      this.guarding = false;
+      this.vx *= Math.pow(0.02, dt);
+      this.applyPhysics(dt, match);
+      this.state = 'hurt';
+      this.setActionAnim('hurt');
+      return;
     }
 
     if (this.hitstunTimer > 0) {
@@ -733,10 +787,25 @@ export class Fighter {
       this.justGuardWindow = 0;
     }
 
+    // 1b. Botón de Transformación (Mega Evolución / Primigenio / Gigamax / Dinamax) cuando está disponible
+    if (input.transformBuffered && this.transformReady && !this.transformedMode) {
+      input.consume('transform');
+      if (this.tryPerformTransformation(match)) {
+        return;
+      }
+    }
+
     // 2. Ultimate (disponible a 1/4 de vida)
     if (input.ultimateBuffered && this.ultimateUnlocked && !this.ultimateUsed) {
       input.consume('ultimate');
       this.performUltimate(match);
+      return;
+    }
+
+    // 2b. Habilidad Característica única de cada Pokémon (Cooldown de 30 segundos)
+    if (input.signatureBuffered && this.signatureCooldown <= 0 && this.attackAnimTimer <= 0) {
+      input.consume('signature');
+      this.performSignatureSkill(match);
       return;
     }
 
@@ -1013,6 +1082,281 @@ export class Fighter {
       this.koCount = (this.koCount || 0) + 1;
       target.triggerFaint(match);
     }
+  }
+
+  performSignatureSkill(match) {
+    const skill = this.signatureSkill || getSignatureSkillForPokemon(this.data);
+    this.signatureCooldown = SIGNATURE_COOLDOWN_SECONDS;
+    const rival = match.getOpponent ? match.getOpponent(this) : null;
+    if (rival) {
+      this.facing = rival.x >= this.x ? 1 : -1;
+    }
+    const dir = this.facing || 1;
+    const elemType = this.data.isDelta ? this.data.type : skill.type || this.data.type;
+    const meta = getElementMeta(elemType);
+    const cat = this.data.baseStats.spa > this.data.baseStats.atk + 10 ? 'special' : 'physical';
+
+    if (audio.playPokemonCry) {
+      audio.playPokemonCry(this.data.id, 'heavy');
+    }
+    audio.play(meta.sfx || 'aura');
+
+    const clampArenaX = (xVal) =>
+      Math.max(match.stage.wallLeft + 34, Math.min(match.stage.wallRight - 34, xVal));
+
+    const bh = skill.behavior;
+
+    if (bh === 'teleport_strike' || bh === 'ninja_ambush' || bh === 'shadow_sneak' || bh === 'dig_ambush') {
+      // Abra/Alakazam (Teletransporte al rival + golpe), Greninja (Sustituto espalda), Gengar (Sombra Vil), Garchomp (Excavar)
+      match.vfx.spawnShockwave(this.x, this.centerY, 72, meta.color, 5, 0.24);
+      match.vfx.spawnBurst(this.x, this.centerY, 14, { color: meta.color, speedMax: 240 });
+
+      if (rival) {
+        const behindOffset = bh === 'dig_ambush' || bh === 'shadow_sneak' ? -rival.facing * 26 : -rival.facing * 42;
+        let destX = clampArenaX(rival.x + behindOffset);
+        if (Math.abs(destX - rival.x) < 18) {
+          destX = clampArenaX(rival.x - behindOffset);
+        }
+        this.x = destX;
+        this.y = bh === 'dig_ambush' ? rival.y : Math.min(match.stage.groundY, rival.y);
+        this.facing = rival.x >= this.x ? 1 : -1;
+      } else {
+        this.x = clampArenaX(this.x + dir * 220);
+      }
+
+      this.vx = this.facing * 90;
+      this.vy = bh === 'dig_ambush' ? -240 : -60;
+      if (bh === 'dig_ambush') this.onGround = false;
+      this.invulnTimer = Math.max(this.invulnTimer, 0.28);
+      this.attackAnimTimer = 0.34;
+      this.state = 'attack2';
+      this.actionAnim = '';
+      this.setActionAnim('attack2');
+      this.lungeMax = 0.3;
+      this.lungeTimer = 0.3;
+      this.lungeStyle = 'finisher';
+
+      match.vfx.spawnShockwave(this.x, this.centerY, 88, '#fde047', 6, 0.28);
+      match.vfx.spawnSlash(this.x + this.facing * 24, this.centerY, this.facing, 68, meta.color, -0.22, false, {
+        isFinisher: true,
+        elemType,
+      });
+
+      const hitOk = match.checkMeleeHitbox(this, {
+        x: this.x + this.facing * 32,
+        y: this.centerY,
+        radius: 74,
+        damage: skill.power,
+        category: cat,
+        isCloseMelee: true,
+        knockX: this.facing * (skill.paralyze ? 90 : 390),
+        knockY: skill.paralyze ? -70 : -260,
+        hitstun: 0.32,
+        heavy: true,
+        poiseDamage: 4,
+        guardBreak: true,
+        paralyze: skill.paralyze || 0,
+        paralyzeStyle: skill.paralyzeStyle || 'psychic',
+        type: elemType,
+      });
+      if (hitOk && skill.drain) {
+        this.hp = Math.min(this.maxHp, this.hp + skill.drain);
+      }
+      return;
+    }
+
+    if (bh === 'vine_snare' || bh === 'leech_seed') {
+      // Bulbasaur/Ivysaur/Venusaur: Látigos / Enredaderas extendidas que atrapan y PARALIZAN al rival (o Drenadoras de Sceptile)
+      this.attackAnimTimer = 0.34;
+      this.state = 'shoot';
+      this.actionAnim = '';
+      this.setActionAnim('shoot');
+      const ox = this.x + dir * (this.width * 0.6);
+      const oy = this.centerY - 4;
+      const maxReach = 340;
+
+      let target = null;
+      if (rival) {
+        const dx = (rival.x - this.x) * dir;
+        const dy = Math.abs(rival.centerY - oy);
+        if (dx >= -20 && dx <= maxReach && dy <= 105) {
+          target = rival;
+        }
+      }
+
+      const endX = target ? target.x : clampArenaX(ox + dir * 285);
+      const endY = target ? target.centerY : oy;
+      if (match.vfx.spawnVineLash) {
+        match.vfx.spawnVineLash(ox, oy, endX, endY, meta.color);
+      } else {
+        match.vfx.spawnBeam(ox, oy, endX, endY, 18, '#22c55e', '#bbf7d0', 0.38);
+      }
+
+      if (target) {
+        const hitOk = match.applyAttackHit(this, target, {
+          damage: skill.power,
+          category: 'special',
+          knockX: dir * 45,
+          knockY: -35,
+          hitstun: 0.25,
+          heavy: true,
+          poiseDamage: 4,
+          guardBreak: true,
+          paralyze: skill.paralyze || 0,
+          paralyzeStyle: skill.paralyzeStyle || 'vines',
+          slow: skill.slow || 0,
+          type: elemType,
+        });
+        if (hitOk && skill.drain) {
+          this.hp = Math.min(this.maxHp, this.hp + skill.drain);
+        }
+      }
+      return;
+    }
+
+    if (
+      bh === 'bullet_punch' ||
+      bh === 'flame_charge' ||
+      bh === 'aqua_jet' ||
+      bh === 'extreme_speed' ||
+      bh === 'x_dash_buff' ||
+      bh === 'blaze_dive'
+    ) {
+      // Riolu/Lucario (Puño Bala), Charizard (Torbellino Ígneo), Blastoise (Acua Jet), Dragonite/Rayquaza (Velocidad Extrema), Scizor, Blaziken
+      const maxDash = bh === 'bullet_punch' || bh === 'extreme_speed' ? 275 : 235;
+      let travel = maxDash;
+      if (rival) {
+        const dx = (rival.x - this.x) * dir;
+        if (dx > 0 && dx < maxDash + 34) {
+          travel = Math.max(24, dx - 30);
+        }
+      }
+
+      const startX = this.x;
+      const startY = this.centerY;
+      this.x = clampArenaX(this.x + dir * travel);
+      this.vx = dir * (bh === 'aqua_jet' ? 260 : 180);
+      if (bh === 'blaze_dive') {
+        this.vy = -210;
+        this.onGround = false;
+      }
+      this.invulnTimer = Math.max(this.invulnTimer, bh === 'aqua_jet' ? 0.42 : 0.26);
+      if (skill.atkBuff) {
+        this.attackBuffTimer = Math.max(this.attackBuffTimer, skill.atkBuff);
+      }
+
+      this.attackAnimTimer = 0.34;
+      this.state = 'attack2';
+      this.actionAnim = '';
+      this.setActionAnim('attack2');
+      this.lungeMax = 0.3;
+      this.lungeTimer = 0.3;
+      this.lungeStyle = 'finisher';
+
+      match.vfx.spawnBeam(startX, startY, this.x, this.centerY, 26, meta.color, '#ffffff', 0.26);
+      match.vfx.spawnSlash(this.x + dir * 26, this.centerY, dir, 72, meta.color, bh === 'x_dash_buff' ? 0.38 : 0.08, false, {
+        isFinisher: true,
+        isDoubleSlash: bh === 'x_dash_buff' || bh === 'bullet_punch',
+        elemType,
+      });
+      match.vfx.spawnShockwave(this.x + dir * 24, this.centerY, 85, meta.color, 5, 0.26);
+
+      match.checkMeleeHitbox(this, {
+        x: this.x + dir * 32,
+        y: this.centerY,
+        radius: 78,
+        damage: skill.power,
+        category: cat,
+        isCloseMelee: true,
+        knockX: dir * 425,
+        knockY: bh === 'blaze_dive' ? -310 : -195,
+        hitstun: 0.32,
+        heavy: true,
+        poiseDamage: 4,
+        guardBreak: bh === 'blaze_dive',
+        burn: skill.burn || 0,
+        type: elemType,
+      });
+      return;
+    }
+
+    if (bh === 'seismic_slam' || bh === 'magnet_meteor') {
+      // Machamp/Groudon (Tiro Vital Sísmico rompe-escudos) & Metagross (Atracción Magnética + Puño Meteoro)
+      if (bh === 'magnet_meteor' && rival && Math.abs(rival.x - this.x) < 340) {
+        match.vfx.spawnBeam(this.x, this.centerY, rival.x, rival.centerY, 16, '#60a5fa', '#ffffff', 0.24);
+        rival.x = clampArenaX(this.x + dir * 52);
+        rival.vx = 0;
+      } else {
+        this.vx += dir * 150;
+      }
+
+      this.invulnTimer = Math.max(this.invulnTimer, 0.28);
+      this.attackAnimTimer = 0.38;
+      this.state = 'attack2';
+      this.actionAnim = '';
+      this.setActionAnim('attack2');
+      this.lungeMax = 0.34;
+      this.lungeTimer = 0.34;
+      this.lungeStyle = 'finisher';
+
+      match.vfx.spawnShockwave(this.x + dir * 34, this.y - 10, 125, meta.color, 7, 0.32);
+      match.vfx.spawnBurst(this.x + dir * 34, this.centerY, 18, { color: meta.color, speedMax: 300 });
+      match.vfx.addShake(10, 0.2);
+
+      match.checkMeleeHitbox(this, {
+        x: this.x + dir * 36,
+        y: this.centerY,
+        radius: 96,
+        damage: skill.power,
+        category: 'physical',
+        isCloseMelee: true,
+        knockX: dir * 360,
+        knockY: -420,
+        hitstun: 0.38,
+        heavy: true,
+        poiseDamage: 5,
+        guardBreak: true,
+        burn: skill.burn || 0,
+        type: elemType,
+      });
+      return;
+    }
+
+    // thunder_cage (Pikachu/Rotom) y astral_bind (Gardevoir/Mewtwo): Proyectil rápido paralizante
+    this.attackAnimTimer = 0.3;
+    this.state = 'shoot';
+    this.actionAnim = '';
+    this.setActionAnim('shoot');
+    if (bh === 'astral_bind') {
+      this.vx = -dir * 195;
+      this.vy = -120;
+      this.onGround = false;
+    }
+    const ox = this.x + dir * (this.width * 0.65);
+    const oy = this.centerY - 4;
+    match.vfx.spawnShockwave(ox, oy, 66, meta.color, 5, 0.22);
+    match.spawnProjectile(this, {
+      kind: meta.projKind,
+      elemType,
+      category: 'special',
+      x: ox,
+      y: oy,
+      vx: dir * 790,
+      vy: 0,
+      homing: 2.2,
+      radius: 23,
+      damage: skill.power,
+      color: meta.color,
+      coreColor: '#ffffff',
+      knockX: dir * 65,
+      knockY: -45,
+      hitstun: 0.26,
+      poiseDamage: 4,
+      paralyze: skill.paralyze || 1.45,
+      paralyzeStyle: skill.paralyzeStyle || (elemType === 'electric' ? 'electric' : 'psychic'),
+      maxDistance: 680,
+      life: 1.6,
+    });
   }
 
   performPhysical(match, holdingUp, holdingDown, chargeRatio = 0) {
@@ -1937,7 +2281,7 @@ export class Fighter {
     if (this.isFainted) {
       this.state = 'faint';
       this.setActionAnim('faint');
-    } else if (this.hitstunTimer > 0) {
+    } else if (this.paralyzeTimer > 0 || this.hitstunTimer > 0) {
       this.state = 'hurt';
       this.setActionAnim('hurt');
     } else if (this.attackAnimTimer > 0) {
@@ -2013,13 +2357,13 @@ export class Fighter {
     const pKind = this.passiveActive ? this.data.passive?.kind : null;
     let defPassiveMult =
       pKind === 'armor' ? 0.8 : pKind === 'teleport_shield' || pKind === 'flight_armor' ? 0.85 : 1.0;
-    if (this.transformedMode === 'mega') defPassiveMult *= 0.86;
-    else if (this.transformedMode === 'gigamax') defPassiveMult *= 0.82;
+    if (this.transformedMode === 'mega' || this.transformedMode === 'primal') defPassiveMult *= 0.86;
+    else if (this.transformedMode === 'gigamax' || this.transformedMode === 'dynamax') defPassiveMult *= 0.82;
 
     const rawScaledDmg =
       attackInfo.damage * GLOBAL_RESILIENCE * statRatio * atkMult * typeMult * defPassiveMult;
 
-    if (this.guarding) {
+    if (this.guarding && !attackInfo.guardBreak) {
       if (this.justGuardWindow > 0) {
         // ¡ESCUDO PERFECTO! (Just-Guard: 0 daño, onda dorada y retroceso al atacante)
         this.invulnTimer = Math.max(this.invulnTimer, 0.25);
@@ -2068,6 +2412,24 @@ export class Fighter {
 
     if (attackInfo.burn) this.burnTimer = Math.max(this.burnTimer, attackInfo.burn);
     if (attackInfo.slow) this.slowTimer = Math.max(this.slowTimer, attackInfo.slow);
+    if (attackInfo.paralyze && this.hp > 0) {
+      this.guarding = false;
+      this.paralyzeTimer = Math.max(this.paralyzeTimer || 0, attackInfo.paralyze);
+      this.paralyzeStyle = attackInfo.paralyzeStyle || 'electric';
+      const pText =
+        this.paralyzeStyle === 'vines'
+          ? '🌿 ¡ATRAPADO!'
+          : this.paralyzeStyle === 'electric'
+            ? '⚡ ¡PARALIZADO!'
+            : '🔮 ¡INMOVILIZADO!';
+      const pCol =
+        this.paralyzeStyle === 'vines'
+          ? '#4ade80'
+          : this.paralyzeStyle === 'electric'
+            ? '#fde047'
+            : '#e879f9';
+      match.vfx.spawnText(this.x, this.y - this.height - 16, pText, pCol, 0.84);
+    }
 
     if (attacker) {
       attacker.comboHitsDisplay++;
@@ -2085,7 +2447,10 @@ export class Fighter {
     const hitDir = Math.sign(attackInfo.knockX || (attacker && attacker.x < this.x ? 1 : -1)) || 1;
     const raidPoise =
       this.raidPlayers >= 4 ? 9 : this.raidPlayers === 3 ? 7 : this.raidPlayers === 2 ? 5 : 0;
-    const maxPoiseTolerance = Math.max(raidPoise, this.transformedMode === 'gigamax' ? 4 : 3);
+    const maxPoiseTolerance = Math.max(
+      raidPoise,
+      this.transformedMode === 'gigamax' || this.transformedMode === 'dynamax' ? 4 : 3
+    );
     const tankedByPoise = this.poiseHits <= maxPoiseTolerance && this.hp > 0;
 
     if (tankedByPoise) {

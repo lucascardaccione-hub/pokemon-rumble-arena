@@ -44,7 +44,9 @@ export class AIController {
       jumpBuffered: false,
       physicalBuffered: false,
       specialBuffered: false,
+      signatureBuffered: false,
       grabBuffered: false,
+      transformBuffered: false,
       ultimateBuffered: false,
       dashDir: 0,
       consume: () => true,
@@ -78,6 +80,11 @@ export class AIController {
     if (this.decisionTimer <= 0) {
       this.decisionTimer = this.reactionInterval * (0.8 + Math.random() * 0.4);
       this.choosePlan(self, match);
+    }
+
+    if (self.transformReady && !self.transformedMode && Math.random() < this.aggression * 0.55) {
+      out.transformBuffered = true;
+      return out;
     }
 
     if (self.ultimateUnlocked && !self.ultimateUsed) {
@@ -154,6 +161,11 @@ export class AIController {
 
     const rivalAbsDx = Math.abs(rival.x - self.x);
     const rivalAbsDy = Math.abs(rival.centerY - self.centerY);
+
+    if (self.signatureCooldown <= 0 && rivalAbsDx < 320 && rivalAbsDy < 95 && Math.random() < this.aggression * 0.28) {
+      out.signatureBuffered = true;
+      return out;
+    }
 
     if (rivalAbsDx < 85 && rivalAbsDy < 68) {
       if (rival.guarding && rivalAbsDx < 58 && self.grabCooldown <= 0 && Math.random() < this.aggression * 0.35) {

@@ -36,23 +36,298 @@ export const DELTA_CANDIDATE_TYPES = [
   'fairy',
 ];
 
-// Líneas con Mega Evolución canónica vs formas Gigamax / Dinamax
+// ============================================================================
+// REGLAS CANÓNICAS EXACTAS POR FORMA (ID EXACTO, NUNCA POR LÍNEA PRE-EVOLUCIONADA)
+// Ej.: Solo 'lucario' tiene Mega Lucario ('riolu' NO tiene Mega);
+//      Solo 'charizard' tiene Mega/Gigamax ('charmander'/'charmeleon' solo Dinamax);
+//      Solo 'pikachu' tiene Gigamax ('pichu'/'raichu' solo Dinamax).
+// ============================================================================
+export const MEGA_FORMS_BY_ID = {
+  venusaur: { kind: 'mega', title: 'Mega Venusaur', badge: '🧬 MEGA', spriteId: 'venusaur', pokeApiId: 10033, scale: 1.18 },
+  charizard: { kind: 'mega', title: 'Mega Charizard X', badge: '🧬 MEGA', spriteId: 'charizard_mega', pokeApiId: 10034, scale: 1.12 },
+  blastoise: { kind: 'mega', title: 'Mega Blastoise', badge: '🧬 MEGA', spriteId: 'blastoise', pokeApiId: 10036, scale: 1.18 },
+  alakazam: { kind: 'mega', title: 'Mega Alakazam', badge: '🧬 MEGA', spriteId: 'alakazam_mega', pokeApiId: 10037, scale: 1.12 },
+  gengar: { kind: 'mega', title: 'Mega Gengar', badge: '🧬 MEGA', spriteId: 'gengar_mega', pokeApiId: 10038, scale: 1.12 },
+  mewtwo: { kind: 'mega', title: 'Mega Mewtwo Y', badge: '🧬 MEGA', spriteId: 'mewtwo_mega', pokeApiId: 10044, scale: 1.1 },
+  scizor: { kind: 'mega', title: 'Mega Scizor', badge: '🧬 MEGA', spriteId: 'scizor', pokeApiId: 10046, scale: 1.16 },
+  sceptile: { kind: 'mega', title: 'Mega Sceptile', badge: '🧬 MEGA', spriteId: 'sceptile_mega', pokeApiId: 10065, scale: 1.14 },
+  blaziken: { kind: 'mega', title: 'Mega Blaziken', badge: '🧬 MEGA', spriteId: 'blaziken', pokeApiId: 10050, scale: 1.16 },
+  gardevoir: { kind: 'mega', title: 'Mega Gardevoir', badge: '🧬 MEGA', spriteId: 'gardevoir_mega', pokeApiId: 10051, scale: 1.12 },
+  metagross: { kind: 'mega', title: 'Mega Metagross', badge: '🧬 MEGA', spriteId: 'metagross', pokeApiId: 10076, scale: 1.18 },
+  rayquaza: { kind: 'mega', title: 'Mega Rayquaza', badge: '🧬 MEGA', spriteId: 'rayquaza_mega', pokeApiId: 10079, scale: 1.14 },
+  garchomp: { kind: 'mega', title: 'Mega Garchomp', badge: '🧬 MEGA', spriteId: 'garchomp', pokeApiId: 10058, scale: 1.18 },
+  lucario: { kind: 'mega', title: 'Mega Lucario', badge: '🧬 MEGA', spriteId: 'lucario_mega', pokeApiId: 10059, scale: 1.12 },
+};
+
+export const PRIMAL_FORMS_BY_ID = {
+  kyogre: { kind: 'primal', title: 'Kyogre Primigenio', badge: '🌊 PRIMIGENIO', spriteId: 'kyogre_primal', pokeApiId: 10077, scale: 1.16 },
+  groudon: { kind: 'primal', title: 'Groudon Primigenio', badge: '🌋 PRIMIGENIO', spriteId: 'groudon_primal', pokeApiId: 10078, scale: 1.16 },
+};
+
+export const GIGAMAX_FORMS_BY_ID = {
+  pikachu: { kind: 'gigamax', title: 'Pikachu Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'pikachu', pokeApiId: 10199, scale: 1.46 },
+  charizard: { kind: 'gigamax', title: 'Charizard Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'charizard_gmax', pokeApiId: 10196, scale: 1.38 },
+  venusaur: { kind: 'gigamax', title: 'Venusaur Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'venusaur', pokeApiId: 10195, scale: 1.45 },
+  blastoise: { kind: 'gigamax', title: 'Blastoise Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'blastoise', pokeApiId: 10197, scale: 1.45 },
+  machamp: { kind: 'gigamax', title: 'Machamp Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'machamp', pokeApiId: 10201, scale: 1.46 },
+  gengar: { kind: 'gigamax', title: 'Gengar Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'gengar', pokeApiId: 10202, scale: 1.46 },
+};
+
+// Sets exportados por ID exacto de forma (no por línea) para compatibilidad limpia
 export const MEGA_CAPABLE_LINES = new Set([
-  'charizard',
-  'venusaur',
-  'blastoise',
-  'alakazam',
-  'gengar',
-  'mewtwo',
-  'scizor',
-  'sceptile',
-  'blaziken',
-  'gardevoir',
-  'garchomp',
-  'lucario',
-  'metagross',
-  'rayquaza',
+  ...Object.keys(MEGA_FORMS_BY_ID),
+  ...Object.keys(PRIMAL_FORMS_BY_ID),
 ]);
+
+export const GIGAMAX_CAPABLE_LINES = new Set(Object.keys(GIGAMAX_FORMS_BY_ID));
+
+export function resolveTransformationForForm(pokeData, combatSettings = {}) {
+  if (!pokeData) return null;
+  const formId = pokeData.id;
+  const allowMega = combatSettings.enableMega !== false;
+  const allowDyna = combatSettings.enableDynamax !== false;
+  const pref = combatSettings.transformPref || 'auto';
+
+  const megaSpec = allowMega ? MEGA_FORMS_BY_ID[formId] || PRIMAL_FORMS_BY_ID[formId] || null : null;
+  const gigaSpec = allowDyna ? GIGAMAX_FORMS_BY_ID[formId] || null : null;
+  const dynaSpec = allowDyna
+    ? {
+        kind: 'dynamax',
+        title: `${pokeData.name} Dinamax`,
+        badge: '🌩️ DINAMAX',
+        spriteId: formId,
+        pokeApiId: null,
+        scale: 1.42,
+      }
+    : null;
+
+  if (pref === 'gigamax') {
+    if (gigaSpec) return gigaSpec;
+    if (dynaSpec) return dynaSpec;
+    if (megaSpec) return megaSpec;
+    return null;
+  }
+  if (pref === 'mega') {
+    if (megaSpec) return megaSpec;
+    if (gigaSpec) return gigaSpec;
+    if (dynaSpec) return dynaSpec;
+    return null;
+  }
+  // Auto: Mega / Primigenio (si esta forma exacta la posee) -> Gigamax (si esta forma exacta la posee) -> Dinamax
+  if (megaSpec) return megaSpec;
+  if (gigaSpec) return gigaSpec;
+  if (dynaSpec) return dynaSpec;
+  return null;
+}
+
+// ============================================================================
+// HABILIDAD CARACTERÍSTICA DE CADA POKÉMON (BOTÓN DEDICADO • COOLDOWN 30 SEG)
+// ============================================================================
+export const SIGNATURE_COOLDOWN_SECONDS = 30.0;
+
+export const SIGNATURE_SKILLS_BY_LINE = {
+  alakazam: {
+    name: 'Teletransporte Psíquico',
+    icon: '🔮',
+    type: 'psychic',
+    behavior: 'teleport_strike',
+    power: 76,
+    desc: 'Se teletransporta al instante detrás del rival y le descarga un golpe psíquico.',
+  },
+  venusaur: {
+    name: 'Enredaderas Paralizantes',
+    icon: '🌿',
+    type: 'grass',
+    behavior: 'vine_snare',
+    power: 68,
+    paralyze: 1.75,
+    paralyzeStyle: 'vines',
+    desc: 'Lanza cepas espinosas a distancia que atrapan y paralizan al rival por 1.75s.',
+  },
+  lucario: {
+    name: 'Puño Bala',
+    icon: '⚙️',
+    type: 'steel',
+    behavior: 'bullet_punch',
+    power: 80,
+    desc: 'Se lanza como un relámpago metálico-aural conectando un Puño Bala instantáneo.',
+  },
+  pikachu: {
+    name: 'Onda Trueno Voltio',
+    icon: '⚡',
+    type: 'electric',
+    behavior: 'thunder_cage',
+    power: 66,
+    paralyze: 1.45,
+    paralyzeStyle: 'electric',
+    desc: 'Dispara una red eléctrica de alto voltaje que electrocuta y paraliza al rival.',
+  },
+  charizard: {
+    name: 'Torbellino Ígneo',
+    icon: '🔥',
+    type: 'fire',
+    behavior: 'flame_charge',
+    power: 82,
+    burn: 3.5,
+    desc: 'Embiste envuelto en un espiral de fuego abrasador que rompe postura y quema.',
+  },
+  blastoise: {
+    name: 'Acua Jet Blindado',
+    icon: '💧',
+    type: 'water',
+    behavior: 'aqua_jet',
+    power: 78,
+    desc: 'Gira dentro de su caparazón propulsado por agua con invulnerabilidad y gran empuje.',
+  },
+  machamp: {
+    name: 'Tiro Vital Sísmico',
+    icon: '👊',
+    type: 'fighting',
+    behavior: 'seismic_slam',
+    power: 88,
+    desc: 'Impacto marcial con hiper-armadura que destroza escudos y lanza al rival al aire.',
+  },
+  gengar: {
+    name: 'Sombra Vil Hipnótica',
+    icon: '👻',
+    type: 'ghost',
+    behavior: 'shadow_sneak',
+    power: 70,
+    paralyze: 1.4,
+    paralyzeStyle: 'ghost',
+    drain: 48,
+    desc: 'Viaja por las sombras bajo el rival, lo paraliza de terror y le absorbe vida.',
+  },
+  dragonite: {
+    name: 'Velocidad Extrema',
+    icon: '🐉',
+    type: 'dragon',
+    behavior: 'extreme_speed',
+    power: 84,
+    desc: 'Vuelo supersónico que cruza la arena en un parpadeo con onda de choque dracónica.',
+  },
+  scizor: {
+    name: 'Danza Guadaña X',
+    icon: '✂️',
+    type: 'steel',
+    behavior: 'x_dash_buff',
+    power: 78,
+    atkBuff: 5.5,
+    desc: 'Atraviesa al rival con un corte cruzado sónico y aumenta +25% su ataque por 5.5s.',
+  },
+  sceptile: {
+    name: 'Drenadoras Selváticas',
+    icon: '🍃',
+    type: 'grass',
+    behavior: 'leech_seed',
+    power: 70,
+    slow: 2.6,
+    drain: 58,
+    desc: 'Dispara semillas de cepas que ralentizan al rival y curan vida a tu Pokémon.',
+  },
+  blaziken: {
+    name: 'Patada Salto Alta',
+    icon: '🦵',
+    type: 'fighting',
+    behavior: 'blaze_dive',
+    power: 86,
+    burn: 2.5,
+    desc: 'Salto acrobático en llamas seguido de una patada diagonal explosiva rompe-defensas.',
+  },
+  gardevoir: {
+    name: 'Prisión Astral',
+    icon: '✨',
+    type: 'fairy',
+    behavior: 'astral_bind',
+    power: 68,
+    paralyze: 1.55,
+    paralyzeStyle: 'psychic',
+    desc: 'Retrocede con elegancia encerrando al rival en un cristal feérico paralizante.',
+  },
+  metagross: {
+    name: 'Atracción Meteórica',
+    icon: '🧲',
+    type: 'steel',
+    behavior: 'magnet_meteor',
+    power: 84,
+    desc: 'Pulso magnético que atrae al rival hacia sí y lo aplasta con un Puño Meteoro.',
+  },
+  garchomp: {
+    name: 'Emboscada Excavar',
+    icon: '⛰️',
+    type: 'ground',
+    behavior: 'dig_ambush',
+    power: 82,
+    desc: 'Se hunde bajo tierra (invulnerable) y emerge bajo los pies del rival con rocas.',
+  },
+  greninja: {
+    name: 'Sustituto Ninja',
+    icon: '🥷',
+    type: 'water',
+    behavior: 'ninja_ambush',
+    power: 78,
+    desc: 'Desaparece en una cortina de espuma y golpea críticamente por la espalda.',
+  },
+  mewtwo: {
+    name: 'Bloqueo Telequinético',
+    icon: '🔮',
+    type: 'psychic',
+    behavior: 'astral_bind',
+    power: 82,
+    paralyze: 1.65,
+    paralyzeStyle: 'psychic',
+    desc: 'Inmoviliza la mente del rival en el aire y detona energía psíquica pura.',
+  },
+  lugia: {
+    name: 'Ciclón Plateado',
+    icon: '🌪️',
+    type: 'flying',
+    behavior: 'extreme_speed',
+    power: 84,
+    desc: 'Barrido ciclónico ancestral de punta a punta con escudo de viento.',
+  },
+  kyogre: {
+    name: 'Marejada Primordial',
+    icon: '🌊',
+    type: 'water',
+    behavior: 'aqua_jet',
+    power: 86,
+    desc: 'Embiste envuelto en un tsunami acorazado que arrasa toda la arena.',
+  },
+  groudon: {
+    name: 'Fisura Volcánica',
+    icon: '🌋',
+    type: 'ground',
+    behavior: 'seismic_slam',
+    power: 90,
+    burn: 2.5,
+    desc: 'Quebranta el suelo con magma hirviente rompiendo cualquier bloqueo.',
+  },
+  rayquaza: {
+    name: 'Impulso Celeste',
+    icon: '🐉',
+    type: 'dragon',
+    behavior: 'extreme_speed',
+    power: 88,
+    desc: 'Atraviesa el estadio como un meteoro esmeralda a velocidad extrema.',
+  },
+  rotom: {
+    name: 'Cortocircuito Plasma',
+    icon: '⚡',
+    type: 'electric',
+    behavior: 'thunder_cage',
+    power: 74,
+    paralyze: 1.55,
+    paralyzeStyle: 'electric',
+    desc: 'Descarga electromagnética fantasma que paraliza al instante al oponente.',
+  },
+};
+
+export function getSignatureSkillForPokemon(pokeData) {
+  if (!pokeData) return SIGNATURE_SKILLS_BY_LINE.pikachu;
+  const lineId = pokeData.lineId || pokeData.id;
+  return SIGNATURE_SKILLS_BY_LINE[lineId] || SIGNATURE_SKILLS_BY_LINE.pikachu;
+}
 
 // Skins / Versiones cromáticas alternativas desbloqueables en la Tienda con Monedas Arcade
 export const ALT_SKINS_CATALOG = [
@@ -89,15 +364,6 @@ export function getAltSkinMeta(skinId) {
   if (!skinId || skinId === 'none') return null;
   return ALT_SKINS_CATALOG.find((s) => s.id === skinId) || null;
 }
-
-export const GIGAMAX_CAPABLE_LINES = new Set([
-  'pikachu',
-  'charizard',
-  'venusaur',
-  'blastoise',
-  'machamp',
-  'gengar',
-]);
 
 // 16 Máquinas Técnicas (MT) estilo Nintendo que se desbloquean únicamente jugando combates
 export const TM_CATALOG = [

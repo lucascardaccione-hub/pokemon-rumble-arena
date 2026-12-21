@@ -2776,3 +2776,43 @@ kbd {
     border-color: rgba(250, 204, 21, 0.78);
     background: linear-gradient(160deg, rgba(76, 29, 149, 0.58), rgba(9, 16, 36, 0.98));
   }
+
+  .skill-chip.sig-chip {
+    border-color: rgba(52, 211, 153, 0.65);
+    color: #a7f3d0;
+  }
+
+  .skill-chip.sig-chip.cooldown {
+    opacity: 0.55;
+    border-color: rgba(148, 163, 184, 0.4);
+    color: #94a3b8;
+  }
+
+  .skill-chip.trans-chip {
+    border-color: #f472b6;
+    background: linear-gradient(90deg, rgba(168, 85, 247, 0.42), rgba(236, 72, 153, 0.42));
+    color: #fdf2f8;
+    animation: pulseUlt 0.9s infinite alternate;
+  }
+
+  .touch-btn.act-sig {
+    border-color: rgba(52, 211, 153, 0.85);
+    color: #a7f3d0;
+  }
+
+  .touch-btn.act-sig.cooldown {
+    opacity: 0.55;
+    border-color: rgba(148, 163, 184, 0.45);
+    color: #94a3b8;
+  }
+
+  .touch-btn.act-trans {
+    border-color: #f472b6;
+    background: linear-gradient(145deg, rgba(147, 51, 234, 0.8), rgba(225, 29, 72, 0.8));
+    color: #ffffff;
+    box-shadow: 0 0 12px rgba(244, 114, 182, 0.65);
+  }
+
+  .tactical-ability-card.sig-card {
+    border-color: rgba(52, 211, 153, 0.52);
+  }

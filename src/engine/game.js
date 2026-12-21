@@ -488,23 +488,28 @@ export class RumbleGame {
     this.hitstopTimer = Math.max(this.hitstopTimer, duration);
   }
 
-  triggerTransformationCutscene(fighter, transformKind = 'mega', fromNet = false) {
+  triggerTransformationCutscene(fighter, transformKind = 'mega', spec = null, fromNet = false) {
     if (!fighter || (this.activeCutscene && this.activeCutscene.kind === 'ultHit')) return;
-    audio.play('ultReadySurge');
+    audio.play('passiveAwaken');
     if (audio.playPokemonCry) {
       audio.playPokemonCry(fighter.data.id, 'ult');
     }
-    const accent = transformKind === 'gigamax' ? '#e11d48' : '#f472b6';
+    const isColossal = transformKind === 'gigamax' || transformKind === 'dynamax';
+    const accent = isColossal ? '#e11d48' : transformKind === 'primal' ? '#f97316' : '#f472b6';
     this.vfx.spawnShockwave(fighter.x, fighter.centerY, 150, accent, 7, 0.5, true);
     this.vfx.spawnBurst(fighter.x, fighter.centerY, 26, { color: accent, speedMax: 320 }, true);
     this.vfx.addShake(11, 0.25);
     this.activeCutscene = {
       kind: 'transform',
       transformKind,
+      spec,
       fighter,
-      timer: 1.25,
-      maxTimer: 1.25,
+      timer: 1.15,
+      maxTimer: 1.15,
     };
+    if (!fromNet && this.netRole === 'host') {
+      this.pendingNetVfx.push({ t: 'csTrans', slot: fighter.slot, k: transformKind });
+    }
   }
 
   triggerUltReadyCutscene(fighter, fromNet = false) {
@@ -646,7 +651,9 @@ export class RumbleGame {
         jumpBuf: 0,
         physBuf: 0,
         specBuf: 0,
+        sigBuf: 0,
         grabBuf: 0,
+        transBuf: 0,
         ultBuf: 0,
         dashDir: 0,
         dashBuf: 0,
@@ -665,7 +672,9 @@ export class RumbleGame {
     if (pkt.j) state.jumpBuf = 0.16;
     if (pkt.p) state.physBuf = 0.16;
     if (pkt.s) state.specBuf = 0.16;
+    if (pkt.sg) state.sigBuf = 0.2;
     if (pkt.gb) state.grabBuf = 0.16;
+    if (pkt.tf) state.transBuf = 0.22;
     if (pkt.ul) state.ultBuf = 0.2;
     if (pkt.dd) {
       state.dashDir = pkt.dd;
@@ -700,7 +709,9 @@ export class RumbleGame {
     if (st.jumpBuf > 0) st.jumpBuf = Math.max(0, st.jumpBuf - dt);
     if (st.physBuf > 0) st.physBuf = Math.max(0, st.physBuf - dt);
     if (st.specBuf > 0) st.specBuf = Math.max(0, st.specBuf - dt);
+    if (st.sigBuf > 0) st.sigBuf = Math.max(0, st.sigBuf - dt);
     if (st.grabBuf > 0) st.grabBuf = Math.max(0, st.grabBuf - dt);
+    if (st.transBuf > 0) st.transBuf = Math.max(0, st.transBuf - dt);
     if (st.ultBuf > 0) st.ultBuf = Math.max(0, st.ultBuf - dt);
     if (st.dashBuf > 0) st.dashBuf = Math.max(0, st.dashBuf - dt);
 
@@ -720,7 +731,9 @@ export class RumbleGame {
       jumpBuffered: st.jumpBuf > 0,
       physicalBuffered: st.physBuf > 0,
       specialBuffered: st.specBuf > 0,
+      signatureBuffered: st.sigBuf > 0,
       grabBuffered: st.grabBuf > 0,
+      transformBuffered: st.transBuf > 0,
       ultimateBuffered: st.ultBuf > 0,
       dashDir: st.dashBuf > 0 ? st.dashDir : 0,
       consume: (key) => {
@@ -736,8 +749,16 @@ export class RumbleGame {
           st.specBuf = 0;
           return true;
         }
+        if (key === 'signature' && st.sigBuf > 0) {
+          st.sigBuf = 0;
+          return true;
+        }
         if (key === 'grab' && st.grabBuf > 0) {
           st.grabBuf = 0;
+          return true;
+        }
+        if (key === 'transform' && st.transBuf > 0) {
+          st.transBuf = 0;
           return true;
         }
         if (key === 'ultimate' && st.ultBuf > 0) {
@@ -787,6 +808,13 @@ export class RumbleGame {
         gx: f.grabAimX || 0,
         gy: f.grabAimY || 0,
         ew: f.escapeWiggleCount || 0,
+        sc: Math.round((f.signatureCooldown || 0) * 10) / 10,
+        tr: f.transformReady ? 1 : 0,
+        tm: f.transformedMode || '',
+        as: f.activeSpriteId || f.data.id,
+        vs: Math.round((f.visualScaleMult || 1) * 100) / 100,
+        pz: Math.round((f.paralyzeTimer || 0) * 100) / 100,
+        pzs: f.paralyzeStyle || '',
       })),
       pr: this.projectiles.map((p) => ({
         k: p.kind,
@@ -864,6 +892,13 @@ export class RumbleGame {
         f.grabAimX = sf.gx || 0;
         f.grabAimY = sf.gy || 0;
         f.escapeWiggleCount = sf.ew || 0;
+        f.signatureCooldown = sf.sc || 0;
+        f.transformReady = Boolean(sf.tr);
+        f.transformedMode = sf.tm || null;
+        f.activeSpriteId = sf.as || f.data.id;
+        if (sf.vs) f.visualScaleMult = sf.vs;
+        f.paralyzeTimer = sf.pz || 0;
+        if (sf.pzs) f.paralyzeStyle = sf.pzs;
         if (sf.an && f.actionAnim !== sf.an) {
           f.setActionAnim(sf.an);
         }
@@ -915,6 +950,10 @@ export class RumbleGame {
           this.triggerUltReadyCutscene(this.fighters[ev.slot], true);
         } else if (ev.t === 'csUlt' && this.fighters[ev.a] && this.fighters[ev.d]) {
           this.triggerUltHitCutscene(this.fighters[ev.a], this.fighters[ev.d], null, true);
+        } else if (ev.t === 'csTrans' && this.fighters[ev.slot]) {
+          this.triggerTransformationCutscene(this.fighters[ev.slot], ev.k || 'mega', null, true);
+        } else if (ev.t === 'vine') {
+          this.vfx.spawnVineLash(ev.x1, ev.y1, ev.x2, ev.y2, ev.col, true);
         }
       }
     }
@@ -949,7 +988,9 @@ export class RumbleGame {
     const j = inp.jumpBuffered ? (inp.consume('jump'), 1) : 0;
     const p = inp.physicalBuffered ? (inp.consume('physical'), 1) : 0;
     const s = inp.specialBuffered ? (inp.consume('special'), 1) : 0;
+    const sg = inp.signatureBuffered ? (inp.consume('signature'), 1) : 0;
     const gb = inp.grabBuffered ? (inp.consume('grab'), 1) : 0;
+    const tf = inp.transformBuffered ? (inp.consume('transform'), 1) : 0;
     const ul = inp.ultimateBuffered ? (inp.consume('ultimate'), 1) : 0;
     const dd = inp.dashDir || 0;
     if (dd) this.input.buffers[0].dashBuffer = 0;
@@ -967,13 +1008,15 @@ export class RumbleGame {
       j,
       p,
       s,
+      sg,
       gb,
+      tf,
       ul,
       dd,
     };
     const sig = `${pkt.l}${pkt.r}${pkt.u}${pkt.d}${pkt.g}${pkt.pd}${pkt.sd}${pkt.bd}`;
     this.guestInputAccum += rawDt;
-    const hasEdge = Boolean(j || p || s || gb || ul || dd || pkt.dp);
+    const hasEdge = Boolean(j || p || s || sg || gb || tf || ul || dd || pkt.dp);
 
     if ((hasEdge || sig !== this.lastSentInputSig || this.guestInputAccum >= 0.05) && this.callbacks.onNetGuestInput) {
       this.lastSentInputSig = sig;
@@ -1482,6 +1525,8 @@ export class RumbleGame {
       poiseDamage: proj.poiseDamage || 1,
       burn: proj.burn || 0,
       slow: proj.slow || 0,
+      paralyze: proj.paralyze || 0,
+      paralyzeStyle: proj.paralyzeStyle || 'electric',
       homing: proj.homing || 0,
       shuriken: Boolean(proj.shuriken),
       isUltimateShot: Boolean(proj.isUltimateShot),
@@ -1593,6 +1638,8 @@ export class RumbleGame {
             poiseDamage: p.poiseDamage || 1,
             burn: p.burn,
             slow: p.slow,
+            paralyze: p.paralyze || 0,
+            paralyzeStyle: p.paralyzeStyle || 'electric',
             type: p.elemType || p.owner.data.type,
           });
         }
@@ -1761,6 +1808,7 @@ export class RumbleGame {
       label: f.tagLabel,
       isLocalPlayer: f.isLocalPlayer,
       id: f.data.id,
+      activeSpriteId: f.activeSpriteId || f.data.id,
       lineId: f.data.lineId,
       name: f.name,
       isShiny: f.isShiny,
@@ -1774,10 +1822,16 @@ export class RumbleGame {
       passiveActive: f.passiveActive,
       passiveBadge: f.data.passive?.badge || '',
       spCd: f.specialCooldown,
+      sigCd: f.signatureCooldown || 0,
+      sigName: f.signatureSkill?.name || 'Habilidad',
+      sigIcon: f.signatureSkill?.icon || '✦',
       physName: f.data.moves.physical.name,
       spName: f.data.moves.special.name,
       ultName: f.data.moves.ultimate.name,
       zMovesEnabled: f.zMovesEnabled !== false,
+      transformReady: Boolean(f.transformReady && !f.transformedMode && !f.isFainted),
+      transformBadge: f.transformSpec?.badge || '🧬 MEGA',
+      transformTitle: f.transformSpec?.title || 'Transformar',
       transformedMode: f.transformedMode || null,
       isDelta: Boolean(f.data.isDelta),
       combo: f.comboHitsDisplay,

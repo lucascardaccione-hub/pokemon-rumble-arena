@@ -14995,7 +14995,728 @@
       }
     }
   },
+  "beldum_shiny": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 10,
+    "rows": 9,
+    "totalCells": 88,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 8,
+        "hitFrame": 3,
+        "durations": [
+          0.22,
+          0.22,
+          0.22,
+          0.22,
+          0.22,
+          0.22,
+          0.22,
+          0.22
+        ],
+        "totalDuration": 1.76,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 8,
+        "count": 8,
+        "hitFrame": 3,
+        "durations": [
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176
+        ],
+        "totalDuration": 1.408,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 16,
+        "count": 17,
+        "hitFrame": 9,
+        "durations": [
+          0.032,
+          0.032,
+          0.025,
+          0.025,
+          0.025,
+          0.025,
+          0.025,
+          0.025,
+          0.064,
+          0.032,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.52,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Strike",
+        "start": 33,
+        "count": 17,
+        "hitFrame": 9,
+        "durations": [
+          0.032,
+          0.032,
+          0.025,
+          0.025,
+          0.025,
+          0.025,
+          0.025,
+          0.025,
+          0.064,
+          0.032,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.52,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 50,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.32,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 60,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 70,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 72,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 82,
+        "count": 6,
+        "hitFrame": 2,
+        "durations": [
+          0.352,
+          0.264,
+          0.352,
+          0.352,
+          0.264,
+          0.352
+        ],
+        "totalDuration": 1.936,
+        "loop": true
+      }
+    }
+  },
+  "metang": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 10,
+    "rows": 9,
+    "totalCells": 84,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 8,
+        "hitFrame": 3,
+        "durations": [
+          0.264,
+          0.264,
+          0.264,
+          0.264,
+          0.264,
+          0.264,
+          0.264,
+          0.264
+        ],
+        "totalDuration": 2.112,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 8,
+        "count": 8,
+        "hitFrame": 3,
+        "durations": [
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176
+        ],
+        "totalDuration": 1.408,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 16,
+        "count": 14,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.491,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Attack",
+        "start": 30,
+        "count": 14,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.491,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 44,
+        "count": 12,
+        "hitFrame": 1,
+        "durations": [
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.434,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 56,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 66,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 68,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 78,
+        "count": 6,
+        "hitFrame": 2,
+        "durations": [
+          0.352,
+          0.264,
+          0.352,
+          0.352,
+          0.264,
+          0.352
+        ],
+        "totalDuration": 1.936,
+        "loop": true
+      }
+    }
+  },
+  "metang_shiny": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 10,
+    "rows": 9,
+    "totalCells": 84,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 8,
+        "hitFrame": 3,
+        "durations": [
+          0.264,
+          0.264,
+          0.264,
+          0.264,
+          0.264,
+          0.264,
+          0.264,
+          0.264
+        ],
+        "totalDuration": 2.112,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 8,
+        "count": 8,
+        "hitFrame": 3,
+        "durations": [
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176
+        ],
+        "totalDuration": 1.408,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 16,
+        "count": 14,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.491,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Attack",
+        "start": 30,
+        "count": 14,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.491,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 44,
+        "count": 12,
+        "hitFrame": 1,
+        "durations": [
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.434,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 56,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 66,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 68,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 78,
+        "count": 6,
+        "hitFrame": 2,
+        "durations": [
+          0.352,
+          0.264,
+          0.352,
+          0.352,
+          0.264,
+          0.352
+        ],
+        "totalDuration": 1.936,
+        "loop": true
+      }
+    }
+  },
   "metagross": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 9,
+    "rows": 8,
+    "totalCells": 69,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.88,
+          0.44
+        ],
+        "totalDuration": 1.32,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 2,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.176,
+          0.308,
+          0.176,
+          0.308
+        ],
+        "totalDuration": 0.968,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 6,
+        "count": 14,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.032,
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.498,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Attack",
+        "start": 20,
+        "count": 14,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.032,
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.498,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 34,
+        "count": 11,
+        "hitFrame": 1,
+        "durations": [
+          0.032,
+          0.096,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.416,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 45,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 55,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 57,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 67,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.66,
+          0.77
+        ],
+        "totalDuration": 1.43,
+        "loop": true
+      }
+    }
+  },
+  "metagross_shiny": {
     "cellSize": 96,
     "anchorYRatio": 0.125,
     "cols": 9,
@@ -15321,727 +16042,6 @@
       }
     }
   },
-  "metang": {
-    "cellSize": 96,
-    "anchorYRatio": 0.125,
-    "cols": 10,
-    "rows": 9,
-    "totalCells": 84,
-    "actions": {
-      "idle": {
-        "sourceAnim": "Idle",
-        "start": 0,
-        "count": 8,
-        "hitFrame": 3,
-        "durations": [
-          0.264,
-          0.264,
-          0.264,
-          0.264,
-          0.264,
-          0.264,
-          0.264,
-          0.264
-        ],
-        "totalDuration": 2.112,
-        "loop": true
-      },
-      "walk": {
-        "sourceAnim": "Walk",
-        "start": 8,
-        "count": 8,
-        "hitFrame": 3,
-        "durations": [
-          0.176,
-          0.176,
-          0.176,
-          0.176,
-          0.176,
-          0.176,
-          0.176,
-          0.176
-        ],
-        "totalDuration": 1.408,
-        "loop": true
-      },
-      "attack1": {
-        "sourceAnim": "Attack",
-        "start": 16,
-        "count": 14,
-        "hitFrame": 4,
-        "durations": [
-          0.032,
-          0.032,
-          0.096,
-          0.025,
-          0.025,
-          0.025,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.491,
-        "loop": false
-      },
-      "attack2": {
-        "sourceAnim": "Attack",
-        "start": 30,
-        "count": 14,
-        "hitFrame": 4,
-        "durations": [
-          0.032,
-          0.032,
-          0.096,
-          0.025,
-          0.025,
-          0.025,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.491,
-        "loop": false
-      },
-      "shoot": {
-        "sourceAnim": "Shoot",
-        "start": 44,
-        "count": 12,
-        "hitFrame": 1,
-        "durations": [
-          0.032,
-          0.096,
-          0.025,
-          0.025,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.434,
-        "loop": false
-      },
-      "jump": {
-        "sourceAnim": "Hop",
-        "start": 56,
-        "count": 10,
-        "hitFrame": 9,
-        "durations": [
-          0.044,
-          0.025,
-          0.044,
-          0.066,
-          0.088,
-          0.088,
-          0.066,
-          0.044,
-          0.025,
-          0.044
-        ],
-        "totalDuration": 0.534,
-        "loop": false
-      },
-      "hurt": {
-        "sourceAnim": "Hurt",
-        "start": 66,
-        "count": 2,
-        "hitFrame": 0,
-        "durations": [
-          0.044,
-          0.176
-        ],
-        "totalDuration": 0.22,
-        "loop": false
-      },
-      "guard": {
-        "sourceAnim": "Charge",
-        "start": 68,
-        "count": 10,
-        "hitFrame": 5,
-        "durations": [
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044
-        ],
-        "totalDuration": 0.44,
-        "loop": true
-      },
-      "faint": {
-        "sourceAnim": "Sleep",
-        "start": 78,
-        "count": 6,
-        "hitFrame": 2,
-        "durations": [
-          0.352,
-          0.264,
-          0.352,
-          0.352,
-          0.264,
-          0.352
-        ],
-        "totalDuration": 1.936,
-        "loop": true
-      }
-    }
-  },
-  "beldum_shiny": {
-    "cellSize": 96,
-    "anchorYRatio": 0.125,
-    "cols": 10,
-    "rows": 9,
-    "totalCells": 88,
-    "actions": {
-      "idle": {
-        "sourceAnim": "Idle",
-        "start": 0,
-        "count": 8,
-        "hitFrame": 3,
-        "durations": [
-          0.22,
-          0.22,
-          0.22,
-          0.22,
-          0.22,
-          0.22,
-          0.22,
-          0.22
-        ],
-        "totalDuration": 1.76,
-        "loop": true
-      },
-      "walk": {
-        "sourceAnim": "Walk",
-        "start": 8,
-        "count": 8,
-        "hitFrame": 3,
-        "durations": [
-          0.176,
-          0.176,
-          0.176,
-          0.176,
-          0.176,
-          0.176,
-          0.176,
-          0.176
-        ],
-        "totalDuration": 1.408,
-        "loop": true
-      },
-      "attack1": {
-        "sourceAnim": "Attack",
-        "start": 16,
-        "count": 17,
-        "hitFrame": 9,
-        "durations": [
-          0.032,
-          0.032,
-          0.025,
-          0.025,
-          0.025,
-          0.025,
-          0.025,
-          0.025,
-          0.064,
-          0.032,
-          0.025,
-          0.025,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.52,
-        "loop": false
-      },
-      "attack2": {
-        "sourceAnim": "Strike",
-        "start": 33,
-        "count": 17,
-        "hitFrame": 9,
-        "durations": [
-          0.032,
-          0.032,
-          0.025,
-          0.025,
-          0.025,
-          0.025,
-          0.025,
-          0.025,
-          0.064,
-          0.032,
-          0.025,
-          0.025,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.52,
-        "loop": false
-      },
-      "shoot": {
-        "sourceAnim": "Shoot",
-        "start": 50,
-        "count": 10,
-        "hitFrame": 5,
-        "durations": [
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.32,
-        "loop": false
-      },
-      "jump": {
-        "sourceAnim": "Hop",
-        "start": 60,
-        "count": 10,
-        "hitFrame": 9,
-        "durations": [
-          0.044,
-          0.025,
-          0.044,
-          0.066,
-          0.088,
-          0.088,
-          0.066,
-          0.044,
-          0.025,
-          0.044
-        ],
-        "totalDuration": 0.534,
-        "loop": false
-      },
-      "hurt": {
-        "sourceAnim": "Hurt",
-        "start": 70,
-        "count": 2,
-        "hitFrame": 0,
-        "durations": [
-          0.044,
-          0.176
-        ],
-        "totalDuration": 0.22,
-        "loop": false
-      },
-      "guard": {
-        "sourceAnim": "Charge",
-        "start": 72,
-        "count": 10,
-        "hitFrame": 5,
-        "durations": [
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044
-        ],
-        "totalDuration": 0.44,
-        "loop": true
-      },
-      "faint": {
-        "sourceAnim": "Sleep",
-        "start": 82,
-        "count": 6,
-        "hitFrame": 2,
-        "durations": [
-          0.352,
-          0.264,
-          0.352,
-          0.352,
-          0.264,
-          0.352
-        ],
-        "totalDuration": 1.936,
-        "loop": true
-      }
-    }
-  },
-  "metagross_shiny": {
-    "cellSize": 96,
-    "anchorYRatio": 0.125,
-    "cols": 9,
-    "rows": 8,
-    "totalCells": 69,
-    "actions": {
-      "idle": {
-        "sourceAnim": "Idle",
-        "start": 0,
-        "count": 2,
-        "hitFrame": 0,
-        "durations": [
-          0.88,
-          0.44
-        ],
-        "totalDuration": 1.32,
-        "loop": true
-      },
-      "walk": {
-        "sourceAnim": "Walk",
-        "start": 2,
-        "count": 4,
-        "hitFrame": 1,
-        "durations": [
-          0.176,
-          0.308,
-          0.176,
-          0.308
-        ],
-        "totalDuration": 0.968,
-        "loop": true
-      },
-      "attack1": {
-        "sourceAnim": "Attack",
-        "start": 6,
-        "count": 14,
-        "hitFrame": 4,
-        "durations": [
-          0.032,
-          0.032,
-          0.032,
-          0.096,
-          0.025,
-          0.025,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.498,
-        "loop": false
-      },
-      "attack2": {
-        "sourceAnim": "Attack",
-        "start": 20,
-        "count": 14,
-        "hitFrame": 4,
-        "durations": [
-          0.032,
-          0.032,
-          0.032,
-          0.096,
-          0.025,
-          0.025,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.498,
-        "loop": false
-      },
-      "shoot": {
-        "sourceAnim": "Shoot",
-        "start": 34,
-        "count": 11,
-        "hitFrame": 1,
-        "durations": [
-          0.032,
-          0.096,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.416,
-        "loop": false
-      },
-      "jump": {
-        "sourceAnim": "Hop",
-        "start": 45,
-        "count": 10,
-        "hitFrame": 9,
-        "durations": [
-          0.044,
-          0.025,
-          0.044,
-          0.066,
-          0.088,
-          0.088,
-          0.066,
-          0.044,
-          0.025,
-          0.044
-        ],
-        "totalDuration": 0.534,
-        "loop": false
-      },
-      "hurt": {
-        "sourceAnim": "Hurt",
-        "start": 55,
-        "count": 2,
-        "hitFrame": 0,
-        "durations": [
-          0.044,
-          0.176
-        ],
-        "totalDuration": 0.22,
-        "loop": false
-      },
-      "guard": {
-        "sourceAnim": "Charge",
-        "start": 57,
-        "count": 10,
-        "hitFrame": 5,
-        "durations": [
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044
-        ],
-        "totalDuration": 0.44,
-        "loop": true
-      },
-      "faint": {
-        "sourceAnim": "Sleep",
-        "start": 67,
-        "count": 2,
-        "hitFrame": 0,
-        "durations": [
-          0.66,
-          0.77
-        ],
-        "totalDuration": 1.43,
-        "loop": true
-      }
-    }
-  },
-  "metang_shiny": {
-    "cellSize": 96,
-    "anchorYRatio": 0.125,
-    "cols": 10,
-    "rows": 9,
-    "totalCells": 84,
-    "actions": {
-      "idle": {
-        "sourceAnim": "Idle",
-        "start": 0,
-        "count": 8,
-        "hitFrame": 3,
-        "durations": [
-          0.264,
-          0.264,
-          0.264,
-          0.264,
-          0.264,
-          0.264,
-          0.264,
-          0.264
-        ],
-        "totalDuration": 2.112,
-        "loop": true
-      },
-      "walk": {
-        "sourceAnim": "Walk",
-        "start": 8,
-        "count": 8,
-        "hitFrame": 3,
-        "durations": [
-          0.176,
-          0.176,
-          0.176,
-          0.176,
-          0.176,
-          0.176,
-          0.176,
-          0.176
-        ],
-        "totalDuration": 1.408,
-        "loop": true
-      },
-      "attack1": {
-        "sourceAnim": "Attack",
-        "start": 16,
-        "count": 14,
-        "hitFrame": 4,
-        "durations": [
-          0.032,
-          0.032,
-          0.096,
-          0.025,
-          0.025,
-          0.025,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.491,
-        "loop": false
-      },
-      "attack2": {
-        "sourceAnim": "Attack",
-        "start": 30,
-        "count": 14,
-        "hitFrame": 4,
-        "durations": [
-          0.032,
-          0.032,
-          0.096,
-          0.025,
-          0.025,
-          0.025,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.491,
-        "loop": false
-      },
-      "shoot": {
-        "sourceAnim": "Shoot",
-        "start": 44,
-        "count": 12,
-        "hitFrame": 1,
-        "durations": [
-          0.032,
-          0.096,
-          0.025,
-          0.025,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.434,
-        "loop": false
-      },
-      "jump": {
-        "sourceAnim": "Hop",
-        "start": 56,
-        "count": 10,
-        "hitFrame": 9,
-        "durations": [
-          0.044,
-          0.025,
-          0.044,
-          0.066,
-          0.088,
-          0.088,
-          0.066,
-          0.044,
-          0.025,
-          0.044
-        ],
-        "totalDuration": 0.534,
-        "loop": false
-      },
-      "hurt": {
-        "sourceAnim": "Hurt",
-        "start": 66,
-        "count": 2,
-        "hitFrame": 0,
-        "durations": [
-          0.044,
-          0.176
-        ],
-        "totalDuration": 0.22,
-        "loop": false
-      },
-      "guard": {
-        "sourceAnim": "Charge",
-        "start": 68,
-        "count": 10,
-        "hitFrame": 5,
-        "durations": [
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044
-        ],
-        "totalDuration": 0.44,
-        "loop": true
-      },
-      "faint": {
-        "sourceAnim": "Sleep",
-        "start": 78,
-        "count": 6,
-        "hitFrame": 2,
-        "durations": [
-          0.352,
-          0.264,
-          0.352,
-          0.352,
-          0.264,
-          0.352
-        ],
-        "totalDuration": 1.936,
-        "loop": true
-      }
-    }
-  },
   "lugia_shiny": {
     "cellSize": 96,
     "anchorYRatio": 0.125,
@@ -16189,179 +16189,6 @@
       "faint": {
         "sourceAnim": "Sleep",
         "start": 57,
-        "count": 2,
-        "hitFrame": 0,
-        "durations": [
-          0.66,
-          0.77
-        ],
-        "totalDuration": 1.43,
-        "loop": true
-      }
-    }
-  },
-  "groudon": {
-    "cellSize": 96,
-    "anchorYRatio": 0.125,
-    "cols": 9,
-    "rows": 9,
-    "totalCells": 74,
-    "actions": {
-      "idle": {
-        "sourceAnim": "Idle",
-        "start": 0,
-        "count": 14,
-        "hitFrame": 6,
-        "durations": [
-          1.32,
-          0.22,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.22
-        ],
-        "totalDuration": 2.244,
-        "loop": true
-      },
-      "walk": {
-        "sourceAnim": "Walk",
-        "start": 14,
-        "count": 4,
-        "hitFrame": 1,
-        "durations": [
-          0.22,
-          0.264,
-          0.22,
-          0.264
-        ],
-        "totalDuration": 0.968,
-        "loop": true
-      },
-      "attack1": {
-        "sourceAnim": "Attack",
-        "start": 18,
-        "count": 10,
-        "hitFrame": 4,
-        "durations": [
-          0.032,
-          0.096,
-          0.025,
-          0.025,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.37,
-        "loop": false
-      },
-      "attack2": {
-        "sourceAnim": "Strike",
-        "start": 28,
-        "count": 10,
-        "hitFrame": 4,
-        "durations": [
-          0.032,
-          0.096,
-          0.025,
-          0.025,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.37,
-        "loop": false
-      },
-      "shoot": {
-        "sourceAnim": "Shoot",
-        "start": 38,
-        "count": 12,
-        "hitFrame": 2,
-        "durations": [
-          0.032,
-          0.032,
-          0.096,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.448,
-        "loop": false
-      },
-      "jump": {
-        "sourceAnim": "Hop",
-        "start": 50,
-        "count": 10,
-        "hitFrame": 9,
-        "durations": [
-          0.044,
-          0.025,
-          0.044,
-          0.066,
-          0.088,
-          0.088,
-          0.066,
-          0.044,
-          0.025,
-          0.044
-        ],
-        "totalDuration": 0.534,
-        "loop": false
-      },
-      "hurt": {
-        "sourceAnim": "Hurt",
-        "start": 60,
-        "count": 2,
-        "hitFrame": 0,
-        "durations": [
-          0.044,
-          0.176
-        ],
-        "totalDuration": 0.22,
-        "loop": false
-      },
-      "guard": {
-        "sourceAnim": "Charge",
-        "start": 62,
-        "count": 10,
-        "hitFrame": 5,
-        "durations": [
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044
-        ],
-        "totalDuration": 0.44,
-        "loop": true
-      },
-      "faint": {
-        "sourceAnim": "Sleep",
-        "start": 72,
         "count": 2,
         "hitFrame": 0,
         "durations": [
@@ -16551,7 +16378,708 @@
       }
     }
   },
+  "kyogre_shiny": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 9,
+    "rows": 9,
+    "totalCells": 79,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.22,
+          0.308,
+          0.308,
+          0.308,
+          0.308,
+          0.22,
+          0.308,
+          0.308,
+          0.308,
+          0.308
+        ],
+        "totalDuration": 2.904,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 10,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176
+        ],
+        "totalDuration": 1.76,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 20,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.37,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Attack",
+        "start": 30,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.37,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 40,
+        "count": 11,
+        "hitFrame": 1,
+        "durations": [
+          0.032,
+          0.096,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.416,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 51,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 61,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 63,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 73,
+        "count": 6,
+        "hitFrame": 2,
+        "durations": [
+          0.352,
+          0.264,
+          0.352,
+          0.352,
+          0.264,
+          0.352
+        ],
+        "totalDuration": 1.936,
+        "loop": true
+      }
+    }
+  },
+  "groudon": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 9,
+    "rows": 9,
+    "totalCells": 74,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 14,
+        "hitFrame": 6,
+        "durations": [
+          1.32,
+          0.22,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.22
+        ],
+        "totalDuration": 2.244,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 14,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.22,
+          0.264,
+          0.22,
+          0.264
+        ],
+        "totalDuration": 0.968,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 18,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.37,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Strike",
+        "start": 28,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.37,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 38,
+        "count": 12,
+        "hitFrame": 2,
+        "durations": [
+          0.032,
+          0.032,
+          0.096,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.448,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 50,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 60,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 62,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 72,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.66,
+          0.77
+        ],
+        "totalDuration": 1.43,
+        "loop": true
+      }
+    }
+  },
+  "groudon_shiny": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 9,
+    "rows": 9,
+    "totalCells": 74,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 14,
+        "hitFrame": 6,
+        "durations": [
+          1.32,
+          0.22,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.22
+        ],
+        "totalDuration": 2.244,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 14,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.22,
+          0.264,
+          0.22,
+          0.264
+        ],
+        "totalDuration": 0.968,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 18,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.37,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Strike",
+        "start": 28,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.37,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 38,
+        "count": 12,
+        "hitFrame": 2,
+        "durations": [
+          0.032,
+          0.032,
+          0.096,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.448,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 50,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 60,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 62,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 72,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.66,
+          0.77
+        ],
+        "totalDuration": 1.43,
+        "loop": true
+      }
+    }
+  },
   "rayquaza": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 9,
+    "rows": 9,
+    "totalCells": 78,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.308,
+          0.22,
+          0.308,
+          0.22
+        ],
+        "totalDuration": 1.056,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 4,
+        "count": 12,
+        "hitFrame": 5,
+        "durations": [
+          0.176,
+          0.176,
+          0.132,
+          0.088,
+          0.088,
+          0.088,
+          0.176,
+          0.176,
+          0.132,
+          0.132,
+          0.132,
+          0.132
+        ],
+        "totalDuration": 1.628,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "QuickStrike",
+        "start": 16,
+        "count": 11,
+        "hitFrame": 3,
+        "durations": [
+          0.032,
+          0.064,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.025
+        ],
+        "totalDuration": 0.356,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Attack",
+        "start": 27,
+        "count": 10,
+        "hitFrame": 3,
+        "durations": [
+          0.032,
+          0.064,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.331,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 37,
+        "count": 11,
+        "hitFrame": 1,
+        "durations": [
+          0.032,
+          0.096,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.416,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 48,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 58,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 60,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 70,
+        "count": 8,
+        "hitFrame": 3,
+        "durations": [
+          0.22,
+          0.22,
+          0.22,
+          0.66,
+          0.22,
+          0.22,
+          0.22,
+          0.66
+        ],
+        "totalDuration": 2.64,
+        "loop": true
+      }
+    }
+  },
+  "rayquaza_shiny": {
     "cellSize": 96,
     "anchorYRatio": 0.125,
     "cols": 9,
@@ -16912,357 +17440,6 @@
       }
     }
   },
-  "groudon_shiny": {
-    "cellSize": 96,
-    "anchorYRatio": 0.125,
-    "cols": 9,
-    "rows": 9,
-    "totalCells": 74,
-    "actions": {
-      "idle": {
-        "sourceAnim": "Idle",
-        "start": 0,
-        "count": 14,
-        "hitFrame": 6,
-        "durations": [
-          1.32,
-          0.22,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.22
-        ],
-        "totalDuration": 2.244,
-        "loop": true
-      },
-      "walk": {
-        "sourceAnim": "Walk",
-        "start": 14,
-        "count": 4,
-        "hitFrame": 1,
-        "durations": [
-          0.22,
-          0.264,
-          0.22,
-          0.264
-        ],
-        "totalDuration": 0.968,
-        "loop": true
-      },
-      "attack1": {
-        "sourceAnim": "Attack",
-        "start": 18,
-        "count": 10,
-        "hitFrame": 4,
-        "durations": [
-          0.032,
-          0.096,
-          0.025,
-          0.025,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.37,
-        "loop": false
-      },
-      "attack2": {
-        "sourceAnim": "Strike",
-        "start": 28,
-        "count": 10,
-        "hitFrame": 4,
-        "durations": [
-          0.032,
-          0.096,
-          0.025,
-          0.025,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.37,
-        "loop": false
-      },
-      "shoot": {
-        "sourceAnim": "Shoot",
-        "start": 38,
-        "count": 12,
-        "hitFrame": 2,
-        "durations": [
-          0.032,
-          0.032,
-          0.096,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.448,
-        "loop": false
-      },
-      "jump": {
-        "sourceAnim": "Hop",
-        "start": 50,
-        "count": 10,
-        "hitFrame": 9,
-        "durations": [
-          0.044,
-          0.025,
-          0.044,
-          0.066,
-          0.088,
-          0.088,
-          0.066,
-          0.044,
-          0.025,
-          0.044
-        ],
-        "totalDuration": 0.534,
-        "loop": false
-      },
-      "hurt": {
-        "sourceAnim": "Hurt",
-        "start": 60,
-        "count": 2,
-        "hitFrame": 0,
-        "durations": [
-          0.044,
-          0.176
-        ],
-        "totalDuration": 0.22,
-        "loop": false
-      },
-      "guard": {
-        "sourceAnim": "Charge",
-        "start": 62,
-        "count": 10,
-        "hitFrame": 5,
-        "durations": [
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044
-        ],
-        "totalDuration": 0.44,
-        "loop": true
-      },
-      "faint": {
-        "sourceAnim": "Sleep",
-        "start": 72,
-        "count": 2,
-        "hitFrame": 0,
-        "durations": [
-          0.66,
-          0.77
-        ],
-        "totalDuration": 1.43,
-        "loop": true
-      }
-    }
-  },
-  "kyogre_shiny": {
-    "cellSize": 96,
-    "anchorYRatio": 0.125,
-    "cols": 9,
-    "rows": 9,
-    "totalCells": 79,
-    "actions": {
-      "idle": {
-        "sourceAnim": "Idle",
-        "start": 0,
-        "count": 10,
-        "hitFrame": 4,
-        "durations": [
-          0.22,
-          0.308,
-          0.308,
-          0.308,
-          0.308,
-          0.22,
-          0.308,
-          0.308,
-          0.308,
-          0.308
-        ],
-        "totalDuration": 2.904,
-        "loop": true
-      },
-      "walk": {
-        "sourceAnim": "Walk",
-        "start": 10,
-        "count": 10,
-        "hitFrame": 4,
-        "durations": [
-          0.176,
-          0.176,
-          0.176,
-          0.176,
-          0.176,
-          0.176,
-          0.176,
-          0.176,
-          0.176,
-          0.176
-        ],
-        "totalDuration": 1.76,
-        "loop": true
-      },
-      "attack1": {
-        "sourceAnim": "Attack",
-        "start": 20,
-        "count": 10,
-        "hitFrame": 4,
-        "durations": [
-          0.032,
-          0.096,
-          0.025,
-          0.025,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.37,
-        "loop": false
-      },
-      "attack2": {
-        "sourceAnim": "Attack",
-        "start": 30,
-        "count": 10,
-        "hitFrame": 4,
-        "durations": [
-          0.032,
-          0.096,
-          0.025,
-          0.025,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.37,
-        "loop": false
-      },
-      "shoot": {
-        "sourceAnim": "Shoot",
-        "start": 40,
-        "count": 11,
-        "hitFrame": 1,
-        "durations": [
-          0.032,
-          0.096,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032,
-          0.032
-        ],
-        "totalDuration": 0.416,
-        "loop": false
-      },
-      "jump": {
-        "sourceAnim": "Hop",
-        "start": 51,
-        "count": 10,
-        "hitFrame": 9,
-        "durations": [
-          0.044,
-          0.025,
-          0.044,
-          0.066,
-          0.088,
-          0.088,
-          0.066,
-          0.044,
-          0.025,
-          0.044
-        ],
-        "totalDuration": 0.534,
-        "loop": false
-      },
-      "hurt": {
-        "sourceAnim": "Hurt",
-        "start": 61,
-        "count": 2,
-        "hitFrame": 0,
-        "durations": [
-          0.044,
-          0.176
-        ],
-        "totalDuration": 0.22,
-        "loop": false
-      },
-      "guard": {
-        "sourceAnim": "Charge",
-        "start": 63,
-        "count": 10,
-        "hitFrame": 5,
-        "durations": [
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044,
-          0.044
-        ],
-        "totalDuration": 0.44,
-        "loop": true
-      },
-      "faint": {
-        "sourceAnim": "Sleep",
-        "start": 73,
-        "count": 6,
-        "hitFrame": 2,
-        "durations": [
-          0.352,
-          0.264,
-          0.352,
-          0.352,
-          0.264,
-          0.352
-        ],
-        "totalDuration": 1.936,
-        "loop": true
-      }
-    }
-  },
   "rotom_shiny": {
     "cellSize": 96,
     "anchorYRatio": 0.125,
@@ -17447,12 +17624,228 @@
       }
     }
   },
-  "rayquaza_shiny": {
+  "charizard_gmax": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 3,
+    "rows": 3,
+    "totalCells": 9,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 1,
+        "hitFrame": 0,
+        "durations": [
+          0.176
+        ],
+        "totalDuration": 0.176,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Idle",
+        "start": 1,
+        "count": 1,
+        "hitFrame": 0,
+        "durations": [
+          0.176
+        ],
+        "totalDuration": 0.176,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Idle",
+        "start": 2,
+        "count": 1,
+        "hitFrame": 0,
+        "durations": [
+          0.128
+        ],
+        "totalDuration": 0.128,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Idle",
+        "start": 3,
+        "count": 1,
+        "hitFrame": 0,
+        "durations": [
+          0.128
+        ],
+        "totalDuration": 0.128,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Idle",
+        "start": 4,
+        "count": 1,
+        "hitFrame": 0,
+        "durations": [
+          0.128
+        ],
+        "totalDuration": 0.128,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Idle",
+        "start": 5,
+        "count": 1,
+        "hitFrame": 0,
+        "durations": [
+          0.176
+        ],
+        "totalDuration": 0.176,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Idle",
+        "start": 6,
+        "count": 1,
+        "hitFrame": 0,
+        "durations": [
+          0.176
+        ],
+        "totalDuration": 0.176,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Idle",
+        "start": 7,
+        "count": 1,
+        "hitFrame": 0,
+        "durations": [
+          0.176
+        ],
+        "totalDuration": 0.176,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Idle",
+        "start": 8,
+        "count": 1,
+        "hitFrame": 0,
+        "durations": [
+          0.176
+        ],
+        "totalDuration": 0.176,
+        "loop": false
+      }
+    }
+  },
+  "charizard_gmax_shiny": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 3,
+    "rows": 3,
+    "totalCells": 9,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 1,
+        "hitFrame": 0,
+        "durations": [
+          0.176
+        ],
+        "totalDuration": 0.176,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Idle",
+        "start": 1,
+        "count": 1,
+        "hitFrame": 0,
+        "durations": [
+          0.176
+        ],
+        "totalDuration": 0.176,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Idle",
+        "start": 2,
+        "count": 1,
+        "hitFrame": 0,
+        "durations": [
+          0.128
+        ],
+        "totalDuration": 0.128,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Idle",
+        "start": 3,
+        "count": 1,
+        "hitFrame": 0,
+        "durations": [
+          0.128
+        ],
+        "totalDuration": 0.128,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Idle",
+        "start": 4,
+        "count": 1,
+        "hitFrame": 0,
+        "durations": [
+          0.128
+        ],
+        "totalDuration": 0.128,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Idle",
+        "start": 5,
+        "count": 1,
+        "hitFrame": 0,
+        "durations": [
+          0.176
+        ],
+        "totalDuration": 0.176,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Idle",
+        "start": 6,
+        "count": 1,
+        "hitFrame": 0,
+        "durations": [
+          0.176
+        ],
+        "totalDuration": 0.176,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Idle",
+        "start": 7,
+        "count": 1,
+        "hitFrame": 0,
+        "durations": [
+          0.176
+        ],
+        "totalDuration": 0.176,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Idle",
+        "start": 8,
+        "count": 1,
+        "hitFrame": 0,
+        "durations": [
+          0.176
+        ],
+        "totalDuration": 0.176,
+        "loop": false
+      }
+    }
+  },
+  "charizard_mega": {
     "cellSize": 96,
     "anchorYRatio": 0.125,
     "cols": 9,
-    "rows": 9,
-    "totalCells": 78,
+    "rows": 8,
+    "totalCells": 71,
     "actions": {
       "idle": {
         "sourceAnim": "Idle",
@@ -17460,40 +17853,634 @@
         "count": 4,
         "hitFrame": 1,
         "durations": [
-          0.308,
-          0.22,
-          0.308,
-          0.22
+          0.33,
+          0.33,
+          0.33,
+          0.33
         ],
-        "totalDuration": 1.056,
+        "totalDuration": 1.32,
         "loop": true
       },
       "walk": {
         "sourceAnim": "Walk",
         "start": 4,
-        "count": 12,
-        "hitFrame": 5,
+        "count": 4,
+        "hitFrame": 1,
         "durations": [
           0.176,
+          0.22,
           0.176,
-          0.132,
-          0.088,
-          0.088,
-          0.088,
-          0.176,
-          0.176,
-          0.132,
-          0.132,
-          0.132,
-          0.132
+          0.22
         ],
-        "totalDuration": 1.628,
+        "totalDuration": 0.792,
         "loop": true
       },
       "attack1": {
-        "sourceAnim": "QuickStrike",
-        "start": 16,
+        "sourceAnim": "Attack",
+        "start": 8,
+        "count": 14,
+        "hitFrame": 5,
+        "durations": [
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.064,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.466,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Attack",
+        "start": 22,
+        "count": 14,
+        "hitFrame": 5,
+        "durations": [
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.064,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.466,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 36,
         "count": 11,
+        "hitFrame": 2,
+        "durations": [
+          0.064,
+          0.096,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.448,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 47,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 57,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 59,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 69,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.66,
+          0.77
+        ],
+        "totalDuration": 1.43,
+        "loop": true
+      }
+    }
+  },
+  "charizard_mega_shiny": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 9,
+    "rows": 8,
+    "totalCells": 71,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.33,
+          0.33,
+          0.33,
+          0.33
+        ],
+        "totalDuration": 1.32,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 4,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.176,
+          0.22,
+          0.176,
+          0.22
+        ],
+        "totalDuration": 0.792,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 8,
+        "count": 14,
+        "hitFrame": 5,
+        "durations": [
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.064,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.466,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Attack",
+        "start": 22,
+        "count": 14,
+        "hitFrame": 5,
+        "durations": [
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.064,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.466,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 36,
+        "count": 11,
+        "hitFrame": 2,
+        "durations": [
+          0.064,
+          0.096,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.448,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 47,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 57,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 59,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 69,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.66,
+          0.77
+        ],
+        "totalDuration": 1.43,
+        "loop": true
+      }
+    }
+  },
+  "sceptile_mega": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 6,
+    "rows": 6,
+    "totalCells": 32,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.88,
+          0.66
+        ],
+        "totalDuration": 1.54,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 2,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.22,
+          0.176,
+          0.22,
+          0.176
+        ],
+        "totalDuration": 0.792,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Walk",
+        "start": 6,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.16,
+          0.128,
+          0.16,
+          0.128
+        ],
+        "totalDuration": 0.576,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Walk",
+        "start": 10,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.16,
+          0.128,
+          0.16,
+          0.128
+        ],
+        "totalDuration": 0.576,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Walk",
+        "start": 14,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.16,
+          0.128,
+          0.16,
+          0.128
+        ],
+        "totalDuration": 0.576,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Walk",
+        "start": 18,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.22,
+          0.176,
+          0.22,
+          0.176
+        ],
+        "totalDuration": 0.792,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Walk",
+        "start": 22,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.22,
+          0.176,
+          0.22,
+          0.176
+        ],
+        "totalDuration": 0.792,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Idle",
+        "start": 26,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.88,
+          0.66
+        ],
+        "totalDuration": 1.54,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Walk",
+        "start": 28,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.22,
+          0.176,
+          0.22,
+          0.176
+        ],
+        "totalDuration": 0.792,
+        "loop": false
+      }
+    }
+  },
+  "sceptile_mega_shiny": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 6,
+    "rows": 6,
+    "totalCells": 32,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.88,
+          0.66
+        ],
+        "totalDuration": 1.54,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 2,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.22,
+          0.176,
+          0.22,
+          0.176
+        ],
+        "totalDuration": 0.792,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Walk",
+        "start": 6,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.16,
+          0.128,
+          0.16,
+          0.128
+        ],
+        "totalDuration": 0.576,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Walk",
+        "start": 10,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.16,
+          0.128,
+          0.16,
+          0.128
+        ],
+        "totalDuration": 0.576,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Walk",
+        "start": 14,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.16,
+          0.128,
+          0.16,
+          0.128
+        ],
+        "totalDuration": 0.576,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Walk",
+        "start": 18,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.22,
+          0.176,
+          0.22,
+          0.176
+        ],
+        "totalDuration": 0.792,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Walk",
+        "start": 22,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.22,
+          0.176,
+          0.22,
+          0.176
+        ],
+        "totalDuration": 0.792,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Idle",
+        "start": 26,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.88,
+          0.66
+        ],
+        "totalDuration": 1.54,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Walk",
+        "start": 28,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.22,
+          0.176,
+          0.22,
+          0.176
+        ],
+        "totalDuration": 0.792,
+        "loop": false
+      }
+    }
+  },
+  "gardevoir_mega": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 8,
+    "rows": 8,
+    "totalCells": 62,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.132,
+          0.264,
+          0.132,
+          0.264
+        ],
+        "totalDuration": 0.792,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 4,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.176,
+          0.264,
+          0.176,
+          0.264
+        ],
+        "totalDuration": 0.88,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 8,
+        "count": 10,
         "hitFrame": 3,
         "durations": [
           0.032,
@@ -17505,15 +18492,14 @@
           0.032,
           0.032,
           0.032,
-          0.032,
-          0.025
+          0.032
         ],
-        "totalDuration": 0.356,
+        "totalDuration": 0.331,
         "loop": false
       },
       "attack2": {
-        "sourceAnim": "Attack",
-        "start": 27,
+        "sourceAnim": "Strike",
+        "start": 18,
         "count": 10,
         "hitFrame": 3,
         "durations": [
@@ -17533,7 +18519,180 @@
       },
       "shoot": {
         "sourceAnim": "Shoot",
-        "start": 37,
+        "start": 28,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.32,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 38,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 48,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 50,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 60,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.66,
+          0.77
+        ],
+        "totalDuration": 1.43,
+        "loop": true
+      }
+    }
+  },
+  "kyogre_primal": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 9,
+    "rows": 9,
+    "totalCells": 79,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.22,
+          0.308,
+          0.308,
+          0.308,
+          0.308,
+          0.22,
+          0.308,
+          0.308,
+          0.308,
+          0.308
+        ],
+        "totalDuration": 2.904,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 10,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176
+        ],
+        "totalDuration": 1.76,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 20,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.37,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Attack",
+        "start": 30,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.37,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 40,
         "count": 11,
         "hitFrame": 1,
         "durations": [
@@ -17554,7 +18713,7 @@
       },
       "jump": {
         "sourceAnim": "Hop",
-        "start": 48,
+        "start": 51,
         "count": 10,
         "hitFrame": 9,
         "durations": [
@@ -17574,7 +18733,7 @@
       },
       "hurt": {
         "sourceAnim": "Hurt",
-        "start": 58,
+        "start": 61,
         "count": 2,
         "hitFrame": 0,
         "durations": [
@@ -17586,7 +18745,7 @@
       },
       "guard": {
         "sourceAnim": "Charge",
-        "start": 60,
+        "start": 63,
         "count": 10,
         "hitFrame": 5,
         "durations": [
@@ -17606,7 +18765,1723 @@
       },
       "faint": {
         "sourceAnim": "Sleep",
-        "start": 70,
+        "start": 73,
+        "count": 6,
+        "hitFrame": 2,
+        "durations": [
+          0.352,
+          0.264,
+          0.352,
+          0.352,
+          0.264,
+          0.352
+        ],
+        "totalDuration": 1.936,
+        "loop": true
+      }
+    }
+  },
+  "mewtwo_mega": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 9,
+    "rows": 8,
+    "totalCells": 70,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 8,
+        "hitFrame": 3,
+        "durations": [
+          0.44,
+          0.33,
+          0.264,
+          0.264,
+          0.264,
+          0.33,
+          0.264,
+          0.33
+        ],
+        "totalDuration": 2.486,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 8,
+        "count": 6,
+        "hitFrame": 2,
+        "durations": [
+          0.264,
+          0.176,
+          0.176,
+          0.264,
+          0.176,
+          0.176
+        ],
+        "totalDuration": 1.232,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 14,
+        "count": 11,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.048,
+          0.064,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.379,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Attack",
+        "start": 25,
+        "count": 11,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.048,
+          0.064,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.379,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 36,
+        "count": 9,
+        "hitFrame": 6,
+        "durations": [
+          0.048,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.048
+        ],
+        "totalDuration": 0.656,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 45,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 55,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 57,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.088,
+          0.088,
+          0.088,
+          0.088,
+          0.088,
+          0.088,
+          0.088,
+          0.088,
+          0.088,
+          0.088
+        ],
+        "totalDuration": 0.88,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 67,
+        "count": 3,
+        "hitFrame": 1,
+        "durations": [
+          0.66,
+          0.77,
+          0.66
+        ],
+        "totalDuration": 2.09,
+        "loop": true
+      }
+    }
+  },
+  "alakazam_mega": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 9,
+    "rows": 9,
+    "totalCells": 80,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 8,
+        "hitFrame": 3,
+        "durations": [
+          0.132,
+          0.132,
+          0.132,
+          0.132,
+          0.132,
+          0.132,
+          0.132,
+          0.132
+        ],
+        "totalDuration": 1.056,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 8,
+        "count": 8,
+        "hitFrame": 3,
+        "durations": [
+          0.176,
+          0.22,
+          0.176,
+          0.22,
+          0.176,
+          0.22,
+          0.176,
+          0.22
+        ],
+        "totalDuration": 1.584,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 16,
+        "count": 11,
+        "hitFrame": 4,
+        "durations": [
+          0.064,
+          0.032,
+          0.064,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.064
+        ],
+        "totalDuration": 0.427,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Strike",
+        "start": 27,
+        "count": 11,
+        "hitFrame": 4,
+        "durations": [
+          0.064,
+          0.032,
+          0.064,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.064
+        ],
+        "totalDuration": 0.427,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 38,
+        "count": 12,
+        "hitFrame": 6,
+        "durations": [
+          0.032,
+          0.032,
+          0.064,
+          0.096,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.064
+        ],
+        "totalDuration": 0.512,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 50,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 60,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 62,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 72,
+        "count": 8,
+        "hitFrame": 3,
+        "durations": [
+          0.22,
+          0.198,
+          0.176,
+          0.308,
+          0.22,
+          0.198,
+          0.176,
+          0.308
+        ],
+        "totalDuration": 1.804,
+        "loop": true
+      }
+    }
+  },
+  "gengar_mega": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 9,
+    "rows": 8,
+    "totalCells": 69,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 8,
+        "hitFrame": 3,
+        "durations": [
+          0.88,
+          0.088,
+          0.066,
+          0.066,
+          0.066,
+          0.066,
+          0.066,
+          0.088
+        ],
+        "totalDuration": 1.386,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 8,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.176,
+          0.22,
+          0.176,
+          0.22
+        ],
+        "totalDuration": 0.792,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 12,
+        "count": 11,
+        "hitFrame": 4,
+        "durations": [
+          0.064,
+          0.032,
+          0.064,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.064
+        ],
+        "totalDuration": 0.427,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Strike",
+        "start": 23,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.032,
+          0.064,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.064
+        ],
+        "totalDuration": 0.384,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 33,
+        "count": 12,
+        "hitFrame": 6,
+        "durations": [
+          0.032,
+          0.064,
+          0.025,
+          0.025,
+          0.16,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.53,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 45,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 55,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 57,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 67,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.66,
+          0.77
+        ],
+        "totalDuration": 1.43,
+        "loop": true
+      }
+    }
+  },
+  "gardevoir_mega_shiny": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 8,
+    "rows": 8,
+    "totalCells": 62,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.132,
+          0.264,
+          0.132,
+          0.264
+        ],
+        "totalDuration": 0.792,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 4,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.176,
+          0.264,
+          0.176,
+          0.264
+        ],
+        "totalDuration": 0.88,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 8,
+        "count": 10,
+        "hitFrame": 3,
+        "durations": [
+          0.032,
+          0.064,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.331,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Strike",
+        "start": 18,
+        "count": 10,
+        "hitFrame": 3,
+        "durations": [
+          0.032,
+          0.064,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.331,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 28,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.32,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 38,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 48,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 50,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 60,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.66,
+          0.77
+        ],
+        "totalDuration": 1.43,
+        "loop": true
+      }
+    }
+  },
+  "kyogre_primal_shiny": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 9,
+    "rows": 9,
+    "totalCells": 79,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.22,
+          0.308,
+          0.308,
+          0.308,
+          0.308,
+          0.22,
+          0.308,
+          0.308,
+          0.308,
+          0.308
+        ],
+        "totalDuration": 2.904,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 10,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176,
+          0.176
+        ],
+        "totalDuration": 1.76,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 20,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.37,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Attack",
+        "start": 30,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.37,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 40,
+        "count": 11,
+        "hitFrame": 1,
+        "durations": [
+          0.032,
+          0.096,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.416,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 51,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 61,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 63,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 73,
+        "count": 6,
+        "hitFrame": 2,
+        "durations": [
+          0.352,
+          0.264,
+          0.352,
+          0.352,
+          0.264,
+          0.352
+        ],
+        "totalDuration": 1.936,
+        "loop": true
+      }
+    }
+  },
+  "mewtwo_mega_shiny": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 9,
+    "rows": 8,
+    "totalCells": 70,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 8,
+        "hitFrame": 3,
+        "durations": [
+          0.44,
+          0.33,
+          0.264,
+          0.264,
+          0.264,
+          0.33,
+          0.264,
+          0.33
+        ],
+        "totalDuration": 2.486,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 8,
+        "count": 6,
+        "hitFrame": 2,
+        "durations": [
+          0.264,
+          0.176,
+          0.176,
+          0.264,
+          0.176,
+          0.176
+        ],
+        "totalDuration": 1.232,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 14,
+        "count": 11,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.048,
+          0.064,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.379,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Attack",
+        "start": 25,
+        "count": 11,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.048,
+          0.064,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.379,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 36,
+        "count": 9,
+        "hitFrame": 6,
+        "durations": [
+          0.048,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.08,
+          0.048
+        ],
+        "totalDuration": 0.656,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 45,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 55,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 57,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.088,
+          0.088,
+          0.088,
+          0.088,
+          0.088,
+          0.088,
+          0.088,
+          0.088,
+          0.088,
+          0.088
+        ],
+        "totalDuration": 0.88,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 67,
+        "count": 3,
+        "hitFrame": 1,
+        "durations": [
+          0.66,
+          0.77,
+          0.66
+        ],
+        "totalDuration": 2.09,
+        "loop": true
+      }
+    }
+  },
+  "alakazam_mega_shiny": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 9,
+    "rows": 9,
+    "totalCells": 80,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 8,
+        "hitFrame": 3,
+        "durations": [
+          0.132,
+          0.132,
+          0.132,
+          0.132,
+          0.132,
+          0.132,
+          0.132,
+          0.132
+        ],
+        "totalDuration": 1.056,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 8,
+        "count": 8,
+        "hitFrame": 3,
+        "durations": [
+          0.176,
+          0.22,
+          0.176,
+          0.22,
+          0.176,
+          0.22,
+          0.176,
+          0.22
+        ],
+        "totalDuration": 1.584,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 16,
+        "count": 11,
+        "hitFrame": 4,
+        "durations": [
+          0.064,
+          0.032,
+          0.064,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.064
+        ],
+        "totalDuration": 0.427,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Strike",
+        "start": 27,
+        "count": 11,
+        "hitFrame": 4,
+        "durations": [
+          0.064,
+          0.032,
+          0.064,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.064
+        ],
+        "totalDuration": 0.427,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 38,
+        "count": 12,
+        "hitFrame": 6,
+        "durations": [
+          0.032,
+          0.032,
+          0.064,
+          0.096,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.064
+        ],
+        "totalDuration": 0.512,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 50,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 60,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 62,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 72,
+        "count": 8,
+        "hitFrame": 3,
+        "durations": [
+          0.22,
+          0.198,
+          0.176,
+          0.308,
+          0.22,
+          0.198,
+          0.176,
+          0.308
+        ],
+        "totalDuration": 1.804,
+        "loop": true
+      }
+    }
+  },
+  "gengar_mega_shiny": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 9,
+    "rows": 8,
+    "totalCells": 69,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 8,
+        "hitFrame": 3,
+        "durations": [
+          0.88,
+          0.088,
+          0.066,
+          0.066,
+          0.066,
+          0.066,
+          0.066,
+          0.088
+        ],
+        "totalDuration": 1.386,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 8,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.176,
+          0.22,
+          0.176,
+          0.22
+        ],
+        "totalDuration": 0.792,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 12,
+        "count": 11,
+        "hitFrame": 4,
+        "durations": [
+          0.064,
+          0.032,
+          0.064,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.064
+        ],
+        "totalDuration": 0.427,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Strike",
+        "start": 23,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.032,
+          0.064,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.064
+        ],
+        "totalDuration": 0.384,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 33,
+        "count": 12,
+        "hitFrame": 6,
+        "durations": [
+          0.032,
+          0.064,
+          0.025,
+          0.025,
+          0.16,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.53,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 45,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 55,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 57,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 67,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.66,
+          0.77
+        ],
+        "totalDuration": 1.43,
+        "loop": true
+      }
+    }
+  },
+  "groudon_primal": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 9,
+    "rows": 9,
+    "totalCells": 74,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 14,
+        "hitFrame": 6,
+        "durations": [
+          1.32,
+          0.22,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.22
+        ],
+        "totalDuration": 2.244,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 14,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.22,
+          0.264,
+          0.22,
+          0.264
+        ],
+        "totalDuration": 0.968,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 18,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.37,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Strike",
+        "start": 28,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.37,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 38,
+        "count": 12,
+        "hitFrame": 2,
+        "durations": [
+          0.032,
+          0.032,
+          0.096,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.448,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 50,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 60,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 62,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 72,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.66,
+          0.77
+        ],
+        "totalDuration": 1.43,
+        "loop": true
+      }
+    }
+  },
+  "rayquaza_mega": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 9,
+    "rows": 9,
+    "totalCells": 75,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.22,
+          0.308,
+          0.308,
+          0.308,
+          0.308,
+          0.22,
+          0.308,
+          0.308,
+          0.308,
+          0.308
+        ],
+        "totalDuration": 2.904,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 10,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.352,
+          0.352,
+          0.352,
+          0.352
+        ],
+        "totalDuration": 1.408,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 14,
+        "count": 10,
+        "hitFrame": 3,
+        "durations": [
+          0.032,
+          0.064,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.331,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Attack",
+        "start": 24,
+        "count": 10,
+        "hitFrame": 3,
+        "durations": [
+          0.032,
+          0.064,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.331,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 34,
+        "count": 11,
+        "hitFrame": 1,
+        "durations": [
+          0.032,
+          0.096,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.416,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 45,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 55,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 57,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 67,
         "count": 8,
         "hitFrame": 3,
         "durations": [
@@ -17620,6 +20495,699 @@
           0.66
         ],
         "totalDuration": 2.64,
+        "loop": true
+      }
+    }
+  },
+  "lucario_mega": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 9,
+    "rows": 9,
+    "totalCells": 74,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.88,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.264
+        ],
+        "totalDuration": 1.496,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 10,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.176,
+          0.22,
+          0.176,
+          0.22
+        ],
+        "totalDuration": 0.792,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "QuickStrike",
+        "start": 14,
+        "count": 15,
+        "hitFrame": 3,
+        "durations": [
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.48,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Strike",
+        "start": 29,
+        "count": 9,
+        "hitFrame": 2,
+        "durations": [
+          0.032,
+          0.096,
+          0.025,
+          0.032,
+          0.032,
+          0.096,
+          0.025,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.402,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "SpAttack",
+        "start": 38,
+        "count": 12,
+        "hitFrame": 4,
+        "durations": [
+          0.064,
+          0.025,
+          0.032,
+          0.064,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.441,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 50,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 60,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 62,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 72,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.66,
+          0.77
+        ],
+        "totalDuration": 1.43,
+        "loop": true
+      }
+    }
+  },
+  "groudon_primal_shiny": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 9,
+    "rows": 9,
+    "totalCells": 74,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 14,
+        "hitFrame": 6,
+        "durations": [
+          1.32,
+          0.22,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.22
+        ],
+        "totalDuration": 2.244,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 14,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.22,
+          0.264,
+          0.22,
+          0.264
+        ],
+        "totalDuration": 0.968,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 18,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.37,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Strike",
+        "start": 28,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.032,
+          0.096,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.37,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 38,
+        "count": 12,
+        "hitFrame": 2,
+        "durations": [
+          0.032,
+          0.032,
+          0.096,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.448,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 50,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 60,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 62,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 72,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.66,
+          0.77
+        ],
+        "totalDuration": 1.43,
+        "loop": true
+      }
+    }
+  },
+  "rayquaza_mega_shiny": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 9,
+    "rows": 9,
+    "totalCells": 75,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.22,
+          0.308,
+          0.308,
+          0.308,
+          0.308,
+          0.22,
+          0.308,
+          0.308,
+          0.308,
+          0.308
+        ],
+        "totalDuration": 2.904,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 10,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.352,
+          0.352,
+          0.352,
+          0.352
+        ],
+        "totalDuration": 1.408,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "Attack",
+        "start": 14,
+        "count": 10,
+        "hitFrame": 3,
+        "durations": [
+          0.032,
+          0.064,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.331,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Attack",
+        "start": 24,
+        "count": 10,
+        "hitFrame": 3,
+        "durations": [
+          0.032,
+          0.064,
+          0.025,
+          0.025,
+          0.025,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.331,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "Shoot",
+        "start": 34,
+        "count": 11,
+        "hitFrame": 1,
+        "durations": [
+          0.032,
+          0.096,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.416,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 45,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 55,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 57,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 67,
+        "count": 8,
+        "hitFrame": 3,
+        "durations": [
+          0.22,
+          0.22,
+          0.22,
+          0.66,
+          0.22,
+          0.22,
+          0.22,
+          0.66
+        ],
+        "totalDuration": 2.64,
+        "loop": true
+      }
+    }
+  },
+  "lucario_mega_shiny": {
+    "cellSize": 96,
+    "anchorYRatio": 0.125,
+    "cols": 9,
+    "rows": 9,
+    "totalCells": 74,
+    "actions": {
+      "idle": {
+        "sourceAnim": "Idle",
+        "start": 0,
+        "count": 10,
+        "hitFrame": 4,
+        "durations": [
+          0.88,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.264
+        ],
+        "totalDuration": 1.496,
+        "loop": true
+      },
+      "walk": {
+        "sourceAnim": "Walk",
+        "start": 10,
+        "count": 4,
+        "hitFrame": 1,
+        "durations": [
+          0.176,
+          0.22,
+          0.176,
+          0.22
+        ],
+        "totalDuration": 0.792,
+        "loop": true
+      },
+      "attack1": {
+        "sourceAnim": "QuickStrike",
+        "start": 14,
+        "count": 15,
+        "hitFrame": 3,
+        "durations": [
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.48,
+        "loop": false
+      },
+      "attack2": {
+        "sourceAnim": "Strike",
+        "start": 29,
+        "count": 9,
+        "hitFrame": 2,
+        "durations": [
+          0.032,
+          0.096,
+          0.025,
+          0.032,
+          0.032,
+          0.096,
+          0.025,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.402,
+        "loop": false
+      },
+      "shoot": {
+        "sourceAnim": "SpAttack",
+        "start": 38,
+        "count": 12,
+        "hitFrame": 4,
+        "durations": [
+          0.064,
+          0.025,
+          0.032,
+          0.064,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032,
+          0.032
+        ],
+        "totalDuration": 0.441,
+        "loop": false
+      },
+      "jump": {
+        "sourceAnim": "Hop",
+        "start": 50,
+        "count": 10,
+        "hitFrame": 9,
+        "durations": [
+          0.044,
+          0.025,
+          0.044,
+          0.066,
+          0.088,
+          0.088,
+          0.066,
+          0.044,
+          0.025,
+          0.044
+        ],
+        "totalDuration": 0.534,
+        "loop": false
+      },
+      "hurt": {
+        "sourceAnim": "Hurt",
+        "start": 60,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.044,
+          0.176
+        ],
+        "totalDuration": 0.22,
+        "loop": false
+      },
+      "guard": {
+        "sourceAnim": "Charge",
+        "start": 62,
+        "count": 10,
+        "hitFrame": 5,
+        "durations": [
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044,
+          0.044
+        ],
+        "totalDuration": 0.44,
+        "loop": true
+      },
+      "faint": {
+        "sourceAnim": "Sleep",
+        "start": 72,
+        "count": 2,
+        "hitFrame": 0,
+        "durations": [
+          0.66,
+          0.77
+        ],
+        "totalDuration": 1.43,
         "loop": true
       }
     }

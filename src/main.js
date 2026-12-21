@@ -21,8 +21,8 @@ import {
   ELEMENT_META,
   TM_CATALOG,
   ALT_SKINS_CATALOG,
-  MEGA_CAPABLE_LINES,
-  GIGAMAX_CAPABLE_LINES,
+  resolveTransformationForForm,
+  getSignatureSkillForPokemon,
   getElementMeta,
   getAltSkinMeta,
 } from './data/movesCatalog.js';
@@ -588,6 +588,21 @@ function flashLockedNotice(form) {
   }, 3100);
 }
 
+function canPickLineForSlot(lineId, slotNum = state.activePickSlot) {
+  if (!lineId) return false;
+  const legOrSec = isLegendaryOrSecret(lineId);
+  if (legOrSec && !progression.isRotomHackUnlocked()) {
+    return false;
+  }
+  if (state.mode === 'spectate') {
+    return true;
+  }
+  if (slotNum === 2 && state.mode !== 'pvp' && state.mode !== 'raid_local') {
+    return true;
+  }
+  return progression.isUnlocked(lineId);
+}
+
 function getVisibleRosterLines() {
   if (!progression.isRotomHackUnlocked()) {
     return POKEMON_LINES;
@@ -639,19 +654,19 @@ function buildRosterGrid() {
     card.appendChild(meta);
     card.appendChild(badges);
 
-    card.addEventListener('click', () => {
-      const unlocked = progression.isUnlocked(line.lineId);
-      const pickingForCpu =
-        state.mode === 'spectate' || (state.activePickSlot === 2 && state.mode !== 'pvp');
+    card.addEventListener('click', (e) => {
+      e.preventDefault();
+      const targetSlot = roomClient.room ? 1 : state.activePickSlot;
+      const canPick = canPickLineForSlot(line.lineId, targetSlot);
 
-      if (!unlocked && !pickingForCpu) {
-        flashLockedNotice(form);
+      if (!canPick) {
+        flashLockedNotice(progression.getCurrentForm(line.lineId));
         return;
       }
 
-      if (state.activePickSlot === 1) {
+      if (targetSlot === 1) {
         state.p1Id = line.lineId;
-        state.p1ExactFormOverride = null;
+        state.p1ExactFormOverride = state.mode === 'spectate' ? progression.getCurrentForm(line.lineId) : null;
         state.p1Shiny =
           progression.hasShinyUnlocked(line.lineId) && progression.ensureBuildEntry(line.lineId).useShiny;
         if (roomClient.room) {
@@ -1036,14 +1051,11 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
   const strongTxt = formatTypeIconsList(matchups.strongAgainst);
   const weakTxt = formatTypeIconsList(matchups.weakTo);
 
-  const canMega = cs.enableMega !== false && MEGA_CAPABLE_LINES.has(evoStatus.lineId);
-  const canDyna = cs.enableDynamax !== false;
-  const isGiga = GIGAMAX_CAPABLE_LINES.has(evoStatus.lineId);
-  const transformNote = canMega
-    ? '🧬 Round 2 (50% HP): Mega Evolución disponible'
-    : canDyna
-      ? `🌩️ Round 2 (50% HP): ${isGiga ? 'Forma Gigamax' : 'Dinamax'} disponible`
-      : '';
+  const exactTrans = resolveTransformationForForm(poke, cs);
+  const sigSkill = getSignatureSkillForPokemon(poke);
+  const transformNote = exactTrans
+    ? `${exactTrans.badge} Con botón: <strong>${exactTrans.title}</strong> (Round 2 a 50% HP)`
+    : '';
 
   const evoChipsHtml = evoStatus.line.stages
     .map((st, idx) => {
@@ -1171,6 +1183,14 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
 
     ${builderHtml}
 
+    <div class="tactical-ability-card sig-card">
+      <div class="tactical-ability-head">
+        <strong>${sigSkill.icon} HABILIDAD [30s]: ${sigSkill.name}</strong>
+        <span class="mini-tag">CD 30s</span>
+      </div>
+      <div class="tactical-ability-desc">${sigSkill.desc}</div>
+    </div>
+
     <div class="tactical-ability-card">
       <div class="tactical-ability-head">
         <strong>✦ PASIVA: ${poke.passive.name}</strong>
@@ -1243,18 +1263,22 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
 function ensureValidUnlockedSelections() {
   state.p1Id = getLineById(state.p1Id).lineId;
   state.p2Id = getLineById(state.p2Id).lineId;
-  if (!progression.isUnlocked(state.p1Id)) {
-    state.p1Id = getLineById(progression.getRandomUnlockedId()).lineId;
+
+  // Determinista y consistente con canPickLineForSlot: jamás salta a un Pokémon aleatorio al hacer clic
+  if (!canPickLineForSlot(state.p1Id, 1)) {
+    state.p1Id = getLineById(progression.getFirstUnlockedId()).lineId;
+    state.p1ExactFormOverride = null;
   }
-  const isHumanP2 = state.mode === 'pvp' || state.mode === 'raid_local';
-  if (isHumanP2 && !progression.isUnlocked(state.p2Id)) {
-    const unlocked = progression.getUnlockedIds();
-    state.p2Id = unlocked.find((id) => id !== state.p1Id) || unlocked[0];
-  } else if (!isHumanP2 && isLegendaryOrSecret(state.p2Id) && !progression.isRotomHackUnlocked()) {
-    // Los Legendarios son exclusivos de Jefes Arcade / Modo Run salvo que Rotom FASO esté activo
-    const fallback = pickRandomCpuRival(state.p1Id, 0);
-    state.p2Id = fallback.lineId;
-    state.p2FormOverride = fallback.form;
+  if (!canPickLineForSlot(state.p2Id, 2)) {
+    const isHumanP2 = state.mode === 'pvp' || state.mode === 'raid_local';
+    if (isHumanP2) {
+      const unlocked = progression.getUnlockedIds();
+      state.p2Id = unlocked.find((id) => id !== state.p1Id) || unlocked[0] || state.p1Id;
+    } else {
+      const fallbackLine = POKEMON_LINES.find((l) => l.lineId !== state.p1Id) || POKEMON_LINES[0];
+      state.p2Id = fallbackLine.lineId;
+      state.p2FormOverride = fallbackLine.basicForm;
+    }
   }
 }
 
@@ -1327,14 +1351,12 @@ function refreshSelectionUI() {
   state.p1Shiny = p1HasShiny ? Boolean(progression.ensureBuildEntry(state.p1Id).useShiny) : false;
   state.p2Shiny = p2HasShiny ? Boolean(progression.ensureBuildEntry(state.p2Id).useShiny) : false;
 
-  const pickingCpuNow = isSpectate || (state.activePickSlot === 2 && !isPvp);
   const remToday = progression.getRemainingToday();
   document.querySelectorAll('.poke-card').forEach((card) => {
     const lineId = card.dataset.id;
     const form = progression.getCurrentForm(lineId);
     const unlocked = progression.isUnlocked(lineId);
-    const canPickHere = unlocked || pickingCpuNow;
-    const daysLeft = progression.getDaysUntilUnlock(lineId);
+    const canPickHere = canPickLineForSlot(lineId, isOnlinePick ? 1 : state.activePickSlot);
     const isP1 = lineId === state.p1Id;
     const isP2 = !isOnlinePick && lineId === state.p2Id;
 
@@ -1362,7 +1384,7 @@ function refreshSelectionUI() {
 
     const badgeWrap = document.getElementById(`badges-${lineId}`);
     badgeWrap.innerHTML =
-      (!unlocked && !isP2 && !pickingCpuNow ? `<span class="lock-day-pill">${lockPillTxt}</span>` : '') +
+      (!canPickHere && !isP2 ? `<span class="lock-day-pill">${lockPillTxt}</span>` : '') +
       (isP1 ? `<span class="sel-badge p1">${isSpectate ? 'C1' : 'J1'}</span>` : '') +
       (isP2 ? `<span class="sel-badge p2">${isPvp ? 'J2' : 'CPU'}</span>` : '');
   });
@@ -1734,6 +1756,18 @@ function refreshDockKeyLabels() {
   document.getElementById('dockGuardKey').textContent = hasGp
     ? `${formatKeyCode(c1.guard)} / 🎮 ${formatGamepadBinding(g1.guard)}`
     : formatKeyCode(c1.guard);
+  const sigEl = document.getElementById('dockSigKey');
+  if (sigEl) {
+    sigEl.textContent = hasGp
+      ? `${formatKeyCode(c1.signature)} / 🎮 ${formatGamepadBinding(g1.signature)}`
+      : formatKeyCode(c1.signature);
+  }
+  const transEl = document.getElementById('dockTransKey');
+  if (transEl) {
+    transEl.textContent = hasGp
+      ? `${formatKeyCode(c1.transform)} / 🎮 ${formatGamepadBinding(g1.transform)}`
+      : formatKeyCode(c1.transform);
+  }
   document.getElementById('dockUltKey').textContent = hasGp
     ? `${formatKeyCode(c1.ultimate)} / 🎮 ${formatGamepadBinding(g1.ultimate)}`
     : formatKeyCode(c1.ultimate);
@@ -1763,16 +1797,11 @@ function launchBattle() {
   let p2Form;
   if (state.mode === 'pvp' || state.mode === 'raid_local') {
     p2Form = progression.getCurrentForm(state.p2Id);
-  } else if (!state.cpuRandomRival && state.p2FormOverride && getLineById(state.p2FormOverride.id).lineId === state.p2Id) {
+  } else if (state.p2FormOverride && getLineById(state.p2FormOverride.id).lineId === state.p2Id) {
     p2Form = state.p2FormOverride;
-  } else if (!state.cpuRandomRival) {
+  } else {
     const stIdx = Math.min(getLineById(state.p2Id).stages.length - 1, p1Form.evoStage || 0);
     p2Form = getPokemonByLineAndStage(state.p2Id, stIdx);
-  } else {
-    const randPick = pickRandomCpuRival(state.p1Id, p1Form.evoStage || 0);
-    state.p2Id = randPick.lineId;
-    state.p2FormOverride = randPick.form;
-    p2Form = randPick.form;
   }
 
   const combatSettings = progression.getCombatSettings();
@@ -1877,6 +1906,42 @@ function updateBattleHud(snap) {
     localF.spCd > 0 ? `${localF.spName} (${localF.spCd.toFixed(1)}s)` : localF.spName;
   document.getElementById('chipSp').classList.toggle('cooldown', localF.spCd > 0);
 
+  const chipSig = document.getElementById('chipSig');
+  const lblSig = document.getElementById('lblSig');
+  if (chipSig && lblSig) {
+    const onSigCd = (localF.sigCd || 0) > 0;
+    chipSig.classList.toggle('cooldown', onSigCd);
+    lblSig.textContent = onSigCd
+      ? `${localF.sigName} (${Math.ceil(localF.sigCd)}s)`
+      : `${localF.sigIcon || '✦'} ${localF.sigName}`;
+  }
+
+  const touchBtnSig = document.getElementById('touchBtnSig');
+  const lblTouchSig = document.getElementById('lblTouchSig');
+  if (touchBtnSig && lblTouchSig) {
+    const onSigCd = (localF.sigCd || 0) > 0;
+    touchBtnSig.classList.toggle('cooldown', onSigCd);
+    lblTouchSig.textContent = onSigCd ? `${Math.ceil(localF.sigCd)}s` : 'Hab.';
+  }
+
+  const chipTrans = document.getElementById('chipTrans');
+  const lblTrans = document.getElementById('lblTrans');
+  if (chipTrans && lblTrans) {
+    chipTrans.classList.toggle('hidden', !localF.transformReady);
+    if (localF.transformReady) {
+      lblTrans.textContent = `¡${localF.transformBadge}!`;
+    }
+  }
+
+  const touchBtnTrans = document.getElementById('touchBtnTrans');
+  const lblTouchTrans = document.getElementById('lblTouchTrans');
+  if (touchBtnTrans && lblTouchTrans) {
+    touchBtnTrans.classList.toggle('hidden', !localF.transformReady);
+    if (localF.transformReady) {
+      lblTouchTrans.textContent = localF.transformBadge.replace(/^[^\s]+\s*/, '') || 'MEGA';
+    }
+  }
+
   const ultChip = document.getElementById('chipUlt');
   ultChip.classList.toggle('ready', localF.ultReady);
   document.getElementById('lblUlt').textContent = localF.ultReady
@@ -1912,13 +1977,19 @@ function updateSingleFighterHud(suffix, fSnap, winsCount, roundsToWin, keyHint) 
   document.getElementById(`hudName${suffix}`).textContent = `${fSnap.name}${fSnap.isShiny ? ' ✨' : ''}`;
   document.getElementById(`hudHpNum${suffix}`).textContent = `${fSnap.hp} / ${fSnap.maxHp}`;
 
-  const pKey = `${fSnap.id}_${Boolean(fSnap.isShiny)}`;
+  const pKey = `${fSnap.activeSpriteId || fSnap.id}_${Boolean(fSnap.isShiny)}`;
   if (suffix === 'P1' && lastPortraitKeyP1 !== pKey) {
     lastPortraitKeyP1 = pKey;
-    document.getElementById('hudPortraitImgP1').src = getGbaPortraitUrl(fSnap.id, fSnap.isShiny);
+    document.getElementById('hudPortraitImgP1').src = getGbaPortraitUrl(
+      fSnap.activeSpriteId || fSnap.id,
+      fSnap.isShiny
+    );
   } else if (suffix === 'P2' && lastPortraitKeyP2 !== pKey) {
     lastPortraitKeyP2 = pKey;
-    document.getElementById('hudPortraitImgP2').src = getGbaPortraitUrl(fSnap.id, fSnap.isShiny);
+    document.getElementById('hudPortraitImgP2').src = getGbaPortraitUrl(
+      fSnap.activeSpriteId || fSnap.id,
+      fSnap.isShiny
+    );
   }
 
   const passiveEl = document.getElementById(`hudPassive${suffix}`);
@@ -3088,10 +3159,10 @@ function initGamepadMenuNavigation() {
 
     const axX = gp.axes[0] || 0;
     const axY = gp.axes[1] || 0;
-    const up = Boolean(gp.buttons[12]?.pressed) || axY < -0.55;
-    const down = Boolean(gp.buttons[13]?.pressed) || axY > 0.55;
-    const left = Boolean(gp.buttons[14]?.pressed) || axX < -0.55;
-    const right = Boolean(gp.buttons[15]?.pressed) || axX > 0.55;
+    const up = Boolean(gp.buttons[12]?.pressed) || axY < -0.68;
+    const down = Boolean(gp.buttons[13]?.pressed) || axY > 0.68;
+    const left = Boolean(gp.buttons[14]?.pressed) || axX < -0.68;
+    const right = Boolean(gp.buttons[15]?.pressed) || axX > 0.68;
     const confirm = Boolean(gp.buttons[0]?.pressed);
     const back = Boolean(gp.buttons[1]?.pressed);
 

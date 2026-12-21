@@ -25,6 +25,7 @@ export class VFXManager {
     this.dustPuffs2D = [];
     this.airRings2D = [];
     this.muzzleFlashes2D = [];
+    this.vineLashes2D = [];
     this.souls = []; // { mode: 'out' | 'in', fighter, startX, startY, age, duration }
     this.shakeTime = 0;
     this.shakeIntensity = 0;
@@ -32,15 +33,16 @@ export class VFXManager {
     this.hdImageCache = new Map();
   }
 
-  getHdSprite(poke, isShiny = false) {
+  getHdSprite(poke, isShiny = false, overrideApiId = null) {
     if (!poke) return null;
-    const key = `${poke.id}_${isShiny ? 's' : 'n'}`;
+    const apiKey = overrideApiId || poke.id;
+    const key = `${apiKey}_${isShiny ? 's' : 'n'}`;
     if (this.hdImageCache.has(key)) {
       const entry = this.hdImageCache.get(key);
       return entry.img && entry.img.complete && entry.img.naturalWidth > 0 ? entry.img : null;
     }
 
-    const dexNum = Number(String(poke.dex || '').replace(/\D/g, '')) || 0;
+    const dexNum = overrideApiId || Number(String(poke.dex || '').replace(/\D/g, '')) || 0;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     const primaryUrl = dexNum
@@ -49,7 +51,10 @@ export class VFXManager {
     img.onerror = () => {
       if (!img.dataset.fallbackTried) {
         img.dataset.fallbackTried = '1';
-        img.src = `./assets/pokemon/${poke.id}_3d.png`;
+        const baseDex = Number(String(poke.dex || '').replace(/\D/g, '')) || 0;
+        img.src = baseDex
+          ? `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${baseDex}.png`
+          : `./assets/pokemon/${poke.id}_3d.png`;
       }
     };
     img.src = primaryUrl;
@@ -76,6 +81,7 @@ export class VFXManager {
     this.dustPuffs2D = [];
     this.airRings2D = [];
     this.muzzleFlashes2D = [];
+    this.vineLashes2D = [];
     this.souls = [];
     this.shakeTime = 0;
     this.shakeIntensity = 0;
@@ -259,6 +265,28 @@ export class VFXManager {
     }
   }
 
+  spawnVineLash(x1, y1, x2, y2, color = '#22c55e', fromNet = false) {
+    this.vineLashes2D.push({
+      x1,
+      y1,
+      x2,
+      y2,
+      color,
+      life: 0.44,
+      maxLife: 0.44,
+    });
+    if (!fromNet && this.onNetEvent) {
+      this.onNetEvent({
+        t: 'vine',
+        x1: Math.round(x1),
+        y1: Math.round(y1),
+        x2: Math.round(x2),
+        y2: Math.round(y2),
+        col: color,
+      });
+    }
+  }
+
   spawnBeam(x1, y1, x2, y2, width = 44, color = '#38bdf8', _coreColor = '#ffffff', duration = 0.45, fromNet = false) {
     if (this.renderer3D) {
       this.renderer3D.spawnBeam3D(x1, y1, x2, y2, width, color, duration);
@@ -314,6 +342,11 @@ export class VFXManager {
     for (let i = this.muzzleFlashes2D.length - 1; i >= 0; i--) {
       this.muzzleFlashes2D[i].life -= dt;
       if (this.muzzleFlashes2D[i].life <= 0) this.muzzleFlashes2D.splice(i, 1);
+    }
+
+    for (let i = this.vineLashes2D.length - 1; i >= 0; i--) {
+      this.vineLashes2D[i].life -= dt;
+      if (this.vineLashes2D[i].life <= 0) this.vineLashes2D.splice(i, 1);
     }
 
     for (let i = this.souls.length - 1; i >= 0; i--) {
@@ -699,24 +732,26 @@ export class VFXManager {
         ctx.restore();
       }
 
-      // 1a-ter. AURA DE MEGA EVOLUCIÓN (prisma arcoíris + ADN) O NUBES CARMESÍ DE DINAMAX / GIGAMAX
+      // 1a-ter. AURA DE MEGA EVOLUCIÓN / PRIMIGENIA O NUBES CARMESÍ DE DINAMAX / GIGAMAX
       if (f.transformedMode && !f.isFainted) {
         ctx.save();
-        if (f.transformedMode === 'mega') {
+        if (f.transformedMode === 'mega' || f.transformedMode === 'primal') {
           ctx.globalCompositeOperation = 'lighter';
           const hueShift = (nowT * 140) % 360;
-          ctx.strokeStyle = `hsla(${hueShift}, 95%, 68%, 0.85)`;
+          const ringCol1 = f.transformedMode === 'primal' ? '#f97316' : `hsla(${hueShift}, 95%, 68%, 0.85)`;
+          const ringCol2 = f.transformedMode === 'primal' ? '#38bdf8' : `hsla(${(hueShift + 120) % 360}, 95%, 68%, 0.75)`;
+          ctx.strokeStyle = ringCol1;
           ctx.lineWidth = 2.6;
           ctx.beginPath();
           ctx.ellipse(footPt.x, bodyCy, dw * 0.42, dh * 0.44, Math.sin(nowT * 3) * 0.3, 0, Math.PI * 2);
           ctx.stroke();
-          ctx.strokeStyle = `hsla(${(hueShift + 120) % 360}, 95%, 68%, 0.75)`;
+          ctx.strokeStyle = ringCol2;
           ctx.beginPath();
           ctx.ellipse(footPt.x, bodyCy, dw * 0.32, dh * 0.46, -Math.sin(nowT * 3) * 0.35, 0, Math.PI * 2);
           ctx.stroke();
-        } else if (f.transformedMode === 'gigamax') {
+        } else if (f.transformedMode === 'gigamax' || f.transformedMode === 'dynamax') {
           // 3 Nubes Dinamax carmesí orbitando sobre la cabeza del Pokémon gigante
-          const cloudBaseY = footPt.y - dh * 0.92;
+          const cloudBaseY = footPt.y - dh * 0.94;
           ctx.globalCompositeOperation = 'lighter';
           const dAura = ctx.createRadialGradient(footPt.x, bodyCy, 10, footPt.x, bodyCy, dw * 0.62);
           dAura.addColorStop(0, 'rgba(244, 63, 94, 0.36)');
@@ -855,6 +890,46 @@ export class VFXManager {
         ctx.drawImage(frame.image, frame.sx, frame.sy, frame.sw, frame.sh, -dw / 2, -dh + pivotOffsetY, dw, dh);
       }
       ctx.restore();
+
+      // 1d-post. Efecto visual de Parálisis / Enredaderas / Prisión Astral cuando el rival está inmovilizado
+      if (f.paralyzeTimer > 0 && !f.isFainted) {
+        ctx.save();
+        if (f.paralyzeStyle === 'vines') {
+          for (let v = 0; v < 3; v++) {
+            const vy = bodyCy - dh * 0.22 + v * (dh * 0.2);
+            ctx.strokeStyle = v % 2 === 0 ? '#15803d' : '#22c55e';
+            ctx.lineWidth = 4.2;
+            ctx.beginPath();
+            ctx.ellipse(footPt.x, vy, dw * 0.34, 8, (v - 1) * 0.18, 0, Math.PI * 2);
+            ctx.stroke();
+
+            const lx = footPt.x + (v % 2 === 0 ? 1 : -1) * dw * 0.3;
+            ctx.fillStyle = '#4ade80';
+            ctx.beginPath();
+            ctx.ellipse(lx, vy - 3, 7, 3.5, v * 0.7, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (f.paralyzeStyle === 'electric') {
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 2.6;
+          for (let b = 0; b < 3; b++) {
+            const ay = bodyCy - dh * 0.2 + b * 14;
+            ctx.beginPath();
+            ctx.moveTo(footPt.x - dw * 0.32, ay);
+            ctx.lineTo(footPt.x - dw * 0.1, ay + Math.sin(nowT * 45 + b) * 8);
+            ctx.lineTo(footPt.x + dw * 0.12, ay - Math.cos(nowT * 45 + b) * 8);
+            ctx.lineTo(footPt.x + dw * 0.32, ay);
+            ctx.stroke();
+          }
+        } else {
+          ctx.strokeStyle = '#e879f9';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(footPt.x, bodyCy, dw * 0.38, dh * 0.36, nowT * 4, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
 
       // 1e. Flecha de puntería al sostener un Agarre con B y medidor de liberación (← → ← →)
       if (f.grabbingTarget) {
@@ -1018,6 +1093,43 @@ export class VFXManager {
       ctx.arc(0, 0, 10 * s * ratio, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+      ctx.restore();
+    }
+
+    // 2c. Látigos / Enredaderas vivas extendidas (Habilidad Característica de Bulbasaur / Venusaur / Sceptile)
+    for (const vl of this.vineLashes2D) {
+      const p1 = this.projectToScreen(vl.x1, vl.y1, 0.2, width, height);
+      const p2 = this.projectToScreen(vl.x2, vl.y2, 0.2, width, height);
+      const ratio = Math.max(0, vl.life / vl.maxLife);
+      const reach = Math.min(1, (1 - ratio) * 4.2);
+      const ex = p1.x + (p2.x - p1.x) * reach;
+      const ey = p1.y + (p2.y - p1.y) * reach;
+
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, ratio * 1.5);
+      for (const strand of [-1, 1]) {
+        ctx.strokeStyle = strand > 0 ? '#22c55e' : '#15803d';
+        ctx.lineWidth = strand > 0 ? 5.5 : 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (let s = 0; s <= 16; s++) {
+          const f = s / 16;
+          const vx = p1.x + (ex - p1.x) * f;
+          const vy = p1.y + (ey - p1.y) * f + Math.sin(f * 10 + nowT * 26) * 11 * strand * Math.sin(f * Math.PI);
+          if (s === 0) ctx.moveTo(vx, vy);
+          else ctx.lineTo(vx, vy);
+        }
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#86efac';
+      for (let l = 1; l <= 5; l++) {
+        const f = l / 6;
+        const lx = p1.x + (ex - p1.x) * f;
+        const ly = p1.y + (ey - p1.y) * f + Math.sin(f * 10 + nowT * 26) * 8;
+        ctx.beginPath();
+        ctx.ellipse(lx, ly, 7, 3.5, f * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -1766,33 +1878,43 @@ export class VFXManager {
     const nowT = performance.now() / 1000;
 
     if (cs.kind === 'transform' && cs.fighter) {
-      // Cinemática en Primer Plano 3D para MEGA EVOLUCIÓN y DINAMAX / GIGAMAX (Round 2 a 50% HP)
+      // Cinemática en Primer Plano 3D para MEGA EVOLUCIÓN, PRIMIGENIA, GIGAMAX y DINAMAX
       const f = cs.fighter;
-      const isGiga = cs.transformKind === 'gigamax';
+      const tKind = cs.transformKind || f.transformedMode || 'mega';
+      const isColossal = tKind === 'gigamax' || tKind === 'dynamax';
       const zOff = ((f.slot % 3) - 1) * 0.08 + (f.team === 0 ? 0.03 : -0.03);
       const footPt = this.projectToScreen(f.x, f.y, zOff, width, height);
       const topPt = this.projectToScreen(f.x, f.y - f.height * 2.85 * (f.visualScaleMult || 1.2), zOff, width, height);
-      const dh = Math.max(72, Math.abs(footPt.y - topPt.y));
+      const dh = Math.max(76, Math.abs(footPt.y - topPt.y));
       const cx = footPt.x;
       const cy = footPt.y - dh * 0.48;
       const env = prog < 0.14 ? prog / 0.14 : prog > 0.85 ? (1 - prog) / 0.15 : 1;
 
+      const hdFormImg = this.getHdSprite(f.data, f.isShiny, cs.spec?.pokeApiId || f.transformSpec?.pokeApiId || null);
+
       ctx.save();
-      const vigCol = isGiga ? '#e11d48' : '#ec4899';
+      const vigCol = isColossal ? '#e11d48' : '#ec4899';
       const vig = ctx.createRadialGradient(cx, cy, 40, cx, cy, 520);
       vig.addColorStop(0, 'rgba(0,0,0,0)');
-      vig.addColorStop(0.5, hexToRgba(vigCol, 0.22 * env));
-      vig.addColorStop(1, `rgba(4, 6, 18, ${0.65 * env})`);
+      vig.addColorStop(0.5, hexToRgba(vigCol, 0.25 * env));
+      vig.addColorStop(1, `rgba(4, 6, 18, ${0.7 * env})`);
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, width, height);
 
+      if (hdFormImg && prog > 0.24) {
+        ctx.save();
+        ctx.globalAlpha = env * 0.34;
+        const artS = 255 + prog * 35;
+        ctx.drawImage(hdFormImg, cx - artS * 0.5, cy - artS * 0.55, artS, artS);
+        ctx.restore();
+      }
+
       ctx.globalCompositeOperation = 'lighter';
-      if (!isGiga) {
-        // MEGA EVOLUCIÓN: Capullo prismático arcoíris + Símbolo ADN de Mega Piedra que estalla
-        const cocoonAlpha = prog < 0.62 ? env : env * Math.max(0, 1 - (prog - 0.62) / 0.25);
+      if (!isColossal) {
+        const cocoonAlpha = prog < 0.58 ? env : env * Math.max(0, 1 - (prog - 0.58) / 0.28);
         for (let r = 0; r < 10; r++) {
           const ang = (r / 10) * Math.PI * 2 + nowT * 4;
-          const hue = (r * 36 + nowT * 200) % 360;
+          const hue = tKind === 'primal' ? (r % 2 === 0 ? 18 : 200) : (r * 36 + nowT * 200) % 360;
           ctx.strokeStyle = `hsla(${hue}, 95%, 68%, ${0.75 * env})`;
           ctx.lineWidth = 5;
           ctx.beginPath();
@@ -1810,7 +1932,6 @@ export class VFXManager {
           ctx.arc(cx, cy, dh * 0.72, 0, Math.PI * 2);
           ctx.fill();
         }
-        // Emblema ADN de Mega Evolución sobre el Pokémon
         ctx.save();
         ctx.translate(cx, cy - dh * 0.65);
         ctx.scale(0.9 + Math.sin(prog * Math.PI) * 0.35, 0.9 + Math.sin(prog * Math.PI) * 0.35);
@@ -1827,7 +1948,6 @@ export class VFXManager {
         }
         ctx.restore();
       } else {
-        // DINAMAX / GIGAMAX: Pilar carmesí colosal + 3 Nubes Dinamax arremolinándose arriba
         const beamGrad = ctx.createLinearGradient(cx - 95, 0, cx + 95, 0);
         beamGrad.addColorStop(0, 'rgba(225, 29, 72, 0)');
         beamGrad.addColorStop(0.5, `rgba(244, 63, 94, ${0.72 * env})`);
@@ -1838,7 +1958,7 @@ export class VFXManager {
         for (let c = 0; c < 3; c++) {
           const ca = nowT * 5 + (c * Math.PI * 2) / 3;
           const clX = cx + Math.cos(ca) * 58;
-          const clY = cy - dh * 0.62 + Math.sin(ca) * 12;
+          const clY = cy - dh * 0.64 + Math.sin(ca) * 12;
           ctx.fillStyle = `rgba(244, 63, 94, ${0.9 * env})`;
           ctx.beginPath();
           ctx.ellipse(clX, clY, 26, 10, 0, 0, Math.PI * 2);
@@ -1847,15 +1967,23 @@ export class VFXManager {
       }
       ctx.restore();
 
-      // Cartel de presentación estilo Intro 3D
+      const headerLabel =
+        tKind === 'primal'
+          ? '🌋 ¡REGRESIÓN PRIMIGENIA ACTIVADA!'
+          : tKind === 'gigamax'
+            ? '🌩️ ¡FORMA GIGAMAX ACTIVADA!'
+            : tKind === 'dynamax'
+              ? '🌩️ ¡FENÓMENO DINAMAX ACTIVADO!'
+              : '🧬 ¡MEGA EVOLUCIÓN ACTIVADA!';
+
       ctx.save();
       ctx.globalAlpha = env;
-      const boxW = 310;
-      const boxH = 52;
+      const boxW = 330;
+      const boxH = 54;
       const bx = Math.max(20, Math.min(width - boxW - 20, cx - boxW * 0.5));
       const by = Math.min(height - 92, footPt.y + 14);
       ctx.fillStyle = 'rgba(5, 9, 20, 0.92)';
-      ctx.strokeStyle = isGiga ? '#f43f5e' : '#fde047';
+      ctx.strokeStyle = isColossal ? '#f43f5e' : '#fde047';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.roundRect(bx, by, boxW, boxH, 12);
@@ -1864,12 +1992,12 @@ export class VFXManager {
 
       ctx.textAlign = 'center';
       ctx.font = '900 12px "Segoe UI", system-ui, sans-serif';
-      ctx.fillStyle = isGiga ? '#fda4af' : '#fde047';
-      ctx.fillText(isGiga ? '🌩️ ¡DESPERTAR GIGAMAX / DINAMAX!' : '🧬 ¡MEGA EVOLUCIÓN ACTIVADA!', bx + boxW * 0.5, by + 18);
+      ctx.fillStyle = isColossal ? '#fda4af' : '#fde047';
+      ctx.fillText(headerLabel, bx + boxW * 0.5, by + 18);
 
       ctx.font = 'italic 900 18px "Segoe UI", system-ui, sans-serif';
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(f.name.toUpperCase(), bx + boxW * 0.5, by + 40);
+      ctx.fillText(f.name.toUpperCase(), bx + boxW * 0.5, by + 41);
       ctx.restore();
       return;
     }

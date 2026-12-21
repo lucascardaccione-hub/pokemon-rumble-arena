@@ -1851,9 +1851,10 @@ export class ThreeArenaRenderer {
       node.root.visible = true;
       node.shadowMesh.visible = true;
 
-      const wantedAtlas = f.isShiny ? `${f.data.id}_shiny` : f.data.id;
+      const spriteId = f.activeSpriteId || f.data.id;
+      const wantedAtlas = f.isShiny ? `${spriteId}_shiny` : spriteId;
       if (node.animator.atlasKey !== wantedAtlas) {
-        node.animator.loadPokemon(f.data.id, f.isShiny);
+        node.animator.loadPokemon(spriteId, f.isShiny);
       }
 
       const fx = to3DX(f.x);
