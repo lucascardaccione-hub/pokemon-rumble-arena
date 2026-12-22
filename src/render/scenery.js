@@ -543,12 +543,12 @@ export class Scenery {
     });
   }
 
-  // Pokémon mirando la pelea
+  // Pokémon mirando la pelea, de frente a la cámara
   spectators(spots, size = 1.45) {
     const list = spots.map(([x, y, z], i) => {
       const id = SPECTATORS[i % SPECTATORS.length];
       if (!this.spectatorTex.has(id)) {
-        const tex = this.host.texLoader.load(assetUrl(`pmd/${id}_idle.png`));
+        const tex = this.host.texLoader.load(assetUrl(`pmd/${id}_front.png`));
         tex.magFilter = THREE.NearestFilter;
         tex.minFilter = THREE.NearestFilter;
         tex.colorSpace = THREE.SRGBColorSpace;

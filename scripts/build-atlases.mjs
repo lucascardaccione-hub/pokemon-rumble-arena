@@ -1,6 +1,7 @@
 // Arma las hojas de animación, miniaturas e íconos de las especies de src/data/species.js.
 // Paleta indexada y cuadros repetidos guardados una sola vez: una hoja ocupa unos 10 KB en vez de 80.
 // Uso: node scripts/build-atlases.mjs <SpriteCollab/sprite> <íconos PokéAPI (n/ y s/)> <parte> <partes>
+//      node scripts/build-atlases.mjs front <SpriteCollab/sprite> <id> ...   (público de los estadios, mirando al frente)
 //      node scripts/build-atlases.mjs merge            (une los manifiestos parciales)
 //      node scripts/build-atlases.mjs recompress       (recomprime sin pérdida lo que ya existía)
 
@@ -16,6 +17,7 @@ const iconDir = path.join(root, 'assets/pixel');
 const manifestPath = path.join(pmdDir, 'manifest.json');
 const partPath = (n) => path.join(pmdDir, `manifest.part${n}.json`);
 
+const ROW_FRONT = 0;
 const ROW_EAST = 2;
 const ACTIONS = {
   idle: ['Idle', 'Walk'],
@@ -142,7 +144,7 @@ function shadowAnchor(shadow, anim, c, row, fw, fh) {
   return b ? { ax: (b.l + b.r) >> 1, ay: b.b } : { ax: fw >> 1, ay: Math.floor(fh * 0.75) };
 }
 
-function collectAnimated(dir, fallbackDir) {
+function collectAnimated(dir, fallbackDir, dirRow = ROW_EAST) {
   const from = (file) => [dir, fallbackDir].map((d) => path.join(d, file)).find((f) => fs.existsSync(f));
   const xmlDir = fs.existsSync(path.join(dir, 'AnimData.xml')) ? dir : fallbackDir;
   const data = readAnimData(xmlDir);
@@ -156,7 +158,7 @@ function collectAnimated(dir, fallbackDir) {
       const anim = readPng(from(`${a.file}-Anim.png`));
       const shadowFile = from(`${a.file}-Shadow.png`);
       const shadow = shadowFile && readPng(shadowFile);
-      const row = Math.floor(anim.height / a.fh) >= 3 ? ROW_EAST : 0;
+      const row = Math.floor(anim.height / a.fh) >= 3 ? dirRow : 0;
       const frames = [];
       for (let c = 0; c < Math.floor(anim.width / a.fw); c++) {
         const b = bounds(anim, c * a.fw, row * a.fh, a.fw, a.fh);
@@ -369,6 +371,14 @@ if (mode === 'merge') {
   }
   fs.writeFileSync(manifestPath, JSON.stringify(all));
   console.log(`${Object.keys(all).length} hojas, ${fs.statSync(manifestPath).size} bytes`);
+} else if (mode === 'front') {
+  const { getPokemonById } = await import('../src/data/pokemon.js');
+  for (const id of rest.slice(1)) {
+    const dir = path.join(rest[0], getPokemonById(id).dex.slice(1).padStart(4, '0'));
+    const cell = paint(collectAnimated(dir, dir, ROW_FRONT).idle.frames[0], 96);
+    fs.writeFileSync(path.join(pmdDir, `${id}_front.png`), encodePng(cell, 96, 96));
+    console.log(id, JSON.stringify(bounds({ data: cell, width: 96, height: 96 })));
+  }
 } else if (mode === 'recompress') {
   let before = 0;
   let after = 0;
