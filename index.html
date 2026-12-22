@@ -13,6 +13,7 @@
       }
     </script>
     <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./menus.css" />
   </head>
   <body>
     <div id="app">
@@ -37,6 +38,7 @@
           <button id="btnOpenShopTop" class="pill-btn shop-pill-btn" type="button" title="Tienda Pokémon (Monedas Arcade)">
             🛒 Tienda • 🪙 <span id="lblCoinsTop">0</span>
           </button>
+          <button id="btnOpenAudio" class="pill-btn" type="button" title="Música, efectos, narrador y gráficos">Sonido</button>
           <button id="btnOpenCombatSettingsTop" class="pill-btn" type="button" title="Ajustes de Combate (Mega, Dinamax, Z)">
             🧬 Ajustes
           </button>
@@ -49,54 +51,46 @@
 
       <!-- PANTALLA 1: MENÚ PRINCIPAL SIMPLIFICADO -->
       <section id="screenTitle" class="screen active">
-        <div class="hero-wrap">
-          <div class="hero-badge">⚡ COMBATE POKÉMON 2.5D ⚡</div>
-          <h1 class="hero-title">
-            <span class="title-poke">POKE-</span>
-            <span class="title-rumble">BATTLEARENA</span>
-          </h1>
-          <p class="hero-sub">
-            16 líneas evolutivas • Jefes Legendarios • Modo Run Cooperativo 2-4J • Salas Online y Tienda Arcade
-          </p>
-
-          <div class="hero-showcase-pixel" id="heroShowcase"></div>
-
-          <div class="mode-grid">
+        <div class="title-layout">
+          <div class="title-menu">
+            <h1 class="hero-title">
+              <span class="title-poke">POKE-</span>
+              <span class="title-rumble">BATTLEARENA</span>
+            </h1>
+            <nav class="mode-list" aria-label="Modos de juego">
             <button class="mode-card featured" data-mode="arcade" type="button">
-              <span class="mode-icon">🏆</span>
-              <span class="mode-name">ARCADE</span>
-              <span class="mode-desc">5 peleas + Jefe Legendario y 🪙 Monedas</span>
+              <span class="mode-name">Arcade</span>
+              <span class="mode-desc">Cinco combates y un jefe legendario</span>
             </button>
-
+            <button class="mode-card " data-mode="cpu" type="button">
+              <span class="mode-name">Combate libre</span>
+              <span class="mode-desc">Tú contra la CPU, 1v1 hasta 3v3</span>
+            </button>
             <button class="mode-card raid-card" data-mode="raid" type="button">
-              <span class="mode-icon">🐉</span>
-              <span class="mode-name">MODO RUN</span>
-              <span class="mode-desc">2 a 4 Jugadores vs Jefe Legendario</span>
+              <span class="mode-name">Modo Run</span>
+              <span class="mode-desc">De 2 a 4 jugadores contra un jefe</span>
             </button>
-
             <button class="mode-card online-card" data-mode="online" type="button">
-              <span class="mode-icon">🌐</span>
-              <span class="mode-name">ONLINE</span>
-              <span class="mode-desc">Salas 1v1 • 2v2 • 3v3</span>
+              <span class="mode-name">Online</span>
+              <span class="mode-desc">Salas privadas con código</span>
             </button>
-
-            <button class="mode-card" data-mode="cpu" type="button">
-              <span class="mode-icon">⚔️</span>
-              <span class="mode-name">VS CPU</span>
-              <span class="mode-desc">Combate libre rápido</span>
+            <button class="mode-card " data-mode="pvp" type="button">
+              <span class="mode-name">2 jugadores</span>
+              <span class="mode-desc">En este dispositivo</span>
             </button>
-
-            <button class="mode-card" data-mode="pvp" type="button">
-              <span class="mode-icon">🎮</span>
-              <span class="mode-name">2J LOCAL</span>
-              <span class="mode-desc">Teclado o 2 Mandos</span>
+            <button class="mode-card " data-mode="spectate" type="button">
+              <span class="mode-name">Espectador</span>
+              <span class="mode-desc">CPU contra CPU</span>
             </button>
-
-            <button class="mode-card" data-mode="spectate" type="button">
-              <span class="mode-icon">🍿</span>
-              <span class="mode-name">CPU VS CPU</span>
-              <span class="mode-desc">Simulación automática</span>
-            </button>
+            </nav>
+          </div>
+          <div class="title-stage" id="titleStage">
+            <canvas id="heroFeature" width="320" height="320" aria-hidden="true"></canvas>
+            <div class="feature-plate">
+              <strong id="heroFeatureName"></strong>
+              <span id="heroFeatureInfo"></span>
+            </div>
+            <div class="hero-showcase-pixel" id="heroShowcase"></div>
           </div>
         </div>
       </section>
@@ -188,7 +182,13 @@
                 <span id="dailyUnlockText">🎁 1/16 Pokémon desbloqueados • 1 nuevo cada día</span>
               </div>
 
+              <div class="roster-tools">
+                <input id="inpRosterSearch" type="search" placeholder="Buscar Pokémon" aria-label="Buscar Pokémon" autocomplete="off" />
+                <select id="selRosterType" aria-label="Filtrar por tipo"><option value="">Todos los tipos</option></select>
+                <label class="roster-owned"><input id="chkRosterOwned" type="checkbox" /> Solo desbloqueados</label>
+              </div>
               <div id="rosterGrid" class="roster-grid"></div>
+              <p id="rosterEmpty" class="roster-empty hidden">Ningún Pokémon coincide. Prueba con otro nombre o tipo.</p>
 
               <div class="launch-bar">
                 <button id="btnStartFight" class="start-fight-btn" type="button">
@@ -380,13 +380,45 @@
               <button class="touch-btn act-grab" data-touch="grab" type="button">C<span>Agarre</span></button>
               <button class="touch-btn act-guard" data-touch="guard" type="button">V<span>Cubrir</span></button>
               <button class="touch-btn act-ult" data-touch="ultimate" type="button">★<span>Z-Ulti</span></button>
-              <button class="touch-btn act-jump" data-touch="up" type="button">▲<span>Salto</span></button>
+              <button class="touch-btn act-jump" data-touch="up" type="button">▲<span id="lblTouchJump">Salto</span></button>
               <button class="touch-btn act-spec" data-touch="special" type="button">Z<span>Poder</span></button>
               <button class="touch-btn act-phys" data-touch="physical" type="button">X<span>Combo</span></button>
             </div>
           </div>
         </div>
       </section>
+
+      <!-- PANTALLA DE INICIO: el navegador exige un gesto para poder reproducir audio -->
+      <button id="startGate" class="start-gate hidden" type="button">
+        <span class="start-gate-title"><span class="title-poke">POKE-</span><span class="title-rumble">BATTLEARENA</span></span>
+        <span class="start-gate-cta">Pulsa cualquier tecla o toca la pantalla</span>
+      </button>
+
+      <!-- MODAL: AUDIO -->
+      <div id="modalAudio" class="modal-backdrop hidden">
+        <div class="modal-card audio-modal">
+          <h2>Sonido y gráficos</h2>
+          <div class="sound-switches">
+            <label><input type="checkbox" id="chkMusicOn" /> Música</label>
+            <label><input type="checkbox" id="chkSfxOn" /> Efectos y narrador</label>
+          </div>
+          <label class="vol-row"><span>Música</span><input type="range" min="0" max="100" id="volMusic" /><output id="outMusic"></output></label>
+          <label class="vol-row"><span>Efectos</span><input type="range" min="0" max="100" id="volSfx" /><output id="outSfx"></output></label>
+          <label class="vol-row"><span>Narrador</span><input type="range" min="0" max="100" id="volVoice" /><output id="outVoice"></output></label>
+          <label class="vol-row gfx-row"><span>Gráficos</span>
+            <select id="selGraphics">
+              <option value="auto">Automático</option>
+              <option value="high">Altos</option>
+              <option value="low">Livianos</option>
+            </select>
+          </label>
+          <p class="modal-sub">Tus ajustes se guardan en este dispositivo.</p>
+          <div class="controls-footer-btns">
+            <button id="btnTestVoice" class="secondary-btn" type="button">Probar narrador</button>
+            <button id="btnCloseAudio" class="primary-btn" type="button">Listo</button>
+          </div>
+        </div>
+      </div>
 
       <!-- MODAL: PAUSA -->
       <div id="modalPause" class="modal-backdrop hidden">
@@ -396,6 +428,7 @@
           <div class="modal-actions">
             <button id="btnResume" class="primary-btn" type="button">▶ Continuar Combate</button>
             <button id="btnPauseFullscreen" class="secondary-btn" type="button">⛶ Alternar Pantalla Completa</button>
+            <button id="btnPauseAudio" class="secondary-btn" type="button">Sonido y gráficos</button>
             <button id="btnPauseControls" class="secondary-btn" type="button">⚙️ Configurar Controles</button>
             <button id="btnRestartMatch" class="secondary-btn" type="button">🔄 Reiniciar Combate</button>
             <button id="btnPauseToSelect" class="secondary-btn" type="button">🎭 Cambiar Pokémon / Estadio</button>
@@ -529,14 +562,7 @@
               </label>
               <label class="opt-item hidden" id="lobbyBossWrap">
                 <span>🐉 Jefe Legendario:</span>
-                <select id="selLobbyBoss">
-                  <option value="rayquaza">Rayquaza (Dragón/Volador)</option>
-                  <option value="mewtwo">Mewtwo (Psíquico)</option>
-                  <option value="groudon">Groudon (Tierra/Fuego)</option>
-                  <option value="kyogre">Kyogre (Agua)</option>
-                  <option value="lugia">Lugia (Psíquico/Volador)</option>
-                  <option value="random">🎲 Legendario Aleatorio</option>
-                </select>
+                <select id="selLobbyBoss"></select>
               </label>
               <label class="opt-item">
                 <span>Estadio:</span>
@@ -792,14 +818,7 @@
 
           <div class="online-field-row">
             <label for="selRaidBoss">Jefe Legendario a cazar:</label>
-            <select id="selRaidBoss">
-              <option value="rayquaza">🐉 Rayquaza • Soberano Celeste</option>
-              <option value="mewtwo">🔮 Mewtwo • Dominio Psíquico</option>
-              <option value="groudon">🌋 Groudon • Titán Continental</option>
-              <option value="kyogre">💧 Kyogre • Señor de los Océanos</option>
-              <option value="lugia">🌪️ Lugia • Guardián de los Mares</option>
-              <option value="random">🎲 Jefe Legendario Aleatorio</option>
-            </select>
+            <select id="selRaidBoss"></select>
           </div>
 
           <div class="online-split">

@@ -108,7 +108,8 @@ export class AIController {
     if (match.stage.lavaZones) {
       if (self.x < 255) {
         out.right = true;
-        if (!self.onGround && self.jumpsLeft > 0) out.jumpBuffered = true;
+        if (self.canFlyNow) out.up = self.y > match.stage.groundY - 90;
+        else if (!self.onGround && self.jumpsLeft > 0) out.jumpBuffered = true;
         return out;
       }
       if (self.x > 1025) {
@@ -116,6 +117,17 @@ export class AIController {
         if (!self.onGround && self.jumpsLeft > 0) out.jumpBuffered = true;
         return out;
       }
+    }
+
+    const escape = this.dodgeHazard(self, match);
+    if (escape) {
+      const gap = escape.x - self.x;
+      if (Math.abs(gap) > 22) out[gap > 0 ? 'right' : 'left'] = true;
+      if (escape.climb) {
+        if (self.canFlyNow) out.up = true;
+        else if (self.jumpsLeft > 0 && (self.onGround || self.vy > -60) && Math.abs(gap) < 190) out.jumpBuffered = true;
+      }
+      return out;
     }
 
     // Cubrirse o saltar ante proyectiles cercanos
@@ -143,6 +155,22 @@ export class AIController {
     } else if (this.currentPlan === 'zone') {
       const side = self.x < rival.x ? -1 : 1;
       targetX = rival.x + side * 250;
+    } else if (this.currentPlan === 'object') {
+      const o = this.targetObject;
+      if (!o?.ready) {
+        this.currentPlan = 'chase';
+      } else {
+        // Se ubica del lado opuesto al rival para mandarle el golpe
+        const side = rival.x >= o.x ? -1 : 1;
+        targetX = o.x + side * (o.r + 14);
+        targetY = o.y + self.height * 0.5;
+        const near = Math.abs(o.x - self.x) < o.r + 62 && Math.abs(o.y - self.centerY) < o.r + 46;
+        if (near && self.physicalCooldown <= 0) {
+          out[o.x > self.x ? 'right' : 'left'] = true;
+          out.physicalBuffered = true;
+          return out;
+        }
+      }
     }
 
     const dx = targetX - self.x;
@@ -154,12 +182,28 @@ export class AIController {
       else out.left = true;
     }
 
-    if (dy < -75 && self.jumpsLeft > 0 && Math.random() < 0.14) {
-      out.jumpBuffered = true;
-    }
-    if (dy > 85 && self.onGround && Math.random() < 0.14) {
-      out.down = true;
-      out.downPressed = true;
+    if (self.canFlyNow) {
+      // Despega para alcanzar al rival o para variar la altura de ataque, y luego se sostiene en el aire
+      this.flightTimer = (this.flightTimer ?? 2) - dt;
+      if (this.flightTimer <= 0) {
+        this.flightTimer = 2.5 + Math.random() * 3;
+        this.hoverHeight = Math.random() < 0.45 ? 50 + Math.random() * 40 : 0;
+      }
+      const wantY = targetY - (this.hoverHeight || 0);
+      if (self.y - wantY > 26) {
+        out.up = true;
+      } else if (self.isFlying && wantY - self.y > 42) {
+        out.down = true;
+        out.downPressed = true;
+      }
+    } else {
+      if (dy < -75 && self.jumpsLeft > 0 && Math.random() < 0.14) {
+        out.jumpBuffered = true;
+      }
+      if (dy > 85 && self.onGround && Math.random() < 0.14) {
+        out.down = true;
+        out.downPressed = true;
+      }
     }
 
     const rivalAbsDx = Math.abs(rival.x - self.x);
@@ -228,7 +272,47 @@ export class AIController {
     return out;
   }
 
+  // Peligro inminente en su posición: hacia dónde escapar (o null)
+  dodgeHazard(self, match) {
+    const hs = match.hazardState || {};
+    if (!this.alert || match.stage.immuneTypes?.some((t) => t === self.data.type || t === self.data.secondaryType)) return null;
+    if (hs.tideLevel > 0 && self.y > match.stage.groundY - 70) {
+      const best = match.platforms.reduce((a, p) => {
+        const d = Math.abs(p.x + p.w / 2 - self.x);
+        return !a || d < a.d ? { d, x: p.x + p.w / 2 } : a;
+      }, null);
+      return best && { x: best.x, climb: true };
+    }
+    const spots = [
+      ...(hs.geysers || []),
+      ...(hs.rocks || []),
+      ...(hs.rift && Math.abs(hs.rift.y - self.centerY) < 170 ? [{ x: hs.rift.x, wide: 165 }] : []),
+      ...(match.stageObjects || []).flatMap((o) =>
+        o.owner && o.owner.team !== self.team && o.phase === 'fire' && o.targets ? o.targets.map((x) => ({ x })) : []
+      ),
+    ];
+    for (const s of spots) {
+      const gap = self.x - s.x;
+      const reach = s.wide || 74;
+      if (Math.abs(gap) < reach) {
+        const dir = self.x < 330 ? 1 : self.x > 950 ? -1 : gap >= 0 ? 1 : -1;
+        return { x: s.x + dir * (reach + 40) };
+      }
+    }
+    return null;
+  }
+
   choosePlan(self, match) {
+    this.alert = Math.random() < 0.25 + this.aggression * 0.75;
+    // Mantiene el objetivo un rato para que llegue a golpear el objeto
+    if (this.currentPlan === 'object' && this.targetObject?.ready && --this.objectPatience > 0) return;
+    const obj = (match.stageObjects || []).find((o) => o.ready && Math.abs(o.x - self.x) < 420);
+    if (obj && Math.random() < 0.035 + this.aggression * 0.05) {
+      this.currentPlan = 'object';
+      this.targetObject = obj;
+      this.objectPatience = 16;
+      return;
+    }
     if (match.items.length > 0 && Math.random() < 0.5) {
       this.currentPlan = 'item';
       return;

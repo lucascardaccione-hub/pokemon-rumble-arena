@@ -43,34 +43,41 @@ export const DELTA_CANDIDATE_TYPES = [
 //      Solo 'pikachu' tiene Gigamax ('pichu'/'raichu' solo Dinamax).
 // ============================================================================
 export const MEGA_FORMS_BY_ID = {
-  venusaur: { kind: 'mega', title: 'Mega Venusaur', badge: '🧬 MEGA', spriteId: 'venusaur', pokeApiId: 10033, scale: 1.18 },
-  charizard: { kind: 'mega', title: 'Mega Charizard X', badge: '🧬 MEGA', spriteId: 'charizard_mega', pokeApiId: 10034, scale: 1.12 },
-  blastoise: { kind: 'mega', title: 'Mega Blastoise', badge: '🧬 MEGA', spriteId: 'blastoise', pokeApiId: 10036, scale: 1.18 },
-  alakazam: { kind: 'mega', title: 'Mega Alakazam', badge: '🧬 MEGA', spriteId: 'alakazam_mega', pokeApiId: 10037, scale: 1.12 },
-  gengar: { kind: 'mega', title: 'Mega Gengar', badge: '🧬 MEGA', spriteId: 'gengar_mega', pokeApiId: 10038, scale: 1.12 },
-  mewtwo: { kind: 'mega', title: 'Mega Mewtwo Y', badge: '🧬 MEGA', spriteId: 'mewtwo_mega', pokeApiId: 10044, scale: 1.1 },
-  scizor: { kind: 'mega', title: 'Mega Scizor', badge: '🧬 MEGA', spriteId: 'scizor', pokeApiId: 10046, scale: 1.16 },
-  sceptile: { kind: 'mega', title: 'Mega Sceptile', badge: '🧬 MEGA', spriteId: 'sceptile_mega', pokeApiId: 10065, scale: 1.14 },
-  blaziken: { kind: 'mega', title: 'Mega Blaziken', badge: '🧬 MEGA', spriteId: 'blaziken', pokeApiId: 10050, scale: 1.16 },
-  gardevoir: { kind: 'mega', title: 'Mega Gardevoir', badge: '🧬 MEGA', spriteId: 'gardevoir_mega', pokeApiId: 10051, scale: 1.12 },
-  metagross: { kind: 'mega', title: 'Mega Metagross', badge: '🧬 MEGA', spriteId: 'metagross', pokeApiId: 10076, scale: 1.18 },
-  rayquaza: { kind: 'mega', title: 'Mega Rayquaza', badge: '🧬 MEGA', spriteId: 'rayquaza_mega', pokeApiId: 10079, scale: 1.14 },
-  garchomp: { kind: 'mega', title: 'Mega Garchomp', badge: '🧬 MEGA', spriteId: 'garchomp', pokeApiId: 10058, scale: 1.18 },
-  lucario: { kind: 'mega', title: 'Mega Lucario', badge: '🧬 MEGA', spriteId: 'lucario_mega', pokeApiId: 10059, scale: 1.12 },
+  venusaur: { kind: 'mega', title: 'Mega Venusaur', badge: '🧬 MEGA', spriteId: 'venusaur_mega', pokeApiId: 10033, scale: 1.18 },
+  charizard: { kind: 'mega', title: 'Mega Charizard X', badge: '🧬 MEGA', spriteId: 'charizard_mega', pokeApiId: 10034, scale: 1.14 },
+  blastoise: { kind: 'mega', title: 'Mega Blastoise', badge: '🧬 MEGA', spriteId: 'blastoise_mega', pokeApiId: 10036, scale: 1.18 },
+  alakazam: { kind: 'mega', title: 'Mega Alakazam', badge: '🧬 MEGA', spriteId: 'alakazam_mega', pokeApiId: 10037, scale: 1.14 },
+  gengar: { kind: 'mega', title: 'Mega Gengar', badge: '🧬 MEGA', spriteId: 'gengar_mega', pokeApiId: 10038, scale: 1.14 },
+  mewtwo: { kind: 'mega', title: 'Mega Mewtwo Y', badge: '🧬 MEGA', spriteId: 'mewtwo_mega', pokeApiId: 10044, scale: 1.12 },
+  scizor: { kind: 'mega', title: 'Mega Scizor', badge: '🧬 MEGA', spriteId: 'scizor_mega', pokeApiId: 10046, scale: 1.16 },
+  sceptile: { kind: 'mega', title: 'Mega Sceptile', badge: '🧬 MEGA', spriteId: 'sceptile_mega', pokeApiId: 10065, scale: 1.15 },
+  blaziken: { kind: 'mega', title: 'Mega Blaziken', badge: '🧬 MEGA', spriteId: 'blaziken_mega', pokeApiId: 10050, scale: 1.16 },
+  gardevoir: { kind: 'mega', title: 'Mega Gardevoir', badge: '🧬 MEGA', spriteId: 'gardevoir_mega', pokeApiId: 10051, scale: 1.14 },
+  metagross: { kind: 'mega', title: 'Mega Metagross', badge: '🧬 MEGA', spriteId: 'metagross_mega', pokeApiId: 10076, scale: 1.2 },
+  rayquaza: { kind: 'mega', title: 'Mega Rayquaza', badge: '🧬 MEGA', spriteId: 'rayquaza_mega', pokeApiId: 10079, scale: 1.16 },
+  garchomp: { kind: 'mega', title: 'Mega Garchomp', badge: '🧬 MEGA', spriteId: 'garchomp_mega', pokeApiId: 10058, scale: 1.18 },
+  lucario: { kind: 'mega', title: 'Mega Lucario', badge: '🧬 MEGA', spriteId: 'lucario_mega', pokeApiId: 10059, scale: 1.14 },
+  greninja: { kind: 'mega', title: 'Greninja Ash', badge: '🌊 VÍNCULO', spriteId: 'greninja_ash', pokeApiId: 10117, scale: 1.14 },
+  swampert: { kind: 'mega', title: 'Mega Swampert', badge: '🧬 MEGA', spriteId: 'swampert_mega', pokeApiId: 10064, scale: 1.18 },
+  tyranitar: { kind: 'mega', title: 'Mega Tyranitar', badge: '🧬 MEGA', spriteId: 'tyranitar_mega', pokeApiId: 10049, scale: 1.18 },
+  salamence: { kind: 'mega', title: 'Mega Salamence', badge: '🧬 MEGA', spriteId: 'salamence_mega', pokeApiId: 10089, scale: 1.18 },
+  gyarados: { kind: 'mega', title: 'Mega Gyarados', badge: '🧬 MEGA', spriteId: 'gyarados_mega', pokeApiId: 10041, scale: 1.18 },
+  ampharos: { kind: 'mega', title: 'Mega Ampharos', badge: '🧬 MEGA', spriteId: 'ampharos_mega', pokeApiId: 10045, scale: 1.16 },
+  aggron: { kind: 'mega', title: 'Mega Aggron', badge: '🧬 MEGA', spriteId: 'aggron_mega', pokeApiId: 10053, scale: 1.2 },
 };
 
 export const PRIMAL_FORMS_BY_ID = {
-  kyogre: { kind: 'primal', title: 'Kyogre Primigenio', badge: '🌊 PRIMIGENIO', spriteId: 'kyogre_primal', pokeApiId: 10077, scale: 1.16 },
-  groudon: { kind: 'primal', title: 'Groudon Primigenio', badge: '🌋 PRIMIGENIO', spriteId: 'groudon_primal', pokeApiId: 10078, scale: 1.16 },
+  kyogre: { kind: 'primal', title: 'Kyogre Primigenio', badge: '🌊 PRIMIGENIO', spriteId: 'kyogre_primal', pokeApiId: 10077, scale: 1.18 },
+  groudon: { kind: 'primal', title: 'Groudon Primigenio', badge: '🌋 PRIMIGENIO', spriteId: 'groudon_primal', pokeApiId: 10078, scale: 1.18 },
 };
 
 export const GIGAMAX_FORMS_BY_ID = {
-  pikachu: { kind: 'gigamax', title: 'Pikachu Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'pikachu', pokeApiId: 10199, scale: 1.46 },
-  charizard: { kind: 'gigamax', title: 'Charizard Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'charizard_gmax', pokeApiId: 10196, scale: 1.38 },
-  venusaur: { kind: 'gigamax', title: 'Venusaur Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'venusaur', pokeApiId: 10195, scale: 1.45 },
-  blastoise: { kind: 'gigamax', title: 'Blastoise Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'blastoise', pokeApiId: 10197, scale: 1.45 },
-  machamp: { kind: 'gigamax', title: 'Machamp Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'machamp', pokeApiId: 10201, scale: 1.46 },
-  gengar: { kind: 'gigamax', title: 'Gengar Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'gengar', pokeApiId: 10202, scale: 1.46 },
+  pikachu: { kind: 'gigamax', title: 'Pikachu Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'pikachu_gmax', pokeApiId: 10199, scale: 1.44 },
+  charizard: { kind: 'gigamax', title: 'Charizard Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'charizard_gmax', pokeApiId: 10196, scale: 1.42 },
+  venusaur: { kind: 'gigamax', title: 'Venusaur Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'venusaur_gmax', pokeApiId: 10195, scale: 1.44 },
+  blastoise: { kind: 'gigamax', title: 'Blastoise Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'blastoise_gmax', pokeApiId: 10197, scale: 1.44 },
+  machamp: { kind: 'gigamax', title: 'Machamp Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'machamp_gmax', pokeApiId: 10201, scale: 1.44 },
+  gengar: { kind: 'gigamax', title: 'Gengar Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'gengar_gmax', pokeApiId: 10202, scale: 1.46 },
 };
 
 // Sets exportados por ID exacto de forma (no por línea) para compatibilidad limpia
@@ -80,6 +87,16 @@ export const MEGA_CAPABLE_LINES = new Set([
 ]);
 
 export const GIGAMAX_CAPABLE_LINES = new Set(Object.keys(GIGAMAX_FORMS_BY_ID));
+
+// Datos de la forma alternativa (Mega / Primigenia / Gigamax) a partir de su sprite
+export function getFormSpecBySpriteId(spriteId) {
+  for (const table of [MEGA_FORMS_BY_ID, PRIMAL_FORMS_BY_ID, GIGAMAX_FORMS_BY_ID]) {
+    for (const spec of Object.values(table)) {
+      if (spec.spriteId === spriteId) return spec;
+    }
+  }
+  return null;
+}
 
 export function resolveTransformationForForm(pokeData, combatSettings = {}) {
   if (!pokeData) return null;
@@ -321,6 +338,235 @@ export const SIGNATURE_SKILLS_BY_LINE = {
     paralyzeStyle: 'electric',
     desc: 'Descarga electromagnética fantasma que paraliza al instante al oponente.',
   },
+  typhlosion: {
+    name: 'Anillo Volcánico',
+    icon: '🌋',
+    type: 'fire',
+    behavior: 'flame_charge',
+    power: 84,
+    burn: 3.2,
+    desc: 'Embiste como una bola de lava incandescente provocando quemadura severa.',
+  },
+  feraligatr: {
+    name: 'Acua Fauces',
+    icon: '🦷',
+    type: 'water',
+    behavior: 'aqua_jet',
+    power: 84,
+    desc: 'Se lanza propulsado por agua con mandíbulas abiertas rompiendo postura.',
+  },
+  swampert: {
+    name: 'Impacto Marea Sísmica',
+    icon: '🌊',
+    type: 'ground',
+    behavior: 'seismic_slam',
+    power: 88,
+    desc: 'Puñetazo sísmico que quiebra el suelo y destroza cualquier escudo.',
+  },
+  torterra: {
+    name: 'Raíces Continentales',
+    icon: '🌳',
+    type: 'grass',
+    behavior: 'vine_snare',
+    power: 74,
+    paralyze: 1.75,
+    paralyzeStyle: 'vines',
+    desc: 'Emerge raíces gigantes bajo el rival inmovilizándolo por completo.',
+  },
+  infernape: {
+    name: 'Ultrapuño Solar',
+    icon: '🔥',
+    type: 'fighting',
+    behavior: 'blaze_dive',
+    power: 86,
+    burn: 2.5,
+    desc: 'Salto marcial en llamas que rompe bloqueos con impacto explosivo.',
+  },
+  empoleon: {
+    name: 'Tridente Jet Imperial',
+    icon: '👑',
+    type: 'steel',
+    behavior: 'aqua_jet',
+    power: 82,
+    desc: 'Deslizamiento polar blindado con alas de acero y fuerte retroceso.',
+  },
+  tyranitar: {
+    name: 'Derrumbe Tirano',
+    icon: '🪨',
+    type: 'rock',
+    behavior: 'seismic_slam',
+    power: 90,
+    desc: 'Pisotón tectónico con hiper-armadura que pulveriza escudos.',
+  },
+  salamence: {
+    name: 'Vuelo Dracónico',
+    icon: '🐉',
+    type: 'dragon',
+    behavior: 'extreme_speed',
+    power: 86,
+    desc: 'Rasante aéreo supersónico con alas carmesí de altísimo impacto.',
+  },
+  gyarados: {
+    name: 'Torrente Leviatán',
+    icon: '🌊',
+    type: 'water',
+    behavior: 'aqua_jet',
+    power: 86,
+    desc: 'Carga furiosa envuelta en un ciclón marino invulnerable.',
+  },
+  arcanine: {
+    name: 'Velocidad Extrema Ígnea',
+    icon: '🔥',
+    type: 'fire',
+    behavior: 'extreme_speed',
+    power: 85,
+    burn: 2.0,
+    desc: 'Cruza la arena en un destello ardiente golpeando antes de que reaccionen.',
+  },
+  nidoking: {
+    name: 'Taladradora Real',
+    icon: '☠️',
+    type: 'ground',
+    behavior: 'bullet_punch',
+    power: 84,
+    desc: 'Carga perforante con su cuerno tóxico a gran velocidad.',
+  },
+  golem: {
+    name: 'Rodillo Megatón',
+    icon: '🪨',
+    type: 'rock',
+    behavior: 'seismic_slam',
+    power: 88,
+    desc: 'Impacto sísmico de roca maciza que lanza al rival por los aires.',
+  },
+  crobat: {
+    name: 'Emboscada Vampírica',
+    icon: '🦇',
+    type: 'poison',
+    behavior: 'ninja_ambush',
+    power: 76,
+    drain: 52,
+    desc: 'Aparece tras el rival a velocidad sónica y le drena salud.',
+  },
+  ampharos: {
+    name: 'Destello Faro',
+    icon: '⚡',
+    type: 'electric',
+    behavior: 'thunder_cage',
+    power: 74,
+    paralyze: 1.6,
+    paralyzeStyle: 'electric',
+    desc: 'Pulso electromagnético cegador que paraliza al rival a distancia.',
+  },
+  aggron: {
+    name: 'Choque Pesado',
+    icon: '⚙️',
+    type: 'steel',
+    behavior: 'magnet_meteor',
+    power: 88,
+    desc: 'Atracción magnética seguida de un testarazo de acero rompe-escudos.',
+  },
+  flygon: {
+    name: 'Emboscada del Desierto',
+    icon: '🌪️',
+    type: 'ground',
+    behavior: 'dig_ambush',
+    power: 82,
+    desc: 'Se sumerge en la arena y emerge con furia dracónica bajo el rival.',
+  },
+  luxray: {
+    name: 'Colmillo Relámpago',
+    icon: '⚡',
+    type: 'electric',
+    behavior: 'bullet_punch',
+    power: 82,
+    desc: 'Salto eléctrico instantáneo que descarga alto voltaje.',
+  },
+  weavile: {
+    name: 'Paso Sombra Glacial',
+    icon: '❄️',
+    type: 'ice',
+    behavior: 'ninja_ambush',
+    power: 80,
+    desc: 'Se desliza sobre hielo detrás del rival conectando un corte crítico.',
+  },
+  zoroark: {
+    name: 'Ilusión Sombría',
+    icon: '🌑',
+    type: 'dark',
+    behavior: 'teleport_strike',
+    power: 82,
+    desc: 'Engaña los sentidos apareciendo detrás del oponente con garras carmesí.',
+  },
+  chandelure: {
+    name: 'Fuego Fatuo Astral',
+    icon: '🕯️',
+    type: 'ghost',
+    behavior: 'astral_bind',
+    power: 74,
+    paralyze: 1.5,
+    paralyzeStyle: 'ghost',
+    desc: 'Llama espiritual que inmoviliza el alma del enemigo.',
+  },
+  aegislash: {
+    name: 'Estocada Escudo Real',
+    icon: '⚔️',
+    type: 'steel',
+    behavior: 'x_dash_buff',
+    power: 82,
+    atkBuff: 5.5,
+    desc: 'Corte imperial que atraviesa al rival y potencia +25% su filo.',
+  },
+  decidueye: {
+    name: 'Flecha Puntada Sombría',
+    icon: '🏹',
+    type: 'ghost',
+    behavior: 'astral_bind',
+    power: 76,
+    paralyze: 1.6,
+    paralyzeStyle: 'ghost',
+    desc: 'Clava la sombra del rival al suelo con una flecha espectral paralizante.',
+  },
+  hooh: {
+    name: 'Vuelo Sagrado Fénix',
+    icon: '🔥',
+    type: 'fire',
+    behavior: 'flame_charge',
+    power: 88,
+    burn: 3.5,
+    desc: 'Barrido celestial en llamas sagradas que incinera la arena.',
+  },
+  dialga: {
+    name: 'Pulso Cronos',
+    icon: '💎',
+    type: 'steel',
+    behavior: 'astral_bind',
+    power: 86,
+    paralyze: 1.7,
+    paralyzeStyle: 'psychic',
+    desc: 'Congela el tiempo alrededor del rival paralizándolo en seco.',
+  },
+  giratina: {
+    name: 'Brecha Antimateria',
+    icon: '👻',
+    type: 'ghost',
+    behavior: 'shadow_sneak',
+    power: 88,
+    paralyze: 1.45,
+    paralyzeStyle: 'ghost',
+    drain: 55,
+    desc: 'Cruza el Mundo Distorsión y emerge tras el rival drenando su vida.',
+  },
+  darkrai: {
+    name: 'Prisión Brecha Negra',
+    icon: '🌑',
+    type: 'dark',
+    behavior: 'astral_bind',
+    power: 82,
+    paralyze: 1.75,
+    paralyzeStyle: 'ghost',
+    desc: 'Sume al rival en una pesadilla paralizante de oscuridad pura.',
+  },
 };
 
 export function getSignatureSkillForPokemon(pokeData) {
@@ -363,6 +609,95 @@ export const ALT_SKINS_CATALOG = [
 export function getAltSkinMeta(skinId) {
   if (!skinId || skinId === 'none') return null;
   return ALT_SKINS_CATALOG.find((s) => s.id === skinId) || null;
+}
+
+// Formas Pokémon con capacidad natural de Vuelo / Levitación sostenida (en vez de salto parabólico común)
+export const FLYING_CAPABLE_FORM_IDS = new Set([
+  'charizard',
+  'charizard_mega',
+  'charizard_gmax',
+  'dragonite',
+  'scyther',
+  'scizor',
+  'scizor_mega',
+  'lugia',
+  'hooh',
+  'rayquaza',
+  'rayquaza_mega',
+  'giratina',
+  'darkrai',
+  'mewtwo',
+  'mewtwo_mega',
+  'gastly',
+  'haunter',
+  'gengar',
+  'gengar_mega',
+  'gengar_gmax',
+  'rotom',
+  'beldum',
+  'metang',
+  'metagross_mega',
+  'alakazam_mega',
+  'salamence',
+  'salamence_mega',
+  'gyarados',
+  'gyarados_mega',
+  'zubat',
+  'golbat',
+  'crobat',
+  'vibrava',
+  'flygon',
+  'litwick',
+  'lampent',
+  'chandelure',
+  'honedge',
+  'doublade',
+  'aegislash',
+  'rowlet',
+  'dartrix',
+  'decidueye',
+]);
+
+export function canFormFly(activeSpriteOrFormId, fallbackFormId = null) {
+  if (activeSpriteOrFormId && FLYING_CAPABLE_FORM_IDS.has(activeSpriteOrFormId)) return true;
+  if (fallbackFormId && FLYING_CAPABLE_FORM_IDS.has(fallbackFormId)) return true;
+  return false;
+}
+
+// Paletas cromáticas reales para que las Especies Delta (δ) cambien visiblemente el sprite del Pokémon
+export const DELTA_SPRITE_FILTERS = {
+  electric: 'sepia(0.82) hue-rotate(12deg) saturate(2.45) brightness(1.1)',
+  water: 'sepia(0.75) hue-rotate(165deg) saturate(2.35) brightness(1.04)',
+  grass: 'sepia(0.78) hue-rotate(72deg) saturate(2.25) brightness(1.02)',
+  fire: 'sepia(0.82) hue-rotate(-24deg) saturate(2.5) brightness(1.04)',
+  ice: 'sepia(0.72) hue-rotate(148deg) saturate(1.95) brightness(1.18)',
+  psychic: 'sepia(0.75) hue-rotate(248deg) saturate(2.3) brightness(1.04)',
+  ghost: 'sepia(0.78) hue-rotate(228deg) saturate(2.15) brightness(0.92) contrast(1.1)',
+  dragon: 'sepia(0.72) hue-rotate(196deg) saturate(2.25) brightness(1.02)',
+  steel: 'saturate(0.28) brightness(1.14) contrast(1.15)',
+  rock: 'sepia(0.85) hue-rotate(-8deg) saturate(1.55) brightness(0.96)',
+  fighting: 'sepia(0.78) hue-rotate(-32deg) saturate(2.2) contrast(1.08)',
+  fairy: 'sepia(0.72) hue-rotate(282deg) saturate(2.15) brightness(1.12)',
+};
+
+export function composeVisualFilter({
+  altSkin = null,
+  deltaType = null,
+  naturalType = null,
+  transformedMode = null,
+} = {}) {
+  const parts = [];
+  if (deltaType && deltaType !== naturalType && DELTA_SPRITE_FILTERS[deltaType]) {
+    parts.push(DELTA_SPRITE_FILTERS[deltaType]);
+  }
+  const skinMeta = typeof altSkin === 'string' ? getAltSkinMeta(altSkin) : altSkin;
+  if (skinMeta?.filter) {
+    parts.push(skinMeta.filter);
+  }
+  if (transformedMode === 'dynamax') {
+    parts.push('sepia(0.26) hue-rotate(-38deg) saturate(1.72) brightness(1.05)');
+  }
+  return parts.length > 0 ? parts.join(' ') : 'none';
 }
 
 // 16 Máquinas Técnicas (MT) de élite estilo Nintendo (reliquias raras en combate y muy costosas en Tienda)
@@ -663,6 +998,154 @@ export const LINE_LEARNSETS = {
   rotom: [
     { id: 'lrn_rotom_hex', name: 'Infortunio', slot: 'special', type: 'ghost', reqBattles: 4, powerMult: 1.12, slow: 1.8 },
     { id: 'lrn_rotom_overheat', name: 'Sofoco Rotom', slot: 'special', type: 'fire', reqBattles: 10, powerMult: 1.15, burn: 2.0 },
+  ],
+  typhlosion: [
+    { id: 'lrn_typh_tpunch', name: 'Puño Trueno', slot: 'physical', type: 'electric', reqBattles: 3, powerMult: 1.1 },
+    { id: 'lrn_typh_earth', name: 'Tierra Viva', slot: 'special', type: 'ground', reqBattles: 7, powerMult: 1.12 },
+    { id: 'lrn_typh_shadow', name: 'Garra Umbría', slot: 'physical', type: 'ghost', reqBattles: 12, powerMult: 1.14 },
+    { id: 'lrn_typh_solar', name: 'Rayo Solar', slot: 'special', type: 'grass', reqBattles: 18, powerMult: 1.17 },
+  ],
+  feraligatr: [
+    { id: 'lrn_fera_icepunch', name: 'Puño Hielo', slot: 'physical', type: 'ice', reqBattles: 3, powerMult: 1.1, slow: 1.6 },
+    { id: 'lrn_fera_rock', name: 'Avalancha', slot: 'special', type: 'rock', reqBattles: 7, powerMult: 1.12 },
+    { id: 'lrn_fera_dclaw', name: 'Garra Dragón', slot: 'physical', type: 'dragon', reqBattles: 12, powerMult: 1.14 },
+    { id: 'lrn_fera_superpower', name: 'Fuerza Bruta', slot: 'physical', type: 'fighting', reqBattles: 18, powerMult: 1.17 },
+  ],
+  swampert: [
+    { id: 'lrn_swam_icepunch', name: 'Puño Hielo', slot: 'physical', type: 'ice', reqBattles: 3, powerMult: 1.1, slow: 1.6 },
+    { id: 'lrn_swam_rockslide', name: 'Avalancha', slot: 'special', type: 'rock', reqBattles: 7, powerMult: 1.12 },
+    { id: 'lrn_swam_hammer', name: 'Machada', slot: 'physical', type: 'fighting', reqBattles: 12, powerMult: 1.14 },
+    { id: 'lrn_swam_hydro', name: 'Hidrocañón', slot: 'special', type: 'water', reqBattles: 18, powerMult: 1.17 },
+  ],
+  torterra: [
+    { id: 'lrn_tort_rock', name: 'Roca Afilada', slot: 'physical', type: 'rock', reqBattles: 3, powerMult: 1.11 },
+    { id: 'lrn_tort_earth', name: 'Tierra Viva', slot: 'special', type: 'ground', reqBattles: 7, powerMult: 1.12 },
+    { id: 'lrn_tort_crunch', name: 'Triturar', slot: 'physical', type: 'dark', reqBattles: 12, powerMult: 1.14 },
+    { id: 'lrn_tort_solar', name: 'Rayo Solar', slot: 'special', type: 'grass', reqBattles: 18, powerMult: 1.17 },
+  ],
+  infernape: [
+    { id: 'lrn_infe_tpunch', name: 'Puño Trueno', slot: 'physical', type: 'electric', reqBattles: 3, powerMult: 1.1 },
+    { id: 'lrn_infe_vacuum', name: 'Onda Vacío', slot: 'special', type: 'fighting', reqBattles: 7, powerMult: 1.12, speedMult: 1.15 },
+    { id: 'lrn_infe_acro', name: 'Acróbata', slot: 'physical', type: 'flying', reqBattles: 12, powerMult: 1.14 },
+    { id: 'lrn_infe_blast', name: 'Anillo Ígneo', slot: 'special', type: 'fire', reqBattles: 18, powerMult: 1.17, burn: 2.2 },
+  ],
+  empoleon: [
+    { id: 'lrn_empo_drill', name: 'Pico Taladro', slot: 'physical', type: 'flying', reqBattles: 3, powerMult: 1.1 },
+    { id: 'lrn_empo_ice', name: 'Rayo Hielo', slot: 'special', type: 'ice', reqBattles: 7, powerMult: 1.12, slow: 1.8 },
+    { id: 'lrn_empo_flash', name: 'Foco Resplandor', slot: 'special', type: 'steel', reqBattles: 12, powerMult: 1.14 },
+    { id: 'lrn_empo_wave', name: 'Surf Polar', slot: 'special', type: 'water', reqBattles: 18, powerMult: 1.17 },
+  ],
+  tyranitar: [
+    { id: 'lrn_tyra_fpunch', name: 'Puño Fuego', slot: 'physical', type: 'fire', reqBattles: 3, powerMult: 1.1, burn: 1.8 },
+    { id: 'lrn_tyra_dark', name: 'Pulso Umbrío', slot: 'special', type: 'dark', reqBattles: 7, powerMult: 1.12 },
+    { id: 'lrn_tyra_eq', name: 'Terremoto', slot: 'physical', type: 'ground', reqBattles: 12, powerMult: 1.15 },
+    { id: 'lrn_tyra_dragon', name: 'Garra Dragón', slot: 'physical', type: 'dragon', reqBattles: 18, powerMult: 1.17 },
+  ],
+  salamence: [
+    { id: 'lrn_sala_zen', name: 'Cabezazo Zen', slot: 'physical', type: 'psychic', reqBattles: 3, powerMult: 1.1 },
+    { id: 'lrn_sala_hydro', name: 'Hidrobomba', slot: 'special', type: 'water', reqBattles: 7, powerMult: 1.12 },
+    { id: 'lrn_sala_wing', name: 'Vuelo Celeste', slot: 'physical', type: 'flying', reqBattles: 12, powerMult: 1.15 },
+    { id: 'lrn_sala_fire', name: 'Llamarada', slot: 'special', type: 'fire', reqBattles: 18, powerMult: 1.17, burn: 2.0 },
+  ],
+  gyarados: [
+    { id: 'lrn_gyar_icefang', name: 'Colmillo Hielo', slot: 'physical', type: 'ice', reqBattles: 3, powerMult: 1.1, slow: 1.6 },
+    { id: 'lrn_gyar_tbolt', name: 'Rayo', slot: 'special', type: 'electric', reqBattles: 7, powerMult: 1.12 },
+    { id: 'lrn_gyar_crunch', name: 'Triturar', slot: 'physical', type: 'dark', reqBattles: 12, powerMult: 1.14 },
+    { id: 'lrn_gyar_dragon', name: 'Pulso Dragón', slot: 'special', type: 'dragon', reqBattles: 18, powerMult: 1.17 },
+  ],
+  arcanine: [
+    { id: 'lrn_arca_tfang', name: 'Colmillo Rayo', slot: 'physical', type: 'electric', reqBattles: 3, powerMult: 1.1 },
+    { id: 'lrn_arca_dpulse', name: 'Pulso Dragón', slot: 'special', type: 'dragon', reqBattles: 7, powerMult: 1.12 },
+    { id: 'lrn_arca_cc', name: 'A Bocajarro', slot: 'physical', type: 'fighting', reqBattles: 12, powerMult: 1.15 },
+    { id: 'lrn_arca_play', name: 'Carantoña', slot: 'physical', type: 'fairy', reqBattles: 18, powerMult: 1.16 },
+  ],
+  nidoking: [
+    { id: 'lrn_nido_icepunch', name: 'Puño Hielo', slot: 'physical', type: 'ice', reqBattles: 3, powerMult: 1.1, slow: 1.6 },
+    { id: 'lrn_nido_tbolt', name: 'Rayo', slot: 'special', type: 'electric', reqBattles: 7, powerMult: 1.12 },
+    { id: 'lrn_nido_fire', name: 'Lanzallamas', slot: 'special', type: 'fire', reqBattles: 12, powerMult: 1.14, burn: 2.0 },
+    { id: 'lrn_nido_eq', name: 'Terremoto', slot: 'physical', type: 'ground', reqBattles: 18, powerMult: 1.17 },
+  ],
+  golem: [
+    { id: 'lrn_gole_fpunch', name: 'Puño Fuego', slot: 'physical', type: 'fire', reqBattles: 3, powerMult: 1.1, burn: 1.8 },
+    { id: 'lrn_gole_tpunch', name: 'Puño Trueno', slot: 'physical', type: 'electric', reqBattles: 7, powerMult: 1.12 },
+    { id: 'lrn_gole_heavy', name: 'Cuerpo Pesado', slot: 'physical', type: 'steel', reqBattles: 12, powerMult: 1.15 },
+    { id: 'lrn_gole_eq', name: 'Terremoto', slot: 'physical', type: 'ground', reqBattles: 18, powerMult: 1.17 },
+  ],
+  crobat: [
+    { id: 'lrn_crob_leech', name: 'Chupavidas', slot: 'physical', type: 'bug', reqBattles: 3, powerMult: 1.1 },
+    { id: 'lrn_crob_shadow', name: 'Bola Sombra', slot: 'special', type: 'ghost', reqBattles: 7, powerMult: 1.12 },
+    { id: 'lrn_crob_heat', name: 'Onda Ígnea', slot: 'special', type: 'fire', reqBattles: 12, powerMult: 1.14, burn: 1.8 },
+    { id: 'lrn_crob_brave', name: 'Pájaro Osado', slot: 'physical', type: 'flying', reqBattles: 18, powerMult: 1.17 },
+  ],
+  ampharos: [
+    { id: 'lrn_amph_fpunch', name: 'Puño Fuego', slot: 'physical', type: 'fire', reqBattles: 3, powerMult: 1.1, burn: 1.8 },
+    { id: 'lrn_amph_gem', name: 'Joya de Luz', slot: 'special', type: 'rock', reqBattles: 7, powerMult: 1.12 },
+    { id: 'lrn_amph_dazzling', name: 'Brillo Mágico', slot: 'special', type: 'fairy', reqBattles: 12, powerMult: 1.14 },
+    { id: 'lrn_amph_dpulse', name: 'Pulso Dragón', slot: 'special', type: 'dragon', reqBattles: 18, powerMult: 1.17 },
+  ],
+  aggron: [
+    { id: 'lrn_aggr_icepunch', name: 'Puño Hielo', slot: 'physical', type: 'ice', reqBattles: 3, powerMult: 1.1, slow: 1.6 },
+    { id: 'lrn_aggr_flash', name: 'Foco Resplandor', slot: 'special', type: 'steel', reqBattles: 7, powerMult: 1.12 },
+    { id: 'lrn_aggr_dclaw', name: 'Garra Dragón', slot: 'physical', type: 'dragon', reqBattles: 12, powerMult: 1.14 },
+    { id: 'lrn_aggr_eq', name: 'Terremoto', slot: 'physical', type: 'ground', reqBattles: 18, powerMult: 1.17 },
+  ],
+  flygon: [
+    { id: 'lrn_flyg_fpunch', name: 'Puño Fuego', slot: 'physical', type: 'fire', reqBattles: 3, powerMult: 1.1, burn: 1.8 },
+    { id: 'lrn_flyg_bugbuzz', name: 'Zumbido', slot: 'special', type: 'bug', reqBattles: 7, powerMult: 1.12 },
+    { id: 'lrn_flyg_stone', name: 'Roca Afilada', slot: 'physical', type: 'rock', reqBattles: 12, powerMult: 1.14 },
+    { id: 'lrn_flyg_draco', name: 'Pulso Dragón', slot: 'special', type: 'dragon', reqBattles: 18, powerMult: 1.17 },
+  ],
+  luxray: [
+    { id: 'lrn_luxr_icefang', name: 'Colmillo Hielo', slot: 'physical', type: 'ice', reqBattles: 3, powerMult: 1.1, slow: 1.6 },
+    { id: 'lrn_luxr_crunch', name: 'Triturar', slot: 'physical', type: 'dark', reqBattles: 7, powerMult: 1.12 },
+    { id: 'lrn_luxr_firefang', name: 'Colmillo Ígneo', slot: 'physical', type: 'fire', reqBattles: 12, powerMult: 1.14, burn: 1.8 },
+    { id: 'lrn_luxr_super', name: 'Fuerza Bruta', slot: 'physical', type: 'fighting', reqBattles: 18, powerMult: 1.17 },
+  ],
+  weavile: [
+    { id: 'lrn_weav_poison', name: 'Puya Nociva', slot: 'physical', type: 'poison', reqBattles: 3, powerMult: 1.1 },
+    { id: 'lrn_weav_blizz', name: 'Ventisca', slot: 'special', type: 'ice', reqBattles: 7, powerMult: 1.12, slow: 2.0 },
+    { id: 'lrn_weav_xsciss', name: 'Tijera X', slot: 'physical', type: 'bug', reqBattles: 12, powerMult: 1.14 },
+    { id: 'lrn_weav_lowkick', name: 'Puntapié', slot: 'physical', type: 'fighting', reqBattles: 18, powerMult: 1.16 },
+  ],
+  zoroark: [
+    { id: 'lrn_zoro_flame', name: 'Lanzallamas', slot: 'special', type: 'fire', reqBattles: 3, powerMult: 1.1, burn: 2.0 },
+    { id: 'lrn_zoro_shadow', name: 'Bola Sombra', slot: 'special', type: 'ghost', reqBattles: 7, powerMult: 1.12 },
+    { id: 'lrn_zoro_uturn', name: 'Ida y Vuelta', slot: 'physical', type: 'bug', reqBattles: 12, powerMult: 1.14 },
+    { id: 'lrn_zoro_focus', name: 'Onda Certera', slot: 'special', type: 'fighting', reqBattles: 18, powerMult: 1.17 },
+  ],
+  chandelure: [
+    { id: 'lrn_chan_energy', name: 'Energibola', slot: 'special', type: 'grass', reqBattles: 3, powerMult: 1.1 },
+    { id: 'lrn_chan_psychic', name: 'Psíquico', slot: 'special', type: 'psychic', reqBattles: 7, powerMult: 1.12, homing: 1.4 },
+    { id: 'lrn_chan_dark', name: 'Pulso Umbrío', slot: 'special', type: 'dark', reqBattles: 12, powerMult: 1.14 },
+    { id: 'lrn_chan_overheat', name: 'Sofoco', slot: 'special', type: 'fire', reqBattles: 18, powerMult: 1.18, burn: 2.4 },
+  ],
+  aegislash: [
+    { id: 'lrn_aegi_psycho', name: 'Psicocorte', slot: 'physical', type: 'psychic', reqBattles: 3, powerMult: 1.1 },
+    { id: 'lrn_aegi_shadowball', name: 'Bola Sombra', slot: 'special', type: 'ghost', reqBattles: 7, powerMult: 1.12 },
+    { id: 'lrn_aegi_rock', name: 'Avalancha', slot: 'physical', type: 'rock', reqBattles: 12, powerMult: 1.14 },
+    { id: 'lrn_aegi_cc', name: 'A Bocajarro', slot: 'physical', type: 'fighting', reqBattles: 18, powerMult: 1.17 },
+  ],
+  decidueye: [
+    { id: 'lrn_deci_shadow', name: 'Bola Sombra', slot: 'special', type: 'ghost', reqBattles: 3, powerMult: 1.1 },
+    { id: 'lrn_deci_sucker', name: 'Tajo Umbrío', slot: 'physical', type: 'dark', reqBattles: 7, powerMult: 1.12 },
+    { id: 'lrn_deci_brave', name: 'Pájaro Osado', slot: 'physical', type: 'flying', reqBattles: 12, powerMult: 1.14 },
+    { id: 'lrn_deci_leafstorm', name: 'Lluevehojas', slot: 'special', type: 'grass', reqBattles: 18, powerMult: 1.17 },
+  ],
+  hooh: [
+    { id: 'lrn_hooh_solar', name: 'Rayo Solar', slot: 'special', type: 'grass', reqBattles: 4, powerMult: 1.14 },
+    { id: 'lrn_hooh_eq', name: 'Terremoto', slot: 'physical', type: 'ground', reqBattles: 10, powerMult: 1.16 },
+  ],
+  dialga: [
+    { id: 'lrn_dial_aura', name: 'Esfera Aural', slot: 'special', type: 'fighting', reqBattles: 4, powerMult: 1.14, homing: 1.4 },
+    { id: 'lrn_dial_fire', name: 'Llamarada', slot: 'special', type: 'fire', reqBattles: 10, powerMult: 1.16, burn: 2.0 },
+  ],
+  giratina: [
+    { id: 'lrn_gira_dpulse', name: 'Pulso Dragón', slot: 'special', type: 'dragon', reqBattles: 4, powerMult: 1.14 },
+    { id: 'lrn_gira_earth', name: 'Tierra Viva', slot: 'special', type: 'ground', reqBattles: 10, powerMult: 1.16 },
+  ],
+  darkrai: [
+    { id: 'lrn_dark_ice', name: 'Rayo Hielo', slot: 'special', type: 'ice', reqBattles: 4, powerMult: 1.14, slow: 2.0 },
+    { id: 'lrn_dark_sludge', name: 'Bomba Lodo', slot: 'special', type: 'poison', reqBattles: 10, powerMult: 1.16 },
   ],
 };
 

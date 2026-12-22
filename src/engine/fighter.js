@@ -11,6 +11,8 @@ import {
   getSignatureSkillForPokemon,
   getElementMeta,
   getAltSkinMeta,
+  canFormFly,
+  composeVisualFilter,
 } from '../data/movesCatalog.js';
 import { audio } from './audio.js';
 
@@ -151,6 +153,19 @@ export class Fighter {
     return this.y - this.height * 0.55;
   }
 
+  get canFlyNow() {
+    return canFormFly(this.activeSpriteId, this.data?.id);
+  }
+
+  getVisualFilter() {
+    return composeVisualFilter({
+      altSkin: this.altSkinMeta || this.altSkin,
+      deltaType: this.data?.isDelta ? this.data.type : null,
+      naturalType: this.data?.naturalType || null,
+      transformedMode: this.transformedMode,
+    });
+  }
+
   resetForRound(spawn, facing = 1, playSoulRevive = false) {
     this.x = spawn.x;
     this.y = spawn.y;
@@ -183,6 +198,7 @@ export class Fighter {
     this.reviveGlowTimer = 0;
 
     this.onGround = false;
+    this.isFlying = false;
     this.crouching = false;
     this.guarding = false;
     this.justGuardWindow = 0;
@@ -284,6 +300,7 @@ export class Fighter {
     if (this.isFainted) return;
     this.releaseAllGrabs();
     this.isFainted = true;
+    this.isFlying = false;
     this.chargeKind = null;
     this.chargeTime = 0;
     this.chargeRatio = 0;
@@ -368,7 +385,8 @@ export class Fighter {
       this.hp <= this.maxHp * 0.5
     ) {
       const spec = resolveTransformationForForm(this.data, match.combatSettings || {});
-      if (spec) {
+      // El nombre y el sprite cambian juntos: el botón se habilita con el arte ya cargado
+      if (spec && match.isFormArtReady(this, spec.spriteId || this.data.id)) {
         this.transformSpec = spec;
         this.transformReady = true;
       }
@@ -620,6 +638,7 @@ export class Fighter {
       if (g.isFainted || g.hp <= 0 || g.grabbingTarget !== this || !match.canControl) {
         this.grabbedBy = null;
       } else {
+        this.isFlying = false;
         this.chargeKind = null;
         this.chargeTime = 0;
         this.chargeRatio = 0;
@@ -672,6 +691,7 @@ export class Fighter {
 
     if (this.paralyzeTimer > 0) {
       this.releaseAllGrabs();
+      this.isFlying = false;
       this.paralyzeTimer = Math.max(0, this.paralyzeTimer - dt);
       this.chargeKind = null;
       this.chargeTime = 0;
@@ -688,6 +708,7 @@ export class Fighter {
 
     if (this.hitstunTimer > 0) {
       this.releaseAllGrabs();
+      this.isFlying = false;
       this.hitstunTimer = Math.max(0, this.hitstunTimer - dt);
       this.chargeKind = null;
       this.chargeTime = 0;
@@ -740,7 +761,8 @@ export class Fighter {
       !match.activeCutscene &&
       !this.grabbedBy &&
       !this.grabbingTarget &&
-      match.netRole !== 'guest'
+      match.netRole !== 'guest' &&
+      match.isFormArtReady(this, this.initialBasicData?.nextEvoId)
     ) {
       this.performInBattleEvolution(match);
     }
@@ -818,6 +840,7 @@ export class Fighter {
           match.applyAttackHit(this, enemy, sw.payload);
         }
       }
+      match.hitStageObjects?.(this, { x: hx, y: hy, radius: sw.radius, damage: sw.payload?.damage, slots: sw.hitSlots });
     }
     if (sw.timer <= 0) {
       this.activeMeleeSwing = null;
@@ -961,12 +984,16 @@ export class Fighter {
       }
     }
 
+    const flyingSlowdown = this.isFlying && !this.onGround ? 0.62 : 1.0;
+    const flyingDashSlowdown = this.isFlying && !this.onGround ? 0.68 : 1.0;
+
     if (this.dashTimer > 0) {
-      this.vx = this.dashDir * this.data.speed * 1.68 * (this.pushResistance > 0 ? 0.55 : 1);
+      this.vx = this.dashDir * this.data.speed * 1.68 * flyingDashSlowdown * (this.pushResistance > 0 ? 0.55 : 1);
     } else {
       this.crouching = Boolean(input.down && this.onGround && moveDir === 0);
-      const targetSpeed = this.crouching ? 0 : moveDir * this.data.speed * this.getSpeedMultiplier();
-      const response = moveDir === 0 && this.onGround ? 34 : this.onGround ? 26 : 18;
+      const targetSpeed =
+        this.crouching ? 0 : moveDir * this.data.speed * this.getSpeedMultiplier() * flyingSlowdown;
+      const response = moveDir === 0 && this.onGround ? 34 : this.onGround ? 26 : this.isFlying ? 14 : 18;
       this.vx += (targetSpeed - this.vx) * Math.min(1, response * dt);
       if (moveDir === 0 && this.onGround && Math.abs(this.vx) < 16) {
         this.vx = 0;
@@ -977,58 +1004,87 @@ export class Fighter {
       this.facing = moveDir;
     }
 
-    // 4. Bajar plataforma o caída rápida
-    if (input.downPressed) {
-      if (this.onGround && this.y < match.stage.groundY - 5) {
-        this.dropThroughTimer = 0.22;
-        this.onGround = false;
-      } else if (!this.onGround && this.vy > -140) {
-        this.vy = Math.max(this.vy, 640);
-      }
-    }
-
-    // 5. Salto, Vuelo Libre (Charizard y Dragonite <=50% HP) y Teletransporte Aéreo (Mewtwo y Alakazam <=50% HP)
     const passiveKind = this.passiveActive ? this.data.passive?.kind : null;
-    if ((passiveKind === 'flight' || passiveKind === 'flight_armor') && input.up && !this.onGround) {
-      this.vy = Math.max(-330, this.vy - 2450 * dt);
-      if (Math.random() < 0.32) {
-        match.vfx.spawnBurst(this.x, this.y - 6, 1, { color: this.data.color, speedMax: 90 });
-      }
-    }
 
-    if (input.jumpBuffered) {
-      if (this.jumpsLeft > 0) {
-        input.consume('jump');
-        const isAirJump = !this.onGround;
-        this.vy = -this.data.jumpForce * (isAirJump ? 0.93 : 1.0);
-        this.onGround = false;
-        this.crouching = false;
-        this.jumpsLeft--;
-        this.visualAnimTimer = 0;
-        this.actionAnim = '';
-        this.setActionAnim('jump');
-        this.jumpSquashTimer = 0.16;
-        if (isAirJump) {
-          this.airFlipTimer = 0.34;
-          this.airFlipDir = moveDir || this.facing;
-          if (match.vfx.spawnAirRing) {
+    // 4 y 5. VUELO NATURAL (Mewtwo, Charizard, Gengar, Dragonite, Lugia, Rayquaza, Scyther/Scizor, Rotom, etc.):
+    // En lugar de saltar, vuelan con desplazamiento más lento y al apretar Abajo descienden cayendo naturalmente como tras un salto.
+    if (this.canFlyNow) {
+      if (input.down || input.downPressed) {
+        if (this.isFlying) {
+          this.isFlying = false;
+          this.dropThroughTimer = 0.24;
+          this.vy = Math.max(this.vy, 55);
+        } else if (input.downPressed && this.onGround && this.y < match.stage.groundY - 5) {
+          this.dropThroughTimer = 0.22;
+          this.onGround = false;
+        }
+      } else if (input.up || input.jumpBuffered) {
+        if (input.jumpBuffered) input.consume('jump');
+        if (!this.isFlying) {
+          const fromGround = this.onGround;
+          this.isFlying = true;
+          this.onGround = false;
+          this.crouching = false;
+          this.vy = Math.min(this.vy, fromGround ? -175 : -135);
+          if (fromGround && match.vfx.spawnAirRing) {
             match.vfx.spawnAirRing(this.x, this.y - 6, this.data.color);
           }
-        } else if (match.vfx.spawnDustPuff) {
-          match.vfx.spawnDustPuff(this.x, this.y, 0, 1.18);
         }
-        match.vfx.spawnShockwave(this.x, this.y, isAirJump ? 36 : 26, isAirJump ? this.data.color : '#e2e8f0', 3, 0.18);
-      } else if (passiveKind === 'teleport' && !this.onGround) {
-        input.consume('jump');
-        match.vfx.spawnShockwave(this.x, this.centerY, 50, this.data.color, 4, 0.2);
-        this.y = Math.max(95, this.y - 115);
-        this.x = Math.max(
-          match.stage.wallLeft + 24,
-          Math.min(match.stage.wallRight - 24, this.x + moveDir * 70)
-        );
-        this.vy = -120;
-        this.invulnTimer = 0.18;
-        match.vfx.spawnShockwave(this.x, this.centerY, 60, this.data.color, 4, 0.22);
+        const maxClimbSpeed =
+          this.passiveActive && (passiveKind === 'flight' || passiveKind === 'flight_armor') ? -205 : -172;
+        const ceilingY = 112 + this.height;
+        const desiredVy = this.y <= ceilingY ? 0 : maxClimbSpeed;
+        this.vy += (desiredVy - this.vy) * Math.min(1, 11 * dt);
+      } else if (this.isFlying && !this.onGround) {
+        const hoverBob = Math.sin(this.actionAnimTime * 4.2) * 16;
+        this.vy += (hoverBob - this.vy) * Math.min(1, 10 * dt);
+      }
+    } else {
+      // 4. Pokémon terrestres: Bajar plataforma o caída rápida
+      if (input.downPressed) {
+        if (this.onGround && this.y < match.stage.groundY - 5) {
+          this.dropThroughTimer = 0.22;
+          this.onGround = false;
+        } else if (!this.onGround && this.vy > -140) {
+          this.vy = Math.max(this.vy, 640);
+        }
+      }
+
+      // 5. Salto terrestre + Teletransporte Aéreo (Alakazam terrestre <=50% HP)
+      if (input.jumpBuffered) {
+        if (this.jumpsLeft > 0) {
+          input.consume('jump');
+          const isAirJump = !this.onGround;
+          this.vy = -this.data.jumpForce * (isAirJump ? 0.93 : 1.0);
+          this.onGround = false;
+          this.crouching = false;
+          this.jumpsLeft--;
+          this.visualAnimTimer = 0;
+          this.actionAnim = '';
+          this.setActionAnim('jump');
+          this.jumpSquashTimer = 0.16;
+          if (isAirJump) {
+            this.airFlipTimer = 0.34;
+            this.airFlipDir = moveDir || this.facing;
+            if (match.vfx.spawnAirRing) {
+              match.vfx.spawnAirRing(this.x, this.y - 6, this.data.color);
+            }
+          } else if (match.vfx.spawnDustPuff) {
+            match.vfx.spawnDustPuff(this.x, this.y, 0, 1.18);
+          }
+          match.vfx.spawnShockwave(this.x, this.y, isAirJump ? 36 : 26, isAirJump ? this.data.color : '#e2e8f0', 3, 0.18);
+        } else if (passiveKind === 'teleport' && !this.onGround) {
+          input.consume('jump');
+          match.vfx.spawnShockwave(this.x, this.centerY, 50, this.data.color, 4, 0.2);
+          this.y = Math.max(95, this.y - 115);
+          this.x = Math.max(
+            match.stage.wallLeft + 24,
+            Math.min(match.stage.wallRight - 24, this.x + moveDir * 70)
+          );
+          this.vy = -120;
+          this.invulnTimer = 0.18;
+          match.vfx.spawnShockwave(this.x, this.centerY, 60, this.data.color, 4, 0.22);
+        }
       }
     }
 
@@ -2285,12 +2341,17 @@ export class Fighter {
     const wasOnGround = this.onGround;
     const impactVy = this.vy;
 
-    const gMult = stage.gravityMult * (this.data.floatGravity || 1.0);
-    this.vy += BASE_GRAVITY * gMult * dt;
-    this.vy = Math.min(this.vy, 1100);
+    const sustainingFlight = Boolean(this.isFlying && this.canFlyNow && !this.isFainted);
+    if (!sustainingFlight) {
+      const gMult = stage.gravityMult * (this.data.floatGravity || 1.0);
+      this.vy += BASE_GRAVITY * gMult * dt;
+      this.vy = Math.min(this.vy, 1100);
+    } else {
+      this.vy = Math.max(-240, Math.min(240, this.vy));
+    }
 
     if (stage.hazardType === 'wind' && match.hazardState.windActive && !this.isFainted && !isFighterImmuneToStage(this, stage)) {
-      this.vx += match.hazardState.windDir * 280 * dt;
+      this.x += match.hazardState.windDir * (this.onGround ? 95 : 175) * dt;
     }
 
     if (stage.updraft && !this.isFainted && this.x >= stage.updraft.x && this.x <= stage.updraft.x + stage.updraft.w) {
@@ -2299,7 +2360,7 @@ export class Fighter {
     }
 
     if (stage.conveyorSpeed && this.onGround && this.y >= stage.groundY - 2 && this.x > 420 && this.x < 860) {
-      this.x += stage.conveyorSpeed * dt;
+      this.x += stage.conveyorSpeed * (match.hazardState.beltDir ?? 1) * dt;
     }
 
     this.x += this.vx * dt;
@@ -2358,6 +2419,7 @@ export class Fighter {
           } else {
             this.vy = 0;
             this.onGround = true;
+            this.isFlying = false;
             this.jumpsLeft = this.data.maxJumps;
             if (p.dx) this.x += p.dx;
             if (!wasOnGround && impactVy > 180) {
@@ -2393,7 +2455,7 @@ export class Fighter {
         this.vx = (this.x < 640 ? 1 : -1) * 250;
         this.onGround = false;
         this.jumpsLeft = this.data.maxJumps - 1;
-        this.takeEnvironmentalDamage(45, '¡LAVA!', '#f97316', match);
+        this.takeEnvironmentalDamage(60, '¡LAVA!', '#f97316', match);
         this.burnTimer = 2.0;
       } else {
         if (touchedLava && isFighterImmuneToStage(this, stage) && this.immuneNoticeCd <= 0) {
@@ -2418,6 +2480,7 @@ export class Fighter {
         } else {
           this.vy = 0;
           this.onGround = true;
+          this.isFlying = false;
           this.jumpsLeft = this.data.maxJumps;
           if (!wasOnGround && impactVy > 180) {
             this.landSquashTimer = Math.min(0.18, 0.1 + (impactVy / 1100) * 0.08);
@@ -2458,6 +2521,10 @@ export class Fighter {
     } else if (this.visualAnimTimer > 0) {
       this.state = this.visualAnimState;
       this.setActionAnim(this.visualAnimState);
+    } else if (this.isFlying && !this.onGround) {
+      const flyAnim = Math.abs(this.vx) > 22 ? 'walk' : 'idle';
+      this.state = flyAnim;
+      this.setActionAnim(flyAnim);
     } else if (!this.onGround) {
       this.state = 'jump';
       this.setActionAnim('jump');

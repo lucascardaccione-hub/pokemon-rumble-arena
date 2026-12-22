@@ -1,0 +1,732 @@
+/* Capa visual de menús. Se carga después de styles.css y define la identidad de la interfaz:
+   tinta azul profunda, amarillo de marcador y cortes diagonales de cartelera de combate. */
+:root {
+  --ink: #0a1020;
+  --ink-2: #131c33;
+  --ink-3: #1d2946;
+  --line: #2f3e63;
+  --text-dim: #a9b6d3;
+  --signal: #ffd23f;
+  --p1: #45b8ff;
+  --p2: #ff5a6e;
+  --display: 'Bahnschrift', 'DIN Alternate', 'Barlow Condensed', 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  --cut: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+}
+
+html,
+body {
+  background: var(--ink);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--signal);
+  outline-offset: 2px;
+}
+
+h2,
+.mode-name,
+.hud-name,
+.hud-timer,
+.start-fight-btn,
+.hero-title,
+.start-gate-title,
+.feature-plate strong {
+  font-family: var(--display);
+  font-stretch: condensed;
+}
+
+/* ---------------------------------------------------------------- Barra superior */
+.topbar {
+  background: var(--ink);
+  border-bottom: 1px solid var(--line);
+}
+
+.pill-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.pill-btn:hover {
+  background: var(--ink-3);
+  border-color: transparent;
+  color: #fff;
+}
+
+.pill-btn.active,
+.pill-btn.highlight-btn {
+  background: transparent;
+  border-color: transparent;
+  color: #fff;
+}
+
+.pill-btn.shop-pill-btn {
+  background: transparent !important;
+  border-color: var(--signal) !important;
+  color: var(--signal) !important;
+}
+
+/* ---------------------------------------------------------------- Pantalla de inicio */
+.start-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  border: 0;
+  cursor: pointer;
+  color: #fff;
+  background: linear-gradient(112deg, var(--ink) 0 58%, #14305c 58% 59%, #10264a 59% 100%);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.start-gate.leaving {
+  opacity: 0;
+  transform: scale(1.06);
+  pointer-events: none;
+}
+
+.start-gate-title {
+  display: flex;
+  flex-direction: column;
+  line-height: 0.88;
+  font-size: clamp(3rem, 11vw, 8.5rem);
+}
+
+.start-gate-title .title-poke,
+.start-gate-title .title-rumble {
+  font-size: 1em;
+}
+
+.start-gate-cta {
+  font-size: clamp(1rem, 2vw, 1.3rem);
+  color: var(--signal);
+  animation: ctaBlink 1.6s ease-in-out infinite;
+}
+
+@keyframes ctaBlink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ---------------------------------------------------------------- Portada */
+.title-layout {
+  width: 100%;
+  min-height: 100%;
+  display: grid;
+  grid-template-columns: minmax(380px, 46%) 1fr;
+}
+
+.title-menu {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(18px, 4vh, 40px);
+  padding: 24px 0 24px clamp(24px, 6vw, 96px);
+  z-index: 1;
+}
+
+.hero-title {
+  text-align: left;
+  line-height: 0.88;
+  margin: 0;
+  font-size: clamp(2.6rem, 6vw, 5.4rem);
+}
+
+.title-poke,
+.title-rumble {
+  font-size: 1em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-align: left;
+  text-shadow: none;
+}
+
+.title-poke {
+  color: var(--signal);
+}
+
+.title-rumble {
+  background: none;
+  color: #fff;
+}
+
+.mode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 520px;
+}
+
+.mode-card,
+.mode-card.featured,
+.mode-card.raid-card,
+.mode-card.online-card {
+  --accent: var(--p1);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 34px 12px 26px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ink-2);
+  box-shadow: none;
+  clip-path: var(--cut);
+  transform: none;
+  transition: transform 0.14s ease-out, background-color 0.14s ease-out;
+}
+
+.mode-card > * {
+  transform: none;
+}
+
+.mode-card.featured {
+  --accent: var(--signal);
+  background: #24325a;
+}
+
+.mode-card.raid-card {
+  --accent: var(--p2);
+}
+
+.mode-name {
+  font-size: clamp(1.25rem, 2.1vw, 1.7rem);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.mode-desc {
+  color: var(--text-dim);
+  font-size: 0.84rem;
+  text-align: right;
+}
+
+.mode-card:hover,
+.mode-card.gp-focus {
+  background: var(--accent);
+  transform: translateX(14px);
+  box-shadow: none !important;
+  outline: 0 !important;
+}
+
+.mode-card:hover *,
+.mode-card.gp-focus * {
+  color: var(--ink);
+}
+
+.title-stage {
+  --feature: #45b8ff;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 24px 32px 28px;
+  overflow: hidden;
+}
+
+/* Panel diagonal teñido con el color del luchador destacado */
+.title-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--feature);
+  opacity: 0.34;
+  clip-path: polygon(24% 0, 100% 0, 100% 100%, 0 100%);
+  transition: background-color 0.6s ease;
+}
+
+.title-stage > * {
+  position: relative;
+}
+
+#heroFeature {
+  width: min(48vh, 34vw, 440px);
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 14px 0 rgba(4, 8, 20, 0.35));
+}
+
+.feature-plate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 4px 0 18px;
+}
+
+.feature-plate strong {
+  font-size: clamp(1.8rem, 3.4vw, 3rem);
+  line-height: 1;
+}
+
+.feature-plate span {
+  color: #dfe7f8;
+  font-size: 0.95rem;
+}
+
+.hero-showcase-pixel {
+  height: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  gap: 6px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.hero-pick {
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  background: rgba(10, 16, 32, 0.72);
+  border: 2px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.hero-pick:hover {
+  border-color: var(--text-dim);
+}
+
+.hero-pick.active {
+  border-color: var(--signal);
+}
+
+.hero-pick .hero-sprite-item {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+}
+
+/* ---------------------------------------------------------------- Selección */
+.select-header,
+.fighter-preview-card,
+.center-selector {
+  background: var(--ink-2);
+  border: 0;
+  border-radius: 6px;
+}
+
+.select-title-block {
+  flex-shrink: 0;
+}
+
+.mini-tag {
+  white-space: nowrap;
+}
+
+.fighter-preview-card.p1-card {
+  border-top: 4px solid var(--p1);
+}
+
+.fighter-preview-card.p2-card {
+  border-top: 4px solid var(--p2);
+}
+
+.fighter-preview-card:not(.active-slot) {
+  border-top-color: var(--line);
+}
+
+/* La grilla se desplaza por dentro: el botón de avanzar queda siempre a la vista */
+.center-selector {
+  min-height: 0;
+  overflow: hidden;
+  justify-content: flex-start;
+}
+
+.roster-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.roster-tools input[type='search'],
+.roster-tools select {
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  background: var(--ink);
+  color: #fff;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.84rem;
+}
+
+.roster-tools input[type='search'] {
+  flex: 1 1 130px;
+}
+
+.roster-tools input::placeholder {
+  color: var(--text-dim);
+}
+
+.roster-owned {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.roster-grid {
+  min-height: 0;
+  overflow-y: auto;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 6px;
+  padding: 2px 4px 2px 2px;
+}
+
+.roster-empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--text-dim);
+}
+
+.poke-card {
+  background: var(--ink-3);
+  border-color: transparent;
+  border-radius: 4px;
+  padding: 6px 4px;
+  gap: 2px;
+}
+
+.poke-card:hover {
+  transform: none;
+  border-color: #fff;
+  box-shadow: none;
+}
+
+.poke-card-thumb {
+  width: 72px;
+  height: 72px;
+}
+
+.poke-card.locked {
+  background: #101829;
+  border-color: transparent;
+  opacity: 1;
+}
+
+.poke-card.locked .poke-card-thumb {
+  filter: brightness(0) invert(0.27) sepia(0.4) hue-rotate(185deg) saturate(2.4);
+}
+
+.poke-card.sel-p1 {
+  border-color: var(--p1);
+  background: #17406b;
+  box-shadow: none;
+}
+
+.poke-card.sel-p2 {
+  border-color: var(--p2);
+  background: #5a2338;
+  box-shadow: none;
+}
+
+.start-fight-btn {
+  background: var(--signal);
+  border: 0;
+  border-radius: 0;
+  clip-path: var(--cut);
+  transform: none;
+  box-shadow: none;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 1.3rem;
+  letter-spacing: 0;
+}
+
+.start-fight-btn:hover {
+  background: #fff;
+  transform: none;
+  box-shadow: none;
+}
+
+.stage-card {
+  background: var(--ink-2);
+  border-color: transparent;
+  border-radius: 4px;
+}
+
+.stage-card:hover {
+  border-color: #fff;
+}
+
+/* ---------------------------------------------------------------- Ventanas */
+.modal-backdrop {
+  background: rgba(6, 10, 22, 0.86);
+  backdrop-filter: none;
+}
+
+.modal-card {
+  background: var(--ink-2);
+  border: 0;
+  border-top: 4px solid var(--signal);
+  border-radius: 6px;
+  animation: modalIn 0.18s ease-out;
+}
+
+@keyframes modalIn {
+  from {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+}
+
+.primary-btn {
+  background: var(--signal);
+  border-radius: 4px;
+}
+
+.primary-btn:hover {
+  background: #fff;
+}
+
+.secondary-btn {
+  background: var(--ink-3);
+  border-color: transparent;
+  border-radius: 4px;
+}
+
+.secondary-btn:hover,
+.ghost-btn:hover {
+  background: var(--line);
+  color: #fff;
+}
+
+.ghost-btn {
+  border-color: var(--line);
+  border-radius: 4px;
+}
+
+.audio-modal {
+  width: min(460px, 94vw);
+}
+
+.vol-row {
+  display: grid;
+  grid-template-columns: 84px 1fr 40px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  font-weight: 700;
+  text-align: left;
+}
+
+.vol-row input {
+  width: 100%;
+  accent-color: var(--signal);
+}
+
+.vol-row output {
+  text-align: right;
+  color: var(--signal);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- HUD de combate */
+.battle-stage-wrapper {
+  border: 0;
+  border-radius: 6px;
+}
+
+.hud-fighter {
+  background: rgba(8, 13, 28, 0.86);
+  border: 0;
+  border-radius: 0;
+  padding: 7px 26px 7px 10px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+}
+
+.hud-fighter.hud-p2 {
+  padding: 7px 10px 7px 26px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 18px 100%);
+}
+
+.hud-portrait-box {
+  border-radius: 4px;
+}
+
+.hud-name {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.hp-track {
+  height: 18px;
+  border: 0;
+  border-radius: 2px;
+}
+
+.hp-trail {
+  background: #ffe9a8;
+  transition: width 0.45s ease-out 0.12s;
+}
+
+.hud-center {
+  background: rgba(8, 13, 28, 0.9);
+  border: 0;
+  border-radius: 4px;
+}
+
+.hud-timer {
+  font-size: 2rem;
+}
+
+.combo-badge {
+  font-family: var(--display);
+  font-size: 1.7rem;
+  padding: 4px 22px;
+  border: 0;
+  border-radius: 0;
+  background: var(--signal);
+  color: var(--ink);
+  clip-path: var(--cut);
+}
+
+/* ---------------------------------------------------------------- Pantallas chicas */
+@media (max-width: 1020px) {
+  .title-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .title-menu {
+    padding: 16px 20px 24px;
+    align-items: stretch;
+  }
+
+  .mode-list {
+    max-width: none;
+  }
+
+  .title-stage {
+    order: -1;
+    padding: 14px 16px;
+  }
+
+  #heroFeature {
+    width: min(26vh, 46vw);
+  }
+
+  .feature-plate {
+    margin-bottom: 8px;
+  }
+
+  .hero-pick {
+    width: 42px;
+    height: 42px;
+  }
+
+  .center-selector {
+    max-height: 76dvh;
+  }
+
+  .roster-grid {
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  }
+
+  .poke-card-thumb {
+    width: 62px;
+    height: 62px;
+  }
+}
+
+@media (max-width: 520px) {
+  .mode-desc {
+    display: none;
+  }
+
+  .mode-card,
+  .mode-card.featured,
+  .mode-card.raid-card,
+  .mode-card.online-card {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Celular apaisado: menú y luchador lado a lado, compactos */
+@media (max-height: 560px) and (orientation: landscape) {
+  .title-layout {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .title-stage {
+    order: 0;
+  }
+
+  .title-menu {
+    gap: 10px;
+    padding: 10px 0 10px 20px;
+  }
+
+  .hero-title {
+    font-size: 2rem;
+  }
+
+  .mode-card,
+  .mode-card.featured,
+  .mode-card.raid-card,
+  .mode-card.online-card {
+    padding: 7px 26px 7px 20px;
+  }
+
+  .mode-desc,
+  .hero-showcase-pixel {
+    display: none;
+  }
+
+  #heroFeature {
+    width: 48vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .start-gate-cta,
+  .modal-card {
+    animation: none;
+  }
+
+  .mode-card,
+  .start-gate,
+  .title-stage::before {
+    transition: none;
+  }
+}
+
+.sound-switches { display: flex; gap: 22px; justify-content: center; margin: 6px 0 14px; }
+.sound-switches label { display: flex; align-items: center; gap: 8px; font-weight: 700; cursor: pointer; }
+.sound-switches input { width: 20px; height: 20px; accent-color: #ffd23f; }
+.gfx-row select { flex: 1; }
+
+/* En pantallas bajas la ficha del estadio deja ver el estadio */
+@media (max-height: 560px) {
+  .stage-preview-overlay {
+    padding: 6px 10px;
+    max-width: 62%;
+    background: rgba(6, 12, 26, 0.72);
+  }
+  .stage-preview-overlay .mini-tag { display: none; }
+  .stage-preview-overlay p { font-size: 10px; line-height: 1.25; margin: 2px 0 0; }
+}

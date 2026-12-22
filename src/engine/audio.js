@@ -1,10 +1,51 @@
+import { assetUrl } from '../assetUrl.js';
 // Motor de Audio Estudio Web Audio API de Alta Fidelidad para Poke-BattleArena:
 // - Cadena Master con Compresor Dinámico, Saturación Analógica Suave y Reverb Estéreo Real (Convolver IR de Estadio)
 // - Gritos oficiales de cada Pokémon (44 formas vía PokéAPI Cries + sintetizador vocal formante instantáneo de respaldo)
 // - SFX Anime Multicapa con paneo estéreo y escalado progresivo en combos físicos de 4 golpes
-// - Secuenciador Musical Lookahead con precisión de sub-muestra (0 jitter) y 4 Soundtracks Orquestales/Rock dinámicos.
+// - Música original por pantalla (menú, selección, batalla, jefe, victoria y derrota) en ./music.js
 
 import { getPokemonById } from '../data/pokemon.js';
+import { MusicEngine, BATTLE_THEMES } from './music.js';
+
+const VOLUME_KEY = 'pba_audio_v1';
+const MUSIC_BASE = 0.62;
+const SFX_BASE = 0.9;
+const VOICE_BASE = 1.15;
+
+// Tono medido (Hz) de cada clip del narrador: se reproduce más lento hasta bajarlo a ~80 Hz
+const NARRATOR_TARGET_HZ = 80;
+const NARRATOR_PITCH = {
+  intro_contenders: 118,
+  intro_boss: 118,
+  round_1: 98,
+  round_2: 102,
+  round_final: 113,
+  fight: 89,
+  ko: 123,
+  ko_finish: 120,
+  time_up: 119,
+  draw: 100,
+  win_player: 114,
+  win_blue: 119,
+  win_red: 119,
+  win_champion: 110,
+  win_raid: 116,
+  lose_match: 117,
+};
+
+function narratorRate(clipKey) {
+  return Math.max(0.72, Math.min(0.92, NARRATOR_TARGET_HZ / (NARRATOR_PITCH[clipKey] || 115)));
+}
+
+function loadAudioPrefs() {
+  const prefs = { music: 0.7, sfx: 0.8, voice: 1, musicOn: true, sfxOn: true };
+  try {
+    return { ...prefs, ...JSON.parse(localStorage.getItem(VOLUME_KEY) || '{}') };
+  } catch {
+    return prefs;
+  }
+}
 
 function createSoftClipCurve(amount = 1.6) {
   const n = 1024;
@@ -16,18 +57,32 @@ function createSoftClipCurve(amount = 1.6) {
   return curve;
 }
 
+// Ambiente continuo de cada estadio: capas de ruido filtrado [tipo, Hz, Q, volumen, vaivén, Hz del vaivén]
+// y zumbidos [onda, Hz, volumen]
+const AMBIENCES = {
+  indigo: { noise: [['bandpass', 520, 0.7, 0.26, 0.08, 0.13], ['bandpass', 1500, 1.1, 0.05, 0.03, 0.31]], hum: [] },
+  volcano: { noise: [['lowpass', 150, 0.8, 0.19, 0.07, 0.17], ['bandpass', 900, 2.5, 0.035, 0.03, 0.9]], hum: [['sine', 41, 0.06]] },
+  powerplant: { noise: [['lowpass', 260, 0.8, 0.16, 0.03, 0.4]], hum: [['sawtooth', 50, 0.022], ['sine', 100, 0.05], ['sine', 201, 0.014]] },
+  rockcanyon: { noise: [['bandpass', 380, 1.6, 0.17, 0.12, 0.09], ['bandpass', 1100, 4, 0.03, 0.028, 0.14]], hum: [] },
+  skypillar: { noise: [['bandpass', 620, 1.3, 0.16, 0.11, 0.12], ['highpass', 3800, 0.7, 0.012, 0.01, 0.23]], hum: [] },
+  distortion: { noise: [['bandpass', 240, 3, 0.2, 0.12, 0.07]], hum: [['sine', 55, 0.06], ['sine', 82.9, 0.035], ['triangle', 164.4, 0.012]] },
+};
+
 class ArcadeAudio {
   constructor() {
     this.ctx = null;
     this.noiseBuffer = null;
     this.pinkBuffer = null;
     this.driveCurve = createSoftClipCurve(1.85);
-    this.sfxEnabled = true;
-    this.musicEnabled = true;
-    this.musicRunning = false;
-    this.musicTimer = null;
-    this.musicStep = 0;
-    this.nextNoteTime = 0;
+    this.prefs = loadAudioPrefs();
+    this.sfxEnabled = this.prefs.sfxOn;
+    this.musicEnabled = this.prefs.musicOn;
+    this.music = null;
+    this.wantedTheme = null;
+    this.wantedAmbience = null;
+    this.ambience = null;
+    this.pitchVar = 1;
+    this.announcerEndsAt = 0;
 
     this.masterComp = null;
     this.masterGain = null;
@@ -40,8 +95,12 @@ class ArcadeAudio {
 
     this.battleIntensity = 0; // 0: Normal | 1: Pasiva Activa (<=50% HP) | 2: Clímax Ultimate / 15s finales
     this.isIntense = false;
-    this.trackIndex = 0;
+    this.trackIndex = Math.floor(Math.random() * BATTLE_THEMES.length);
     this.cryBufferCache = new Map();
+    this.announcerCache = new Map();
+    this.announcerConvolver = null;
+    this.announcerBus = null;
+    this.activeAnnouncerNodes = [];
   }
 
   init() {
@@ -112,47 +171,153 @@ class ArcadeAudio {
 
     // 4. Buses de SFX (seco + envío espacial a reverb)
     this.sfxGain = this.ctx.createGain();
-    this.sfxGain.gain.value = 0.9;
+    this.sfxGain.gain.value = SFX_BASE * this.prefs.sfx;
     this.sfxGain.connect(this.masterComp);
 
     this.sfxReverbSend = this.ctx.createGain();
-    this.sfxReverbSend.gain.value = 0.22;
+    this.sfxReverbSend.gain.value = 0.22 * this.prefs.sfx;
     this.sfxReverbSend.connect(this.reverbConvolver);
 
     // 5. Buses de Música (filtro cálido + envío espacial estéreo)
     this.musicFilter = this.ctx.createBiquadFilter();
     this.musicFilter.type = 'lowpass';
-    this.musicFilter.frequency.value = 3600;
+    this.musicFilter.frequency.value = 9500;
     this.musicFilter.Q.value = 0.7;
 
     this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = 0.135;
+    this.musicGain.gain.value = this._musicLevel();
     this.musicGain.connect(this.musicFilter);
     this.musicFilter.connect(this.masterComp);
 
     this.musicReverbSend = this.ctx.createGain();
-    this.musicReverbSend.gain.value = 0.28;
+    this.musicReverbSend.gain.value = 0.2;
     this.musicFilter.connect(this.musicReverbSend);
     this.musicReverbSend.connect(this.reverbConvolver);
+
+    // 6. Cadena Especial de NARRADOR ÉPICO GRAVE CON GRAN REVERB DE COLISEO + ECO ESTÉREO
+    const annIrLen = Math.floor(sr * 2.35);
+    const annIrBuf = this.ctx.createBuffer(2, annIrLen, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const chData = annIrBuf.getChannelData(ch);
+      for (let i = 0; i < annIrLen; i++) {
+        const t = i / annIrLen;
+        const preDelay = i < sr * 0.022 ? 0 : 1;
+        const earlyTap =
+          Math.abs(i - Math.floor(sr * (ch === 0 ? 0.042 : 0.056))) < 18 ||
+          Math.abs(i - Math.floor(sr * (ch === 0 ? 0.094 : 0.112))) < 18
+            ? 0.55
+            : 0;
+        const tailEnv = Math.pow(1 - t, 2.35) * preDelay;
+        chData[i] = ((Math.random() * 2 - 1) * tailEnv * 0.58 + earlyTap * (Math.random() * 2 - 1)) * 0.72;
+      }
+    }
+
+    this.announcerConvolver = this.ctx.createConvolver();
+    this.announcerConvolver.buffer = annIrBuf;
+    const annRevFilter = this.ctx.createBiquadFilter();
+    annRevFilter.type = 'lowpass';
+    annRevFilter.frequency.value = 3100;
+    const annRevGain = this.ctx.createGain();
+    annRevGain.gain.value = 0.68;
+    this.announcerConvolver.connect(annRevFilter);
+    annRevFilter.connect(annRevGain);
+    annRevGain.connect(this.masterComp);
+
+    // Eco slapback de estadio (125ms -> 250ms) para sensación colosal de arena abierta
+    const slapDelay = this.ctx.createDelay(0.5);
+    slapDelay.delayTime.value = 0.125;
+    const slapFb = this.ctx.createGain();
+    slapFb.gain.value = 0.26;
+    const slapFilter = this.ctx.createBiquadFilter();
+    slapFilter.type = 'lowpass';
+    slapFilter.frequency.value = 2400;
+    const slapOut = this.ctx.createGain();
+    slapOut.gain.value = 0.34;
+    slapDelay.connect(slapFilter);
+    slapFilter.connect(slapFb);
+    slapFb.connect(slapDelay);
+    slapFilter.connect(slapOut);
+    slapOut.connect(this.masterComp);
+
+    // EQ de pecho ultra-grave (+6.5 dB en 135Hz) + presencia (+3 dB en 2500Hz)
+    const bassBoost = this.ctx.createBiquadFilter();
+    bassBoost.type = 'lowshelf';
+    bassBoost.frequency.value = 140;
+    bassBoost.gain.value = 6.5;
+
+    const presenceBoost = this.ctx.createBiquadFilter();
+    presenceBoost.type = 'peaking';
+    presenceBoost.frequency.value = 2500;
+    presenceBoost.Q.value = 0.9;
+    presenceBoost.gain.value = 3.0;
+
+    this.announcerBus = this.ctx.createGain();
+    this.announcerBus.gain.value = VOICE_BASE * this.prefs.voice;
+    this.announcerBus.connect(bassBoost);
+    bassBoost.connect(presenceBoost);
+    presenceBoost.connect(this.masterComp);
+    presenceBoost.connect(this.announcerConvolver);
+    presenceBoost.connect(slapDelay);
+
+    this.music = new MusicEngine(this.ctx, this.musicGain, this.noiseBuffer);
+  }
+
+  _musicLevel() {
+    return MUSIC_BASE * this.prefs.music;
+  }
+
+  _savePrefs() {
+    this.prefs.musicOn = this.musicEnabled;
+    this.prefs.sfxOn = this.sfxEnabled;
+    try {
+      localStorage.setItem(VOLUME_KEY, JSON.stringify(this.prefs));
+    } catch {
+      // almacenamiento no disponible
+    }
+  }
+
+  // channel: 'music' | 'sfx' | 'voice' • value: 0..1
+  setVolume(channel, value) {
+    this.prefs[channel] = Math.max(0, Math.min(1, value));
+    this._savePrefs();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (channel === 'music') {
+      this.musicGain.gain.cancelScheduledValues(now);
+      this.musicGain.gain.setTargetAtTime(this._musicLevel(), now, 0.03);
+    } else if (channel === 'sfx') {
+      this.sfxGain.gain.setTargetAtTime(SFX_BASE * this.prefs.sfx, now, 0.03);
+      this.sfxReverbSend.gain.setTargetAtTime(0.22 * this.prefs.sfx, now, 0.03);
+    } else {
+      this.announcerBus.gain.setTargetAtTime(VOICE_BASE * this.prefs.voice, now, 0.03);
+    }
+  }
+
+  // Baja la música un instante para que respiren la voz o un golpe importante
+  duckMusic(amount, hold, recover = 0.35) {
+    if (!this.ctx || !this.musicGain) return;
+    const now = this.ctx.currentTime;
+    const level = this._musicLevel();
+    this.musicGain.gain.cancelScheduledValues(now);
+    this.musicGain.gain.setTargetAtTime(level * amount, now, 0.05);
+    this.musicGain.gain.setTargetAtTime(level, now + hold, recover);
   }
 
   setBattleIntensity(level = 0) {
     const clamped = Math.max(0, Math.min(2, level));
     if (this.battleIntensity === clamped) return;
     this.battleIntensity = clamped;
-    if (this.ctx && this.musicFilter) {
-      const targetCutoff = clamped === 2 ? 4800 : clamped === 1 ? 4100 : 3500;
-      this.musicFilter.frequency.setTargetAtTime(targetCutoff, this.ctx.currentTime, 0.28);
-    }
+    if (this.music) this.music.setIntensity(clamped);
   }
 
   toggleMusic() {
     this.init();
     this.musicEnabled = !this.musicEnabled;
+    this._savePrefs();
     if (!this.musicEnabled) {
-      this.stopMusic();
-    } else {
-      this.startBattleMusic();
+      if (this.music) this.music.stop(0.2);
+    } else if (this.wantedTheme) {
+      this.playTheme(this.wantedTheme);
     }
     return this.musicEnabled;
   }
@@ -160,7 +325,137 @@ class ArcadeAudio {
   toggleSfx() {
     this.init();
     this.sfxEnabled = !this.sfxEnabled;
+    if (!this.sfxEnabled) {
+      this.stopAnnouncer();
+      this._fadeAmbience(0.2);
+    } else if (this.wantedAmbience) {
+      this.startAmbience(this.wantedAmbience);
+    }
+    this._savePrefs();
     return this.sfxEnabled;
+  }
+
+  // Precarga asíncrona de los clips del Narrador Épico Grave
+  preloadAnnouncer() {
+    this.init();
+    if (!this.ctx) return;
+    const clips = [
+      'intro_contenders',
+      'intro_boss',
+      'round_1',
+      'round_2',
+      'round_final',
+      'fight',
+      'ko',
+      'ko_finish',
+      'time_up',
+      'draw',
+      'win_player',
+      'win_blue',
+      'win_red',
+      'win_champion',
+      'win_raid',
+      'lose_match',
+    ];
+    for (const key of clips) {
+      this._ensureAnnouncerBuffer(key);
+    }
+  }
+
+  _ensureAnnouncerBuffer(clipKey, onLoaded = null) {
+    if (!this.ctx || !clipKey) return null;
+    if (this.announcerCache.has(clipKey)) {
+      const entry = this.announcerCache.get(clipKey);
+      if (entry.buffer) return entry.buffer;
+      if (onLoaded && !entry.failed) entry.waiters.push(onLoaded);
+      return null;
+    }
+    const entry = { buffer: null, failed: false, waiters: onLoaded ? [onLoaded] : [] };
+    this.announcerCache.set(clipKey, entry);
+    fetch(assetUrl(`announcer/${clipKey}.wav`))
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('404'))))
+      .then((ab) => this.ctx.decodeAudioData(ab))
+      .then((buf) => {
+        entry.buffer = buf;
+        const ws = entry.waiters.splice(0, entry.waiters.length);
+        ws.forEach((fn) => fn(buf));
+      })
+      .catch(() => {
+        entry.failed = true;
+        entry.waiters.length = 0;
+      });
+    return null;
+  }
+
+  stopAnnouncer() {
+    this.announcerEndsAt = 0;
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    while (this.activeAnnouncerNodes.length > 0) {
+      const { src, gain } = this.activeAnnouncerNodes.pop();
+      try {
+        // Fundido corto: la reverb sigue sonando y no se oye un corte seco
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setTargetAtTime(0.0001, now, 0.03);
+        src.stop(now + 0.15);
+      } catch {
+        // ya detenido
+      }
+    }
+  }
+
+  // Segundos que le faltan al narrador para terminar lo que está diciendo
+  announcerRemaining() {
+    if (!this.ctx || this.ctx.state !== 'running' || !this.sfxEnabled) return 0;
+    return Math.max(0, this.announcerEndsAt - this.ctx.currentTime);
+  }
+
+  // queue: espera a que termine la frase anterior en vez de interrumpirla
+  playAnnouncer(clipKey, { queue = false } = {}) {
+    if (!this.sfxEnabled || !clipKey) return;
+    this.init();
+    if (!this.ctx || !this.announcerBus) return;
+
+    const triggerPlayback = (audioBuf) => {
+      if (!audioBuf || !this.sfxEnabled || !this.ctx) return;
+      const wait = queue ? this.announcerRemaining() : 0;
+      if (wait === 0) this.stopAnnouncer();
+      const start = this.ctx.currentTime + wait;
+      const rate = narratorRate(clipKey);
+      const duration = audioBuf.duration / rate;
+      this.announcerEndsAt = start + duration;
+      this.duckMusic(0.35, wait + duration * 0.9);
+
+      // Golpe sub-grave de entrada
+      this.playTone(68, 32, 0.5, 'sine', 0.3, wait, { reverb: 0.45 });
+
+      const layer = (playRate, vol, lowpass, offset) => {
+        const src = this.ctx.createBufferSource();
+        src.buffer = audioBuf;
+        src.playbackRate.value = playRate;
+        const gain = this.ctx.createGain();
+        gain.gain.value = vol;
+        if (lowpass) {
+          const f = this.ctx.createBiquadFilter();
+          f.type = 'lowpass';
+          f.frequency.value = lowpass;
+          src.connect(f).connect(gain);
+        } else {
+          src.connect(gain);
+        }
+        gain.connect(this.announcerBus);
+        src.start(start + offset);
+        this.activeAnnouncerNodes.push({ src, gain });
+        src.onended = () => {
+          this.activeAnnouncerNodes = this.activeAnnouncerNodes.filter((n) => n.src !== src);
+        };
+      };
+      layer(rate, 0.95, 0, 0);
+      layer(rate * 0.985, 0.42, 320, 0.012); // cuerpo de pecho
+    };
+
+    const cached = this._ensureAnnouncerBuffer(clipKey, (loadedBuf) => triggerPlayback(loadedBuf));
+    if (cached) triggerPlayback(cached);
   }
 
   // Precarga asíncrona de los gritos oficiales (OGG) de los Pokémon presentes en el combate
@@ -220,6 +515,8 @@ class ArcadeAudio {
   // Sintetizador tonal con saturación opcional, paneo estéreo y envío a reverb
   playTone(freq, endFreq, duration, type = 'triangle', vol = 0.24, delay = 0, opts = {}) {
     if (!this.ctx) return;
+    freq *= this.pitchVar;
+    if (endFreq) endFreq *= this.pitchVar;
     const now = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -258,6 +555,8 @@ class ArcadeAudio {
   // Impacto FM (Modulación de Frecuencia) para timbres metálicos, energía anime, rayos y campanas
   playFM(carrierFreq, endCarrier, modRatio, modIndex, duration, vol = 0.22, delay = 0, opts = {}) {
     if (!this.ctx) return;
+    carrierFreq *= this.pitchVar;
+    if (endCarrier) endCarrier *= this.pitchVar;
     const now = this.ctx.currentTime + delay;
     const carrier = this.ctx.createOscillator();
     const mod = this.ctx.createOscillator();
@@ -302,6 +601,7 @@ class ArcadeAudio {
 
   playNoise(duration, filterFreq = 1200, vol = 0.28, filterType = 'bandpass', delay = 0, endFreq = null, q = 1.3, opts = {}) {
     if (!this.ctx || !this.noiseBuffer) return;
+    filterFreq *= this.pitchVar;
     const now = this.ctx.currentTime + delay;
     const noise = this.ctx.createBufferSource();
     noise.buffer = opts.pink ? this.pinkBuffer : this.noiseBuffer;
@@ -339,6 +639,7 @@ class ArcadeAudio {
     this.init();
     if (!this.sfxEnabled || !this.ctx) return;
 
+    this.pitchVar = 0.95 + Math.random() * 0.1;
     const pitchScale = step === 4 || isCharged ? 1.32 : 1 + (step - 1) * 0.14;
     if (step === 4 || isCharged) {
       // Golpe 4 (Remate Devastador): silbido sónico + filo energético FM + sub-impacto
@@ -376,8 +677,95 @@ class ArcadeAudio {
   play(name) {
     this.init();
     if (!this.sfxEnabled || !this.ctx) return;
+    this.pitchVar = name.startsWith('ui') ? 1 : 0.94 + Math.random() * 0.12;
 
     switch (name) {
+      case 'uiMove':
+        this.playTone(1180, 1320, 0.035, 'sine', 0.07, 0, { reverb: 0.05 });
+        break;
+      case 'uiConfirm':
+        this.playFM(587.33, 587.33, 2, 0.8, 0.12, 0.13, 0, { reverb: 0.2 });
+        this.playFM(880, 880, 2, 0.8, 0.22, 0.13, 0.055, { reverb: 0.25 });
+        break;
+      case 'uiBack':
+        this.playFM(660, 640, 2, 0.6, 0.09, 0.1, 0, { reverb: 0.15 });
+        this.playFM(440, 420, 2, 0.6, 0.14, 0.1, 0.05, { reverb: 0.15 });
+        break;
+      case 'uiError':
+        this.playTone(170, 150, 0.09, 'square', 0.08);
+        this.playTone(170, 140, 0.13, 'square', 0.08, 0.11);
+        break;
+      case 'uiStart':
+        // Entrada al combate: barrido + golpe orquestal
+        this.playNoise(0.4, 500, 0.2, 'bandpass', 0, 5200, 1.4, { pink: true, reverb: 0.3 });
+        this.playTone(110, 40, 0.7, 'sine', 0.45, 0.32, { reverb: 0.4 });
+        [146.83, 220, 293.66].forEach((n) => this.playTone(n, n, 0.6, 'sawtooth', 0.09, 0.32, { drive: true, reverb: 0.45 }));
+        break;
+      case 'coin':
+        this.playFM(987.77, 987.77, 2, 0.7, 0.08, 0.13);
+        this.playFM(1318.5, 1318.5, 2, 0.7, 0.3, 0.13, 0.07, { reverb: 0.25 });
+        break;
+      case 'koImpact':
+        // K.O.: golpe seco, caída sub-grave larga y cola de estadio
+        this.duckMusic(0.15, 0.9, 0.5);
+        this.playNoise(0.06, 5200, 0.45, 'highpass', 0, 1600);
+        this.playTone(210, 28, 0.95, 'sine', 0.6, 0, { reverb: 0.5 });
+        this.playTone(140, 34, 0.45, 'sawtooth', 0.4, 0, { drive: true });
+        this.playNoise(1.3, 1500, 0.36, 'lowpass', 0.02, 110, 1, { pink: true, reverb: 0.55 });
+        this.crowdRoar();
+        break;
+      // --- Estadios
+      case 'stageAlarm':
+        [0, 0.22, 0.44].forEach((d) => this.playTone(466, 440, 0.17, 'square', 0.19, d, { reverb: 0.35 }));
+        break;
+      case 'lavaRise':
+        this.playNoise(1.9, 130, 0.55, 'lowpass', 0, 420, 1, { pink: true, attack: 0.5, reverb: 0.35 });
+        this.playTone(38, 62, 1.7, 'sawtooth', 0.22, 0, { drive: true });
+        [0.3, 0.65, 0.95, 1.3].forEach((d) => this.playFM(190 + Math.random() * 120, 70, 1.4, 1.2, 0.12, 0.13, d));
+        break;
+      case 'thunder':
+        this.playNoise(0.07, 6800, 0.5, 'highpass', 0, 2200);
+        this.playNoise(1.5, 2400, 0.5, 'lowpass', 0.03, 90, 1, { pink: true, reverb: 0.55 });
+        this.playTone(120, 30, 0.7, 'sawtooth', 0.36, 0.02, { drive: true, reverb: 0.4 });
+        break;
+      case 'overload':
+        this.playFM(110, 880, 2.01, 2.6, 0.95, 0.2, 0, { attack: 0.3, reverb: 0.3 });
+        this.playNoise(0.95, 700, 0.18, 'bandpass', 0, 5200, 3, { attack: 0.4 });
+        break;
+      case 'rockSnap':
+        this.playNoise(0.08, 2600, 0.8, 'bandpass', 0, 900, 1.2);
+        this.playTone(210, 70, 0.16, 'triangle', 0.34, 0, { drive: true });
+        this.playNoise(0.45, 500, 0.5, 'bandpass', 0.05, 1500, 1.4, { pink: true });
+        break;
+      case 'rockCrash':
+        this.playTone(95, 27, 0.55, 'sine', 0.55, 0, { reverb: 0.35 });
+        this.playNoise(0.6, 1300, 0.5, 'lowpass', 0, 140, 1, { pink: true, reverb: 0.4 });
+        [0.1, 0.19, 0.3, 0.44].forEach((d, i) => this.playNoise(0.07, 1900 - i * 260, 0.2, 'bandpass', d, 500, 2.4, { pan: i % 2 ? 0.4 : -0.4 }));
+        break;
+      case 'bell':
+        // Parciales de campana real: subarmónico, fundamental, tercera menor, quinta y nominal
+        [[0.5, 3.2, 0.16], [1, 2.8, 0.2], [1.19, 2, 0.12], [1.5, 1.6, 0.09], [2, 2.2, 0.13], [2.74, 0.9, 0.06], [4.07, 0.5, 0.04]].forEach(([r, len, vol]) =>
+          this.playTone(311 * r, 310 * r, len, 'sine', vol, 0, { reverb: 0.55 })
+        );
+        this.playNoise(0.04, 5200, 0.16, 'highpass');
+        break;
+      case 'gust':
+        this.playNoise(1.5, 420, 1.0, 'bandpass', 0, 1500, 1.2, { pink: true, attack: 0.35, reverb: 0.3 });
+        break;
+      case 'gravityWell':
+        this.playFM(260, 48, 1.5, 3, 1.4, 0.26, 0, { attack: 0.12, reverb: 0.5 });
+        this.playNoise(1.3, 2600, 0.2, 'bandpass', 0, 180, 3, { attack: 0.4, reverb: 0.45 });
+        break;
+      case 'gravityBlast':
+        this.playTone(60, 240, 0.12, 'sine', 0.3);
+        this.playTone(180, 26, 0.85, 'sine', 0.52, 0.1, { reverb: 0.5 });
+        this.playNoise(0.7, 3200, 0.32, 'bandpass', 0.1, 300, 1.2, { pink: true, reverb: 0.5 });
+        break;
+      case 'ballKick':
+        this.playTone(320, 75, 0.2, 'sine', 0.5, 0, { reverb: 0.25 });
+        this.playFM(880, 620, 1.41, 1.4, 0.3, 0.12, 0, { reverb: 0.35 });
+        this.playNoise(0.06, 2400, 0.3, 'bandpass', 0, 700, 1.5);
+        break;
       case 'countdown':
         this.playFM(523.25, 515, 2.0, 1.2, 0.16, 0.2, 0, { reverb: 0.28 });
         this.playTone(261.63, 255, 0.15, 'triangle', 0.16);
@@ -515,6 +903,7 @@ class ArcadeAudio {
   playElementalHit(type, isHeavy = false) {
     this.init();
     if (!this.sfxEnabled || !this.ctx) return;
+    this.pitchVar = 0.92 + Math.random() * 0.16;
     const m = isHeavy ? 1.25 : 0.92;
     if (type === 'electric') {
       this.playFM(1480, 360, 3.1, 3.2, 0.1, 0.2 * m, 0, { reverb: 0.22 });
@@ -623,511 +1012,104 @@ class ArcadeAudio {
     }
   }
 
-  // ============================================================================
-  // INSTRUMENTOS DE ESTUDIO CON PRECISIÓN DE SUB-MUESTRA (when = AudioContext time)
-  // ============================================================================
-
-  _connectMusicNode(node, pan = 0, when = 0) {
-    if (!this.ctx || !this.musicGain) return;
-    if (this.ctx.createStereoPanner && pan !== 0) {
-      const p = this.ctx.createStereoPanner();
-      p.pan.setValueAtTime(pan, when);
-      node.connect(p);
-      p.connect(this.musicGain);
-    } else {
-      node.connect(this.musicGain);
-    }
-  }
-
-  // Cuerdas / Synth Pad Estéreo cálido para llenar la base armónica de estadio
-  schedWarmPad(when, chordFreqs, duration, vol = 0.065) {
-    if (!this.ctx || !this.musicGain) return;
-    const flt = this.ctx.createBiquadFilter();
-    flt.type = 'lowpass';
-    flt.frequency.setValueAtTime(1400, when);
-    flt.frequency.linearRampToValueAtTime(2200, when + duration * 0.5);
-    flt.frequency.exponentialRampToValueAtTime(900, when + duration);
-
-    const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, when);
-    gain.gain.linearRampToValueAtTime(vol, when + Math.min(0.08, duration * 0.25));
-    gain.gain.setValueAtTime(vol * 0.85, when + duration * 0.72);
-    gain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
-
-    flt.connect(gain);
-    this._connectMusicNode(gain, -0.18, when);
-
-    for (const f of chordFreqs) {
-      [-7, 7].forEach((det) => {
-        const osc = this.ctx.createOscillator();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(Math.max(40, f), when);
-        osc.detune.setValueAtTime(det, when);
-        osc.connect(flt);
-        osc.start(when);
-        osc.stop(when + duration + 0.04);
-      });
-    }
-  }
-
-  // Bajo Eléctrico FM Slap/Pick con ataque definido y sub-grave profundo
-  schedFMBass(when, freq, duration, vol = 0.24) {
-    if (!this.ctx || !this.musicGain) return;
-    const carrier = this.ctx.createOscillator();
-    const sub = this.ctx.createOscillator();
-    const mod = this.ctx.createOscillator();
-    const modGain = this.ctx.createGain();
-    const outGain = this.ctx.createGain();
-
-    carrier.type = 'triangle';
-    sub.type = 'sine';
-    mod.type = 'sine';
-
-    carrier.frequency.setValueAtTime(Math.max(28, freq), when);
-    sub.frequency.setValueAtTime(Math.max(24, freq * 0.5), when);
-    mod.frequency.setValueAtTime(Math.max(28, freq * 2.0), when);
-
-    modGain.gain.setValueAtTime(freq * 2.4, when);
-    modGain.gain.exponentialRampToValueAtTime(8, when + Math.min(0.09, duration * 0.65));
-
-    outGain.gain.setValueAtTime(0.0001, when);
-    outGain.gain.linearRampToValueAtTime(vol, when + 0.006);
-    outGain.gain.setValueAtTime(vol * 0.78, when + duration * 0.65);
-    outGain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
-
-    const subGain = this.ctx.createGain();
-    subGain.gain.value = 0.52;
-
-    mod.connect(modGain);
-    modGain.connect(carrier.frequency);
-    carrier.connect(outGain);
-    sub.connect(subGain);
-    subGain.connect(outGain);
-
-    this._connectMusicNode(outGain, 0, when);
-
-    mod.start(when);
-    carrier.start(when);
-    sub.start(when);
-    mod.stop(when + duration + 0.03);
-    carrier.stop(when + duration + 0.03);
-    sub.stop(when + duration + 0.03);
-  }
-
-  // Power Chord Rock / Brass con saturación suave cálida
-  schedPowerChord(when, rootFreq, duration, vol = 0.085) {
-    if (!this.ctx || !this.musicGain) return;
-    const shaper = this.ctx.createWaveShaper();
-    shaper.curve = this.driveCurve;
-
-    const flt = this.ctx.createBiquadFilter();
-    flt.type = 'lowpass';
-    flt.frequency.setValueAtTime(2600, when);
-    flt.frequency.exponentialRampToValueAtTime(820, when + duration);
-
-    const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, when);
-    gain.gain.linearRampToValueAtTime(vol, when + 0.007);
-    gain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
-
-    shaper.connect(flt);
-    flt.connect(gain);
-    this._connectMusicNode(gain, 0.22, when);
-
-    [1, 1.4983, 2].forEach((ratio, i) => {
-      const osc = this.ctx.createOscillator();
-      osc.type = i === 2 ? 'triangle' : 'sawtooth';
-      osc.frequency.setValueAtTime(Math.max(35, rootFreq * ratio), when);
-      osc.detune.setValueAtTime((i - 1) * 5, when);
-      osc.connect(shaper);
-      osc.start(when);
-      osc.stop(when + duration + 0.03);
-    });
-  }
-
-  // Lead Heroico de Combate Pokémon (Brass/Synth expresivo con vibrato y slide)
-  schedHeroLead(when, freq, duration, vol = 0.155, slideFrom = 0, pan = 0.08) {
-    if (!this.ctx || !this.musicGain) return;
-    const flt = this.ctx.createBiquadFilter();
-    flt.type = 'lowpass';
-    flt.Q.value = 1.9;
-    flt.frequency.setValueAtTime(Math.min(6200, freq * 6.2), when);
-    flt.frequency.exponentialRampToValueAtTime(Math.max(580, freq * 2.5), when + duration);
-
-    const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, when);
-    gain.gain.linearRampToValueAtTime(vol, when + 0.01);
-    gain.gain.setValueAtTime(vol * 0.86, when + duration * 0.72);
-    gain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
-
-    flt.connect(gain);
-    this._connectMusicNode(gain, pan, when);
-
-    let lfoGain = null;
-    if (duration >= 0.22) {
-      const lfo = this.ctx.createOscillator();
-      lfo.frequency.setValueAtTime(5.8, when);
-      lfoGain = this.ctx.createGain();
-      lfoGain.gain.setValueAtTime(0.1, when);
-      lfoGain.gain.linearRampToValueAtTime(13, when + 0.11);
-      lfo.connect(lfoGain);
-      lfo.start(when);
-      lfo.stop(when + duration + 0.03);
-    }
-
-    [
-      { type: 'sawtooth', detune: -7, mul: 1 },
-      { type: 'sawtooth', detune: 7, mul: 1 },
-      { type: 'triangle', detune: 0, mul: 0.5 },
-    ].forEach((cfg) => {
-      const osc = this.ctx.createOscillator();
-      osc.type = cfg.type;
-      osc.detune.setValueAtTime(cfg.detune, when);
-      if (lfoGain) lfoGain.connect(osc.detune);
-      if (slideFrom > 0) {
-        osc.frequency.setValueAtTime(Math.max(30, slideFrom * cfg.mul), when);
-        osc.frequency.exponentialRampToValueAtTime(Math.max(30, freq * cfg.mul), when + 0.038);
-      } else {
-        osc.frequency.setValueAtTime(Math.max(30, freq * cfg.mul), when);
-      }
-      osc.connect(flt);
-      osc.start(when);
-      osc.stop(when + duration + 0.03);
-    });
-  }
-
-  // Campana / Arpegio Cristalino FM
-  schedCrystalArp(when, freq, duration = 0.14, vol = 0.08, pan = -0.22) {
-    if (!this.ctx || !this.musicGain) return;
-    const carrier = this.ctx.createOscillator();
-    const mod = this.ctx.createOscillator();
-    const modGain = this.ctx.createGain();
-    const gain = this.ctx.createGain();
-
-    carrier.type = 'sine';
-    mod.type = 'sine';
-    carrier.frequency.setValueAtTime(freq, when);
-    mod.frequency.setValueAtTime(freq * 3.0, when);
-
-    modGain.gain.setValueAtTime(freq * 1.1, when);
-    modGain.gain.exponentialRampToValueAtTime(1, when + duration);
-
-    gain.gain.setValueAtTime(0.0001, when);
-    gain.gain.linearRampToValueAtTime(vol, when + 0.004);
-    gain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
-
-    mod.connect(modGain);
-    modGain.connect(carrier.frequency);
-    carrier.connect(gain);
-    this._connectMusicNode(gain, pan, when);
-
-    mod.start(when);
-    carrier.start(when);
-    mod.stop(when + duration + 0.02);
-    carrier.stop(when + duration + 0.02);
-  }
-
-  // Batería Acústica/Estudio Multicapa (Kick con click, Snare con bordona, Hi-Hat metálico, Tom y Crash)
-  schedStudioDrum(when, kind, vol = 0.22) {
-    if (!this.ctx || !this.musicGain) return;
-    if (kind === 'kick') {
-      // Sub-cuerpo + click de maza definido
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(155, when);
-      osc.frequency.exponentialRampToValueAtTime(42, when + 0.055);
-      osc.frequency.exponentialRampToValueAtTime(32, when + 0.13);
-      g.gain.setValueAtTime(0.0001, when);
-      g.gain.linearRampToValueAtTime(vol * 1.45, when + 0.003);
-      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.14);
-      osc.connect(g);
-      g.connect(this.musicGain);
-      osc.start(when);
-      osc.stop(when + 0.16);
-
-      const click = this.ctx.createOscillator();
-      const cg = this.ctx.createGain();
-      click.type = 'triangle';
-      click.frequency.setValueAtTime(620, when);
-      click.frequency.exponentialRampToValueAtTime(90, when + 0.018);
-      cg.gain.setValueAtTime(vol * 0.45, when);
-      cg.gain.exponentialRampToValueAtTime(0.0001, when + 0.02);
-      click.connect(cg);
-      cg.connect(this.musicGain);
-      click.start(when);
-      click.stop(when + 0.025);
-    } else if (kind === 'snare') {
-      const body = this.ctx.createOscillator();
-      const bg = this.ctx.createGain();
-      body.type = 'triangle';
-      body.frequency.setValueAtTime(240, when);
-      body.frequency.exponentialRampToValueAtTime(125, when + 0.075);
-      bg.gain.setValueAtTime(vol * 0.85, when);
-      bg.gain.exponentialRampToValueAtTime(0.0001, when + 0.09);
-      body.connect(bg);
-      bg.connect(this.musicGain);
-      body.start(when);
-      body.stop(when + 0.1);
-
-      if (this.noiseBuffer) {
-        const src = this.ctx.createBufferSource();
-        src.buffer = this.noiseBuffer;
-        const flt = this.ctx.createBiquadFilter();
-        flt.type = 'bandpass';
-        flt.frequency.setValueAtTime(2600, when);
-        flt.Q.value = 0.9;
-        const g = this.ctx.createGain();
-        g.gain.setValueAtTime(0.0001, when);
-        g.gain.linearRampToValueAtTime(vol * 0.78, when + 0.003);
-        g.gain.exponentialRampToValueAtTime(0.0001, when + 0.13);
-        src.connect(flt);
-        flt.connect(g);
-        g.connect(this.musicGain);
-        src.start(when, 0.1);
-        src.stop(when + 0.14);
-      }
-    } else if (kind === 'hat' && this.noiseBuffer) {
-      const src = this.ctx.createBufferSource();
-      src.buffer = this.noiseBuffer;
-      const flt = this.ctx.createBiquadFilter();
-      flt.type = 'highpass';
-      flt.frequency.setValueAtTime(7200, when);
-      const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.0001, when);
-      g.gain.linearRampToValueAtTime(vol * 0.24, when + 0.002);
-      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.042);
-      src.connect(flt);
-      flt.connect(g);
-      this._connectMusicNode(g, 0.16, when);
-      src.start(when, 0.2);
-      src.stop(when + 0.05);
-    } else if (kind === 'crash' && this.noiseBuffer) {
-      const src = this.ctx.createBufferSource();
-      src.buffer = this.noiseBuffer;
-      const flt = this.ctx.createBiquadFilter();
-      flt.type = 'highpass';
-      flt.frequency.setValueAtTime(3800, when);
-      const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.0001, when);
-      g.gain.linearRampToValueAtTime(vol * 0.48, when + 0.006);
-      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.52);
-      src.connect(flt);
-      flt.connect(g);
-      this._connectMusicNode(g, -0.22, when);
-      src.start(when, 0.05);
-      src.stop(when + 0.55);
-    } else if (kind === 'tom') {
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(215, when);
-      osc.frequency.exponentialRampToValueAtTime(84, when + 0.12);
-      g.gain.setValueAtTime(vol * 0.95, when);
-      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.13);
-      osc.connect(g);
-      this._connectMusicNode(g, 0.2, when);
-      osc.start(when);
-      osc.stop(when + 0.14);
-    }
-  }
-
-  startBattleMusic(forceTrack = null) {
+  // ------------------------------------------------------------------- ambiente
+  startAmbience(stageId) {
+    this.wantedAmbience = stageId;
+    this._fadeAmbience(0.4);
+    const def = AMBIENCES[stageId];
+    if (!def || !this.sfxEnabled) return;
     this.init();
-    this.stopMusic();
-    if (!this.musicEnabled || !this.ctx) return;
-
-    // 4 Soundtracks distintos de alta energía estilo Torneo Liga Pokémon
-    const selectedTrack = forceTrack !== null ? forceTrack % 4 : this.trackIndex % 4;
-    this.trackIndex = (selectedTrack + 1) % 4;
-
-    // Tonalidades y tempos distintos para variedad genuina:
-    // 0: Em (Coliseo Liga Añil) | 1: Cm (Duelo de Rivales) | 2: F#m (Leyenda Celestial) | 3: Dm (Furia Dimensional)
-    const keyScales = [1.0, 0.7937, 1.12246, 0.8909];
-    const baseStepSecList = [0.112, 0.106, 0.11, 0.104];
-    const trackKeyScale = keyScales[selectedTrack];
-    const trackBaseStepSec = baseStepSecList[selectedTrack];
-
-    const prog24 = [
-      // Intro (0-3)
-      { root: 82.41, chord: [164.81, 246.94, 329.63], sec: 'intro' },
-      { root: 98.0, chord: [196.0, 246.94, 293.66], sec: 'intro' },
-      { root: 73.42, chord: [146.83, 220.0, 293.66], sec: 'intro' },
-      { root: 61.74, chord: [123.47, 185.0, 246.94], sec: 'intro' },
-      // Verso A (4-11)
-      { root: 82.41, chord: [164.81, 196.0, 246.94], sec: 'verse' },
-      { root: 65.41, chord: [130.81, 164.81, 196.0], sec: 'verse' },
-      { root: 73.42, chord: [146.83, 185.0, 220.0], sec: 'verse' },
-      { root: 82.41, chord: [164.81, 196.0, 246.94], sec: 'verse' },
-      { root: 110.0, chord: [220.0, 261.63, 329.63], sec: 'verse' },
-      { root: 98.0, chord: [196.0, 246.94, 293.66], sec: 'verse' },
-      { root: 73.42, chord: [146.83, 185.0, 220.0], sec: 'verse' },
-      { root: 61.74, chord: [123.47, 155.56, 185.0], sec: 'verse' },
-      // Pre-Estribillo (12-15)
-      { root: 65.41, chord: [130.81, 164.81, 196.0], sec: 'pre' },
-      { root: 73.42, chord: [146.83, 185.0, 220.0], sec: 'pre' },
-      { root: 82.41, chord: [164.81, 196.0, 246.94], sec: 'pre' },
-      { root: 92.5, chord: [185.0, 220.0, 277.18], sec: 'pre' },
-      // Estribillo Clímax (16-23)
-      { root: 82.41, chord: [164.81, 246.94, 329.63], sec: 'chorus' },
-      { root: 98.0, chord: [196.0, 246.94, 293.66], sec: 'chorus' },
-      { root: 73.42, chord: [146.83, 220.0, 293.66], sec: 'chorus' },
-      { root: 65.41, chord: [130.81, 196.0, 261.63], sec: 'chorus' },
-      { root: 110.0, chord: [220.0, 261.63, 329.63], sec: 'chorus' },
-      { root: 98.0, chord: [196.0, 246.94, 293.66], sec: 'chorus' },
-      { root: 73.42, chord: [146.83, 185.0, 220.0], sec: 'chorus' },
-      { root: 61.74, chord: [123.47, 155.56, 185.0], sec: 'chorus' },
-    ];
-
-    const introMel = [
-      [329.63, 0, 0, 493.88, 0, 0, 659.25, 0, 587.33, 0, 493.88, 0, 440.0, 0, 392.0, 0],
-      [392.0, 0, 0, 587.33, 0, 0, 783.99, 0, 659.25, 0, 587.33, 0, 493.88, 0, 0, 0],
-      [293.66, 0, 440.0, 0, 587.33, 0, 659.25, 0, 739.99, 0, 659.25, 587.33, 440.0, 0, 0, 0],
-      [493.88, 0, 0, 587.33, 0, 0, 739.99, 0, 987.77, 0, 0, 0, 0, 0, 0, 0],
-    ];
-    const verseMelA = [
-      [329.63, 0, 392.0, 0, 493.88, 0, 0, 440.0, 392.0, 0, 0, 329.63, 0, 0, 0, 0],
-      [261.63, 0, 329.63, 0, 392.0, 0, 0, 523.25, 493.88, 0, 440.0, 0, 392.0, 0, 0, 0],
-      [293.66, 0, 369.99, 0, 440.0, 0, 587.33, 0, 523.25, 0, 493.88, 0, 440.0, 0, 369.99, 0],
-      [329.63, 0, 0, 0, 493.88, 0, 659.25, 0, 587.33, 0, 493.88, 0, 392.0, 0, 0, 0],
-      [440.0, 0, 523.25, 0, 659.25, 0, 0, 783.99, 659.25, 0, 587.33, 0, 523.25, 0, 0, 0],
-      [392.0, 0, 493.88, 0, 587.33, 0, 0, 783.99, 659.25, 0, 587.33, 0, 493.88, 0, 0, 0],
-      [587.33, 0, 0, 659.25, 739.99, 0, 880.0, 0, 739.99, 0, 659.25, 0, 587.33, 0, 0, 0],
-      [493.88, 0, 0, 587.33, 739.99, 0, 0, 659.25, 587.33, 0, 493.88, 0, 0, 0, 0, 0],
-    ];
-    // Variación melódica alternativa para los Soundtracks impares (1 y 3)
-    const verseMelB = [
-      [659.25, 0, 587.33, 0, 493.88, 0, 392.0, 0, 440.0, 0, 493.88, 0, 329.63, 0, 0, 0],
-      [523.25, 0, 493.88, 0, 392.0, 0, 329.63, 0, 392.0, 0, 523.25, 0, 493.88, 0, 0, 0],
-      [587.33, 0, 440.0, 0, 587.33, 0, 659.25, 0, 739.99, 0, 659.25, 0, 587.33, 0, 440.0, 0],
-      [659.25, 0, 0, 783.99, 659.25, 0, 493.88, 0, 392.0, 0, 329.63, 0, 0, 0, 0, 0],
-      [880.0, 0, 783.99, 0, 659.25, 0, 523.25, 0, 587.33, 0, 659.25, 0, 523.25, 0, 0, 0],
-      [783.99, 0, 659.25, 0, 587.33, 0, 493.88, 0, 587.33, 0, 783.99, 0, 659.25, 0, 0, 0],
-      [739.99, 0, 880.0, 0, 987.77, 0, 880.0, 0, 739.99, 0, 659.25, 0, 587.33, 0, 0, 0],
-      [659.25, 0, 739.99, 0, 987.77, 0, 0, 880.0, 739.99, 0, 659.25, 0, 0, 0, 0, 0],
-    ];
-    const preMel = [
-      [523.25, 0, 0, 659.25, 0, 0, 783.99, 0, 0, 0, 659.25, 0, 523.25, 0, 0, 0],
-      [587.33, 0, 0, 739.99, 0, 0, 880.0, 0, 0, 0, 739.99, 0, 587.33, 0, 0, 0],
-      [659.25, 0, 0, 783.99, 0, 0, 987.77, 0, 0, 0, 880.0, 0, 783.99, 0, 0, 0],
-      [739.99, 0, 880.0, 0, 987.77, 0, 1108.73, 0, 1174.66, 0, 0, 0, 0, 0, 0, 0],
-    ];
-    const chorusMel = [
-      [659.25, 0, 0, 783.99, 987.77, 0, 0, 880.0, 783.99, 0, 659.25, 0, 783.99, 0, 0, 0],
-      [783.99, 0, 0, 987.77, 1174.66, 0, 0, 987.77, 880.0, 0, 783.99, 0, 659.25, 0, 0, 0],
-      [587.33, 0, 659.25, 0, 739.99, 0, 880.0, 0, 783.99, 0, 739.99, 0, 659.25, 0, 587.33, 0],
-      [523.25, 0, 0, 659.25, 783.99, 0, 1046.5, 0, 987.77, 0, 880.0, 0, 783.99, 0, 0, 0],
-      [880.0, 0, 0, 783.99, 659.25, 0, 783.99, 0, 880.0, 0, 1046.5, 0, 987.77, 0, 0, 0],
-      [783.99, 0, 0, 659.25, 587.33, 0, 659.25, 0, 783.99, 0, 987.77, 0, 880.0, 0, 0, 0],
-      [739.99, 0, 587.33, 0, 659.25, 0, 739.99, 0, 880.0, 0, 739.99, 0, 659.25, 0, 587.33, 0],
-      [493.88, 0, 587.33, 0, 739.99, 0, 987.77, 0, 880.0, 0, 739.99, 0, 659.25, 0, 0, 0],
-    ];
-    const allBarsMel = [...introMel, ...(selectedTrack % 2 === 1 ? verseMelB : verseMelA), ...preMel, ...chorusMel];
-
-    this.musicStep = 0;
-    this.musicRunning = true;
-    this.nextNoteTime = this.ctx.currentTime + 0.05;
-
-    const scheduleStep = (stepIndex, when, stepSec) => {
-      const lvl = this.battleIntensity;
-      const totalSteps = 24 * 16;
-      const idx = stepIndex % totalSteps;
-      const bar = Math.floor(idx / 16);
-      const s = idx % 16;
-      const info = prog24[bar];
-      const sec = info.sec;
-      const shift = trackKeyScale * (lvl === 2 ? 1.12246 : lvl === 1 ? 1.05946 : 1.0);
-
-      // 1. Colchón Sinfónico Estéreo (Warm Strings/Brass Pad al inicio de cada compás)
-      if (s === 0) {
-        const padChord = info.chord.map((c) => c * shift);
-        this.schedWarmPad(when, padChord, stepSec * 15.5, sec === 'chorus' ? 0.072 : 0.052);
-      }
-
-      // 2. Power Chords sincopados
-      const hitChord =
-        sec === 'pre'
-          ? s === 0 || s === 6 || s === 12
-          : sec === 'chorus'
-            ? s === 0 || s === 3 || s === 6 || s === 10
-            : s === 0 || s === 6 || s === 10;
-      if (hitChord) {
-        this.schedPowerChord(when, info.root * 2 * shift, sec === 'pre' ? 0.28 : 0.22, sec === 'chorus' ? 0.095 : 0.072);
-      }
-
-      // 3. Arpegio Cristalino FM estéreo en Pre-Estribillo, Estribillo o pistas 2 y 3
-      if (sec === 'pre' || (sec === 'chorus' && lvl >= 1) || (selectedTrack >= 2 && s % 2 === 0)) {
-        const arp = info.chord[s % info.chord.length] * (s % 4 === 3 ? 2 : 1) * shift;
-        this.schedCrystalArp(when, arp, 0.14, 0.072, (s % 3 - 1) * 0.25);
-      }
-
-      // 4. Bajo Eléctrico FM con groove preciso
-      const bassMask =
-        sec === 'pre' ? s % 2 === 0 : s === 0 || s === 3 || s === 6 || s === 8 || s === 10 || s === 14;
-      if (bassMask) {
-        const oct = s === 6 || s === 14 ? 2 : 1;
-        this.schedFMBass(when, info.root * oct * shift, stepSec * 1.45, 0.23);
-      }
-
-      // 5. Melodía Principal Heroica + Armonía a dos voces en Estribillo / Clímax
-      const melNote = allBarsMel[bar][s];
-      if (melNote > 0) {
-        const isLong = s + 2 < 16 && allBarsMel[bar][s + 1] === 0 && allBarsMel[bar][s + 2] === 0;
-        const dur = isLong ? stepSec * 3.1 : stepSec * 1.55;
-        const slide = s % 8 === 0 ? melNote * shift * 0.94 : 0;
-        this.schedHeroLead(when, melNote * shift, dur, sec === 'chorus' ? 0.155 : 0.13, slide, 0.08);
-        if (sec === 'chorus' || lvl >= 1) {
-          this.schedCrystalArp(when, melNote * shift * 1.5, dur * 0.8, 0.052, -0.24);
-        }
-      }
-
-      // 6. Batería de Estudio Multicapa
-      if (s === 0 && (bar === 0 || bar === 4 || bar === 12 || bar === 16 || bar === 20)) {
-        this.schedStudioDrum(when, 'crash', 0.24);
-      }
-      const isFill = (bar === 3 || bar === 11 || bar === 15 || bar === 23) && s >= 12;
-      if (isFill) {
-        this.schedStudioDrum(when, s % 2 === 0 ? 'snare' : 'tom', 0.23);
-      } else {
-        if (s === 0 || s === 6 || s === 10 || (sec === 'chorus' && s === 8)) {
-          this.schedStudioDrum(when, 'kick', 0.24);
-        }
-        if (s === 4 || s === 12) {
-          this.schedStudioDrum(when, 'snare', sec === 'chorus' ? 0.23 : 0.2);
-        }
-        if (s % 2 === 1 || sec === 'chorus') {
-          this.schedStudioDrum(when, 'hat', s % 4 === 2 ? 0.16 : 0.1);
-        }
-      }
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const bus = this.ctx.createGain();
+    bus.gain.setValueAtTime(0.0001, now);
+    bus.gain.linearRampToValueAtTime(1, now + 1.6);
+    bus.connect(this.sfxGain);
+    const sources = [];
+    const start = (node, offset = 0) => {
+      if (offset) node.start(now, offset);
+      else node.start(now);
+      sources.push(node);
     };
-
-    // Secuenciador Lookahead (programa 140ms por adelantado sobre AudioContext.currentTime: 0ms jitter)
-    const scheduler = () => {
-      if (!this.musicRunning || !this.musicEnabled || !this.ctx) return;
-      if (this.ctx.state === 'running') {
-        const lvl = this.battleIntensity;
-        const stepSec = lvl === 2 ? trackBaseStepSec * 0.86 : lvl === 1 ? trackBaseStepSec * 0.92 : trackBaseStepSec;
-        if (this.nextNoteTime < this.ctx.currentTime - 0.1) {
-          this.nextNoteTime = this.ctx.currentTime + 0.02;
-        }
-        while (this.nextNoteTime < this.ctx.currentTime + 0.14) {
-          scheduleStep(this.musicStep, this.nextNoteTime, stepSec);
-          this.nextNoteTime += stepSec;
-          this.musicStep++;
-        }
-      }
-      this.musicTimer = setTimeout(scheduler, 25);
-    };
-
-    scheduler();
+    for (const [type, freq, q, vol, sway, rate] of def.noise) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.pinkBuffer;
+      src.loop = true;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = type;
+      filter.frequency.value = freq;
+      filter.Q.value = q;
+      const gain = this.ctx.createGain();
+      gain.gain.value = vol;
+      const lfo = this.ctx.createOscillator();
+      lfo.frequency.value = rate;
+      const depth = this.ctx.createGain();
+      depth.gain.value = sway;
+      lfo.connect(depth);
+      depth.connect(gain.gain);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(bus);
+      start(src, Math.random());
+      start(lfo);
+    }
+    for (const [type, freq, vol] of def.hum) {
+      const osc = this.ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.value = freq;
+      const gain = this.ctx.createGain();
+      gain.gain.value = vol;
+      osc.connect(gain);
+      gain.connect(bus);
+      start(osc);
+    }
+    this.ambience = { bus, sources };
   }
 
-  stopMusic() {
-    this.musicRunning = false;
-    if (this.musicTimer) {
-      clearTimeout(this.musicTimer);
-      this.musicTimer = null;
+  _fadeAmbience(fade) {
+    if (!this.ambience) return;
+    const { bus, sources } = this.ambience;
+    const now = this.ctx.currentTime;
+    this.ambience = null;
+    bus.gain.cancelScheduledValues(now);
+    bus.gain.setTargetAtTime(0, now, fade / 3);
+    for (const s of sources) s.stop(now + fade + 0.1);
+    sources[0].onended = () => bus.disconnect();
+  }
+
+  stopAmbience() {
+    this.wantedAmbience = null;
+    this._fadeAmbience(0.4);
+  }
+
+  // Ovación del público humano (solo hay en la Liga Índigo)
+  crowdRoar() {
+    if (this.wantedAmbience !== 'indigo') return;
+    this.playNoise(2.6, 700, 0.3, 'bandpass', 0.12, 1050, 0.8, { pink: true, attack: 0.45, reverb: 0.4 });
+    this.playNoise(2.1, 1700, 0.11, 'bandpass', 0.2, 2100, 1.4, { pink: true, attack: 0.5, reverb: 0.4 });
+  }
+
+  // --------------------------------------------------------------------- música
+  playTheme(name, opts) {
+    this.wantedTheme = name;
+    if (!this.musicEnabled) return;
+    this.init();
+    if (this.music) this.music.play(name, opts);
+  }
+
+  startBattleMusic({ boss = false } = {}) {
+    this.setBattleIntensity(0);
+    if (boss) {
+      this.playTheme('boss', { restart: true });
+      return;
     }
+    this.trackIndex = (this.trackIndex + 1) % BATTLE_THEMES.length;
+    this.playTheme(BATTLE_THEMES[this.trackIndex], { restart: true });
+  }
+
+  stopMusic(fade = 0.4) {
+    this.wantedTheme = null;
+    if (this.music) this.music.stop(fade);
   }
 }
 

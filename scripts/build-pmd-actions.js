@@ -41,6 +41,10 @@ function makeFormPmd(key, dexPath, shinyPath, pokeApiId) {
   return { key, dexNum: pokeApiId, dexPath, shinyPath };
 }
 
+function makeShowdownForm(key, showdownSlug, pokeApiId) {
+  return { key, dexNum: pokeApiId, showdownSlug };
+}
+
 const POKEMON_PMD = [
   // 1. Línea Bulbasaur
   makePmd('bulbasaur', 1),
@@ -108,10 +112,77 @@ const POKEMON_PMD = [
   makePmd('metagross', 376),
   // Jefes Legendarios (Arcade & Modo Run Raid) + Rotom Secret
   makePmd('lugia', 249),
+  makePmd('hooh', 250),
   makePmd('kyogre', 382),
   makePmd('groudon', 383),
   makePmd('rayquaza', 384),
+  makePmd('dialga', 483),
+  makePmd('giratina', 487),
+  makePmd('darkrai', 491),
   makePmd('rotom', 479),
+  // 22 Nuevas Líneas Evolutivas Jugables (62 formas GBA multi-acción)
+  makePmd('cyndaquil', 155),
+  makePmd('quilava', 156),
+  makePmd('typhlosion', 157),
+  makePmd('totodile', 158),
+  makePmd('croconaw', 159),
+  makePmd('feraligatr', 160),
+  makePmd('mudkip', 258),
+  makePmd('marshtomp', 259),
+  makePmd('swampert', 260),
+  makePmd('turtwig', 387),
+  makePmd('grotle', 388),
+  makePmd('torterra', 389),
+  makePmd('chimchar', 390),
+  makePmd('monferno', 391),
+  makePmd('infernape', 392),
+  makePmd('piplup', 393),
+  makePmd('prinplup', 394),
+  makePmd('empoleon', 395),
+  makePmd('larvitar', 246),
+  makePmd('pupitar', 247),
+  makePmd('tyranitar', 248),
+  makePmd('bagon', 371),
+  makePmd('shelgon', 372),
+  makePmd('salamence', 373),
+  makePmd('magikarp', 129),
+  makePmd('gyarados', 130),
+  makePmd('growlithe', 58),
+  makePmd('arcanine', 59),
+  makePmd('nidoran_m', 32),
+  makePmd('nidorino', 33),
+  makePmd('nidoking', 34),
+  makePmd('geodude', 74),
+  makePmd('graveler', 75),
+  makePmd('golem', 76),
+  makePmd('zubat', 41),
+  makePmd('golbat', 42),
+  makePmd('crobat', 169),
+  makePmd('mareep', 179),
+  makePmd('flaaffy', 180),
+  makePmd('ampharos', 181),
+  makePmd('aron', 304),
+  makePmd('lairon', 305),
+  makePmd('aggron', 306),
+  makePmd('trapinch', 328),
+  makePmd('vibrava', 329),
+  makePmd('flygon', 330),
+  makePmd('shinx', 403),
+  makePmd('luxio', 404),
+  makePmd('luxray', 405),
+  makePmd('sneasel', 215),
+  makePmd('weavile', 461),
+  makePmd('zorua', 570),
+  makePmd('zoroark', 571),
+  makePmd('litwick', 607),
+  makePmd('lampent', 608),
+  makePmd('chandelure', 609),
+  makePmd('honedge', 679),
+  makePmd('doublade', 680),
+  makePmd('aegislash', 681),
+  makePmd('rowlet', 722),
+  makePmd('dartrix', 723),
+  makePmd('decidueye', 724),
   // Sprites GBA reales de Mega Evoluciones, Primigenios y Gigamax disponibles en PMDCollab
   makeFormPmd('charizard_mega', '0006/0001', '0006/0001/0001', 10034),
   makeFormPmd('charizard_gmax', '0006/0003', '0006/0003/0001', 10196),
@@ -124,6 +195,25 @@ const POKEMON_PMD = [
   makeFormPmd('groudon_primal', '0383/0001', '0383/0001/0001', 10078),
   makeFormPmd('rayquaza_mega', '0384/0001', '0384/0001/0001', 10079),
   makeFormPmd('lucario_mega', '0448/0001', '0448/0001/0001', 10059),
+  // Formas Mega, Gigamax y Greninja-Ash pixel-art adicionales (Showdown Gen5 Normal + Shiny)
+  makeShowdownForm('venusaur_mega', 'venusaur-mega', 10033),
+  makeShowdownForm('venusaur_gmax', 'venusaur-gmax', 10195),
+  makeShowdownForm('blastoise_mega', 'blastoise-mega', 10036),
+  makeShowdownForm('blastoise_gmax', 'blastoise-gmax', 10197),
+  makeShowdownForm('pikachu_gmax', 'pikachu-gmax', 10199),
+  makeShowdownForm('machamp_gmax', 'machamp-gmax', 10201),
+  makeShowdownForm('gengar_gmax', 'gengar-gmax', 10202),
+  makeShowdownForm('scizor_mega', 'scizor-mega', 10046),
+  makeShowdownForm('blaziken_mega', 'blaziken-mega', 10050),
+  makeShowdownForm('metagross_mega', 'metagross-mega', 10076),
+  makeShowdownForm('garchomp_mega', 'garchomp-mega', 10058),
+  makeShowdownForm('greninja_ash', 'greninja-ash', 10117),
+  makeShowdownForm('swampert_mega', 'swampert-mega', 10064),
+  makeShowdownForm('tyranitar_mega', 'tyranitar-mega', 10049),
+  makeShowdownForm('salamence_mega', 'salamence-mega', 10089),
+  makeShowdownForm('gyarados_mega', 'gyarados-mega', 10041),
+  makeShowdownForm('ampharos_mega', 'ampharos-mega', 10045),
+  makeShowdownForm('aggron_mega', 'aggron-mega', 10053),
 ];
 
 function downloadBuffer(url, redirects = 3) {
@@ -393,6 +483,210 @@ async function buildVariantAtlas(saveKey, repoSubPath, fallbackRepoSubPath, acti
   };
 }
 
+async function buildShowdownSpriteAtlas(saveKey, showdownSlug, isShiny = false) {
+  const folder = isShiny ? 'gen5-shiny' : 'gen5';
+  const buf = await downloadBuffer(`https://play.pokemonshowdown.com/sprites/${folder}/${showdownSlug}.png`);
+  const raw = PNG.sync.read(buf);
+
+  // Recortar caja opaca del sprite pixel-art original
+  let minX = raw.width, minY = raw.height, maxX = 0, maxY = 0, found = false;
+  for (let y = 0; y < raw.height; y++) {
+    for (let x = 0; x < raw.width; x++) {
+      if (raw.data[(y * raw.width + x) * 4 + 3] > 12) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        found = true;
+      }
+    }
+  }
+  if (!found) {
+    minX = 0; minY = 0; maxX = raw.width - 1; maxY = raw.height - 1;
+  }
+  const cropW = maxX - minX + 1;
+  const cropH = maxY - minY + 1;
+
+  // Showdown Gen5 mira hacia la IZQUIERDA por defecto; PMD ROW_EAST mira hacia la DERECHA -> voltear horizontalmente!
+  const fitMax = 74;
+  const baseScale = Math.min(1, fitMax / Math.max(cropW, cropH));
+
+  function renderPoseCell({ dxOff = 0, dyOff = 0, scaleX = 1, scaleY = 1, shearX = 0 }) {
+    const cell = new Uint8Array(CELL * CELL * 4);
+    const outW = Math.max(8, Math.round(cropW * baseScale * scaleX));
+    const outH = Math.max(8, Math.round(cropH * baseScale * scaleY));
+    const destBottom = ANCHOR_Y + Math.round(dyOff);
+    const destTop = destBottom - outH;
+    const destCenterX = ANCHOR_X + Math.round(dxOff);
+
+    for (let oy = 0; oy < outH; oy++) {
+      const dy = destTop + oy;
+      if (dy < 0 || dy >= CELL) continue;
+      const vFrac = oy / Math.max(1, outH - 1);
+      const rowShear = Math.round((1 - vFrac) * shearX);
+      const sy = minY + Math.min(cropH - 1, Math.floor(vFrac * cropH));
+
+      for (let ox = 0; ox < outW; ox++) {
+        const dx = destCenterX - Math.floor(outW / 2) + ox + rowShear;
+        if (dx < 0 || dx >= CELL) continue;
+        const uFrac = ox / Math.max(1, outW - 1);
+        // Flip horizontal (1 - uFrac) para orientar hacia la derecha igual que los sprites GBA PMD
+        const sx = minX + Math.min(cropW - 1, Math.floor((1 - uFrac) * cropW));
+        const sIdx = (sy * raw.width + sx) * 4;
+        const a = raw.data[sIdx + 3];
+        if (a > 12) {
+          const dIdx = (dy * CELL + dx) * 4;
+          cell[dIdx] = raw.data[sIdx];
+          cell[dIdx + 1] = raw.data[sIdx + 1];
+          cell[dIdx + 2] = raw.data[sIdx + 2];
+          cell[dIdx + 3] = a;
+        }
+      }
+    }
+    return cell;
+  }
+
+  const poseDefs = {
+    idle: {
+      loop: true,
+      durs: [0.16, 0.16, 0.16, 0.16],
+      frames: [
+        { dxOff: 0, dyOff: 0, scaleX: 1.0, scaleY: 1.0, shearX: 0 },
+        { dxOff: 0, dyOff: -1, scaleX: 0.98, scaleY: 1.03, shearX: 1 },
+        { dxOff: 0, dyOff: -2, scaleX: 0.97, scaleY: 1.04, shearX: 1 },
+        { dxOff: 0, dyOff: 0, scaleX: 1.02, scaleY: 0.98, shearX: 0 },
+      ],
+    },
+    walk: {
+      loop: true,
+      durs: [0.11, 0.11, 0.11, 0.11],
+      frames: [
+        { dxOff: 1, dyOff: -2, scaleX: 1.02, scaleY: 0.99, shearX: 3 },
+        { dxOff: 2, dyOff: 0, scaleX: 1.04, scaleY: 0.97, shearX: 4 },
+        { dxOff: 1, dyOff: -3, scaleX: 0.99, scaleY: 1.03, shearX: 2 },
+        { dxOff: 0, dyOff: 0, scaleX: 1.02, scaleY: 0.98, shearX: 3 },
+      ],
+    },
+    attack1: {
+      loop: false,
+      durs: [0.06, 0.08, 0.09, 0.08],
+      frames: [
+        { dxOff: -4, dyOff: 0, scaleX: 0.95, scaleY: 1.04, shearX: -4 },
+        { dxOff: 7, dyOff: -2, scaleX: 1.08, scaleY: 0.96, shearX: 7 },
+        { dxOff: 9, dyOff: -1, scaleX: 1.1, scaleY: 0.95, shearX: 8 },
+        { dxOff: 3, dyOff: 0, scaleX: 1.02, scaleY: 0.99, shearX: 2 },
+      ],
+    },
+    attack2: {
+      loop: false,
+      durs: [0.07, 0.08, 0.1, 0.09],
+      frames: [
+        { dxOff: -5, dyOff: 1, scaleX: 1.04, scaleY: 0.94, shearX: -5 },
+        { dxOff: 6, dyOff: -6, scaleX: 0.96, scaleY: 1.09, shearX: 6 },
+        { dxOff: 10, dyOff: -3, scaleX: 1.1, scaleY: 0.96, shearX: 9 },
+        { dxOff: 2, dyOff: 0, scaleX: 1.01, scaleY: 1.0, shearX: 2 },
+      ],
+    },
+    shoot: {
+      loop: false,
+      durs: [0.07, 0.09, 0.11, 0.08],
+      frames: [
+        { dxOff: -4, dyOff: 0, scaleX: 0.96, scaleY: 1.05, shearX: -3 },
+        { dxOff: 5, dyOff: -1, scaleX: 1.07, scaleY: 0.97, shearX: 6 },
+        { dxOff: 3, dyOff: -1, scaleX: 1.05, scaleY: 0.98, shearX: 4 },
+        { dxOff: 0, dyOff: 0, scaleX: 1.0, scaleY: 1.0, shearX: 0 },
+      ],
+    },
+    jump: {
+      loop: false,
+      durs: [0.14, 0.18],
+      frames: [
+        { dxOff: 0, dyOff: -5, scaleX: 0.95, scaleY: 1.07, shearX: 2 },
+        { dxOff: 1, dyOff: -7, scaleX: 0.98, scaleY: 1.04, shearX: 3 },
+      ],
+    },
+    hurt: {
+      loop: false,
+      durs: [0.11, 0.14],
+      frames: [
+        { dxOff: -6, dyOff: -2, scaleX: 0.96, scaleY: 1.04, shearX: -7 },
+        { dxOff: -4, dyOff: 0, scaleX: 1.03, scaleY: 0.96, shearX: -5 },
+      ],
+    },
+    guard: {
+      loop: true,
+      durs: [0.16, 0.16],
+      frames: [
+        { dxOff: -2, dyOff: 1, scaleX: 1.06, scaleY: 0.92, shearX: -2 },
+        { dxOff: -2, dyOff: 1, scaleX: 1.05, scaleY: 0.93, shearX: -2 },
+      ],
+    },
+    faint: {
+      loop: false,
+      durs: [0.14, 0.3],
+      frames: [
+        { dxOff: -5, dyOff: 2, scaleX: 1.08, scaleY: 0.84, shearX: -8 },
+        { dxOff: -7, dyOff: 4, scaleX: 1.16, scaleY: 0.72, shearX: -12 },
+      ],
+    },
+  };
+
+  const allCells = [];
+  const actionsMeta = {};
+  for (const [actionKey, def] of Object.entries(poseDefs)) {
+    const start = allCells.length;
+    for (const fr of def.frames) {
+      allCells.push(renderPoseCell(fr));
+    }
+    actionsMeta[actionKey] = {
+      sourceAnim: 'ShowdownGen5',
+      start,
+      count: def.frames.length,
+      hitFrame: Math.min(def.frames.length - 1, 1),
+      durations: def.durs,
+      totalDuration: Number(def.durs.reduce((a, b) => a + b, 0).toFixed(3)),
+      loop: def.loop,
+    };
+  }
+
+  const totalCells = allCells.length;
+  const cols = Math.ceil(Math.sqrt(totalCells));
+  const rows = Math.ceil(totalCells / cols);
+  const atlasPng = new PNG({ width: cols * CELL, height: rows * CELL });
+
+  allCells.forEach((cellBytes, idx) => {
+    const col = idx % cols;
+    const row = Math.floor(idx / cols);
+    for (let y = 0; y < CELL; y++) {
+      for (let x = 0; x < CELL; x++) {
+        const sIdx = (y * CELL + x) * 4;
+        const dIdx = ((row * CELL + y) * atlasPng.width + (col * CELL + x)) * 4;
+        atlasPng.data[dIdx] = cellBytes[sIdx];
+        atlasPng.data[dIdx + 1] = cellBytes[sIdx + 1];
+        atlasPng.data[dIdx + 2] = cellBytes[sIdx + 2];
+        atlasPng.data[dIdx + 3] = cellBytes[sIdx + 3];
+      }
+    }
+  });
+
+  fs.writeFileSync(path.join(outDir, `${saveKey}_atlas.png`), PNG.sync.write(atlasPng));
+  const idlePng = new PNG({ width: CELL, height: CELL });
+  idlePng.data.set(allCells[actionsMeta.idle.start]);
+  fs.writeFileSync(path.join(outDir, `${saveKey}_idle.png`), PNG.sync.write(idlePng));
+
+  return {
+    meta: {
+      cellSize: CELL,
+      anchorYRatio: (CELL - ANCHOR_Y) / CELL,
+      cols,
+      rows,
+      totalCells,
+      actions: actionsMeta,
+    },
+    rawBuf: buf,
+  };
+}
+
 async function processEntry(p, manifest, existingManifest) {
   const hasNormal =
     existingManifest[p.key]?.actions?.faint &&
@@ -403,27 +697,61 @@ async function processEntry(p, manifest, existingManifest) {
     fs.existsSync(path.join(outDir, `${p.key}_shiny_atlas.png`)) &&
     fs.existsSync(path.join(outDir, `${p.key}_shiny_idle.png`));
 
-  manifest[p.key] = hasNormal
-    ? existingManifest[p.key]
-    : await buildVariantAtlas(p.key, p.dexPath, p.dexPath, BASE_ACTIONS);
+  let sdNormalBuf = null;
+  let sdShinyBuf = null;
 
-  manifest[`${p.key}_shiny`] = hasShiny
-    ? existingManifest[`${p.key}_shiny`]
-    : await buildVariantAtlas(`${p.key}_shiny`, p.shinyPath, p.dexPath, BASE_ACTIONS);
+  if (p.showdownSlug) {
+    if (hasNormal) {
+      manifest[p.key] = existingManifest[p.key];
+    } else {
+      const rN = await buildShowdownSpriteAtlas(p.key, p.showdownSlug, false);
+      manifest[p.key] = rN.meta;
+      sdNormalBuf = rN.rawBuf;
+    }
+    if (hasShiny) {
+      manifest[`${p.key}_shiny`] = existingManifest[`${p.key}_shiny`];
+    } else {
+      const rS = await buildShowdownSpriteAtlas(`${p.key}_shiny`, p.showdownSlug, true);
+      manifest[`${p.key}_shiny`] = rS.meta;
+      sdShinyBuf = rS.rawBuf;
+    }
+  } else {
+    manifest[p.key] = hasNormal
+      ? existingManifest[p.key]
+      : await buildVariantAtlas(p.key, p.dexPath, p.dexPath, BASE_ACTIONS);
+
+    manifest[`${p.key}_shiny`] = hasShiny
+      ? existingManifest[`${p.key}_shiny`]
+      : await buildVariantAtlas(`${p.key}_shiny`, p.shinyPath, p.dexPath, BASE_ACTIONS);
+  }
 
   const normalIconPath = path.join(iconDir, `${p.key}_icon.png`);
   if (!fs.existsSync(normalIconPath)) {
-    const nIcon = await downloadBuffer(
-      `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${p.dexNum}.png`
-    );
+    let nIcon = sdNormalBuf;
+    if (!nIcon) {
+      try {
+        nIcon = await downloadBuffer(
+          `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${p.dexNum}.png`
+        );
+      } catch {
+        nIcon = await downloadBuffer(`https://play.pokemonshowdown.com/sprites/gen5/${p.showdownSlug}.png`);
+      }
+    }
     fs.writeFileSync(normalIconPath, cropIconPng(nIcon));
   }
 
   const shinyIconPath = path.join(iconDir, `${p.key}_shiny_icon.png`);
   if (!fs.existsSync(shinyIconPath)) {
-    const sIcon = await downloadBuffer(
-      `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/${p.dexNum}.png`
-    );
+    let sIcon = sdShinyBuf;
+    if (!sIcon) {
+      try {
+        sIcon = await downloadBuffer(
+          `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/${p.dexNum}.png`
+        );
+      } catch {
+        sIcon = await downloadBuffer(`https://play.pokemonshowdown.com/sprites/gen5-shiny/${p.showdownSlug}.png`);
+      }
+    }
     fs.writeFileSync(shinyIconPath, cropIconPng(sIcon));
   }
 

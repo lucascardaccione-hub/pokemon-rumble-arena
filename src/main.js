@@ -1,9 +1,10 @@
 // Interfaz Poke-BattleArena:
-// - 16 Líneas Evolutivas (44 formas GBA): comienzas con un Pokémon aleatorio en Fase Básica y evolucionas jugando
+// - 38 Líneas Evolutivas + legendarios: comienzas con un Pokémon aleatorio en Fase Básica y evolucionas jugando
 // - 6 Estadios Pokémon dinámicos por Tipo + desmoronamiento a los 15s
 // - Salas Online en tiempo real (1v1, 2v2, 3v3) con link de invitación
 // - Soporte completo para PC (Teclado/Joystick) y Celular (controles táctiles).
 
+import { getPref, setPref, bindPref } from './engine/userPrefs.js';
 import {
   POKEMON_ROSTER,
   POKEMON_LINES,
@@ -25,13 +26,17 @@ import {
   getSignatureSkillForPokemon,
   getElementMeta,
   getAltSkinMeta,
+  canFormFly,
+  composeVisualFilter,
 } from './data/movesCatalog.js';
 import { ACTION_LABELS, formatKeyCode, formatGamepadBinding } from './engine/input.js';
 import { progression, SHOP_PRICES } from './engine/progression.js';
 import { RumbleGame } from './engine/game.js';
+import { createStageObjects } from './engine/stageObjects.js';
 import { RoomClient } from './net/roomClient.js';
 import { audio } from './engine/audio.js';
-import { FighterSpriteAnimator } from './render/spriteAnimator.js';
+import { FighterSpriteAnimator, getStillFrame, preloadSprites } from './render/spriteAnimator.js';
+import { assetUrl } from './assetUrl.js';
 
 // ============================================================================
 // MOTOR DE SPRITES GBA ANIMADOS EN TIEMPO REAL PARA MENÚS, SELECCIÓN Y VICTORIA
@@ -58,8 +63,9 @@ function bindAnimatedSpriteCanvas(canvas, pokeId, isShiny = false, opts = {}) {
 
   if (!existing) {
     const animator = new FighterSpriteAnimator();
-    animator.loadPokemon(pokeId, isShiny);
+    if (!opts.lazy) animator.loadPokemon(pokeId, isShiny);
     uiAnimatedSprites.set(canvas, {
+      lazy: Boolean(opts.lazy),
       canvas,
       animator,
       key,
@@ -79,7 +85,8 @@ function bindAnimatedSpriteCanvas(canvas, pokeId, isShiny = false, opts = {}) {
       existing.key = key;
       existing.pokeId = pokeId;
       existing.isShiny = isShiny;
-      existing.animator.loadPokemon(pokeId, isShiny);
+      if (existing.lazy) existing.animator.image = null;
+      else existing.animator.loadPokemon(pokeId, isShiny);
       if (opts.flairOnChange) {
         existing.flairAction = opts.flairAction || 'attack1';
         existing.flairTimer = 0.55;
@@ -108,8 +115,13 @@ function ensureUiSpriteLoop() {
   uiSpritesLastTs = performance.now();
 
   const tick = (ts) => {
+    uiSpritesRaf = requestAnimationFrame(tick);
+    // Pixel art: 30 cuadros por segundo alcanzan y liberan al equipo para el resto de la pantalla
+    if (ts - uiSpritesLastTs < 30) return;
     const dt = Math.min(0.05, Math.max(0.001, (ts - uiSpritesLastTs) / 1000));
     uiSpritesLastTs = ts;
+    let loading = 0;
+    for (const item of uiAnimatedSprites.values()) if (item.lazy && item.animator.loading) loading++;
 
     // Pausar renderizado de menús durante la batalla activa salvo que el modal de Victoria esté abierto
     const victoryOpen = document.getElementById('modalVictory') && !document.getElementById('modalVictory').classList.contains('hidden');
@@ -133,9 +145,15 @@ function ensureUiSpriteLoop() {
         }
         item.elapsed += dt * rate;
 
+        // Las tarjetas a la vista piden su animación de a pocas; la que se señala va primero
+        if (item.lazy && item.animator.atlasKey !== item.key && (item.hovered || loading < 4)) {
+          item.animator.loadPokemon(item.pokeId, item.isShiny);
+          loading++;
+        }
         const frame =
           item.animator.getFrameRect(activeAction, item.elapsed) ||
-          item.animator.getFrameRect('idle', item.elapsed);
+          item.animator.getFrameRect('idle', item.elapsed) ||
+          getStillFrame(item.key);
         if (!frame) continue;
 
         const ctx = canvas.getContext('2d');
@@ -176,8 +194,6 @@ function ensureUiSpriteLoop() {
         ctx.restore();
       }
     }
-
-    uiSpritesRaf = requestAnimationFrame(tick);
   };
 
   uiSpritesRaf = requestAnimationFrame(tick);
@@ -197,7 +213,10 @@ function pickRandomCpuRival(excludeLineId, playerStage = 0) {
 }
 
 const WELCOME_SEEN_KEY = 'poke_battlearena_welcomed_v1';
-const starterLineId = getLineById(progression.getRandomUnlockedId()).lineId;
+const lastLineId = getPref('fighter');
+const starterLineId = getLineById(
+  lastLineId && progression.isUnlocked(lastLineId) ? lastLineId : progression.getRandomUnlockedId()
+).lineId;
 const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 const initialCpuPick = pickRandomCpuRival(starterLineId, 0);
 
@@ -213,15 +232,15 @@ const state = {
   cpuRandomRival: true,
   p1Shiny: progression.hasShinyUnlocked(starterLineId) && progression.ensureBuildEntry(starterLineId).useShiny,
   p2Shiny: false,
-  raidBossId: 'rayquaza',
+  raidBossId: getPref('raidBoss', 'rayquaza'),
   rotomSessionUnlocked: false,
   rotomTargetSlot: 1,
   rotomPickShiny: false,
   activeShopTab: 'pokemon',
-  stageId: 'indigo',
+  stageId: STAGES.some((s) => s.id === getPref('stage')) ? getPref('stage') : 'indigo',
   waitingRemap: null,
   lockNoticeTimer: null,
-  touchMode: isTouchDevice ? 'on' : 'auto', // 'auto' | 'on' | 'off'
+  touchMode: getPref('touch', isTouchDevice ? 'on' : 'auto'), // 'auto' | 'on' | 'off'
   isOnlineMatch: false,
 };
 
@@ -243,6 +262,7 @@ const modals = {
   rotom: document.getElementById('modalRotom'),
   shop: document.getElementById('modalShop'),
   raid: document.getElementById('modalRaid'),
+  audio: document.getElementById('modalAudio'),
 };
 
 function syncCoinLabels() {
@@ -277,15 +297,28 @@ async function toggleFullscreenApp() {
 }
 
 function getGbaIdleUrl(pokeId, isShiny = false) {
-  return `./assets/pmd/${isShiny ? `${pokeId}_shiny` : pokeId}_idle.png`;
+  return assetUrl(`pmd/${isShiny ? `${pokeId}_shiny` : pokeId}_idle.png`);
 }
 
 function getGbaPortraitUrl(pokeId, isShiny = false) {
-  return `./assets/pixel/${isShiny ? `${pokeId}_shiny` : pokeId}_icon.png`;
+  return assetUrl(`pixel/${isShiny ? `${pokeId}_shiny` : pokeId}_icon.png`);
 }
 
 function getActiveFormForLine(lineOrFormId) {
   return progression.getCurrentForm(lineOrFormId);
+}
+
+function getBuildVisualFilterForLine(lineOrFormId, allowPlayerBuild = true) {
+  if (!allowPlayerBuild) return 'none';
+  const form = getPokemonById(lineOrFormId);
+  const lineId = form.lineId || lineOrFormId;
+  const eq = progression.ensureBuildEntry(lineId);
+  const deltaType = eq.useDelta ? progression.getDeltaType(lineId) : null;
+  return composeVisualFilter({
+    altSkin: eq.altSkin,
+    deltaType,
+    naturalType: form.type,
+  });
 }
 
 let togglePauseModalFn = () => {};
@@ -307,7 +340,7 @@ const roomClient = new RoomClient({
   },
   onMatchStarted: (room, lineup) => startOnlineMatchFromRoom(room, lineup),
   onGuestInput: (clientId, pkt) => game.receiveRemoteGuestInput(clientId, pkt),
-  onHostState: (pkt) => game.applyNetStatePacket(pkt),
+  onHostState: (pkt) => game.receiveNetState(pkt),
   onMatchEnd: (res) => handleRemoteMatchEnd(res),
   onPlayerLeft: (clientId) => {
     game.markRemoteClientDisconnected(clientId);
@@ -357,11 +390,17 @@ const game = new RumbleGame(
 );
 
 function showVictoryModal(result) {
-  const winnerData = result.winnerFighter.data;
+  const wf = result.winnerFighter;
+  const winnerData = wf.data;
+  const winnerSpriteId = wf.activeSpriteId || winnerData.id;
+  const winnerFilter = wf.getVisualFilter
+    ? wf.getVisualFilter()
+    : wf.visualFilter || composeVisualFilter({ altSkin: wf.altSkin, transformedMode: wf.transformedMode });
+
   bindAnimatedSpriteCanvas(
     document.getElementById('victorySpriteImg'),
-    winnerData.id,
-    Boolean(result.winnerFighter.isShiny),
+    winnerSpriteId,
+    Boolean(wf.isShiny),
     {
       action: 'idle',
       flairOnMount: true,
@@ -369,9 +408,23 @@ function showVictoryModal(result) {
       flairAction: 'attack2',
       zoom: 1.38,
       glowColor: winnerData.color || '#fde047',
+      cssFilter: winnerFilter,
     }
   );
   triggerSpriteCanvasFlair(document.getElementById('victorySpriteImg'), 'attack2', 0.75);
+
+  if (audio.playAnnouncer) {
+    const celebrates = result.localWon || result.mode === 'pvp' || result.mode === 'spectate';
+    let clip = 'lose_match';
+    if (result.isArcadeChampion) clip = 'win_champion';
+    else if (result.mode === 'raid') clip = result.winnerTeam === 0 ? 'win_raid' : 'lose_match';
+    else if (result.teamSize > 1) clip = result.winnerTeam === 0 ? 'win_blue' : 'win_red';
+    else if (result.mode === 'pvp' || result.mode === 'spectate') clip = null; // ya lo cerró "¡K.O.!"
+    else if (result.localWon) clip = 'win_player';
+    audio.setBattleIntensity(0);
+    audio.playTheme(celebrates ? 'victory' : 'defeat', { restart: true });
+    audio.playAnnouncer(clip, { queue: true });
+  }
 
   const tagEl = document.getElementById('victoryTag');
   const titleEl = document.getElementById('victoryTitle');
@@ -490,7 +543,7 @@ function handleRemoteMatchEnd(res) {
   showVictoryModal({
     winnerTeam: res.winnerTeam,
     teamSize: res.teamSize,
-    winnerFighter: { data: mvpForm, name: res.mvpName || mvpForm.name, isShiny: res.mvpShiny },
+    winnerFighter: game.fighters[res.mvpSlot] || { data: mvpForm, name: res.mvpName || mvpForm.name, isShiny: res.mvpShiny },
     localFighter: localF,
     localWon: localF ? localF.team === res.winnerTeam : false,
     localRoundsWon: localF ? res.wins[localF.team] : 0,
@@ -500,11 +553,14 @@ function handleRemoteMatchEnd(res) {
   });
 }
 
+const SCREEN_THEMES = { title: 'menu', select: 'select', stage: 'select' };
+
 function showScreen(name) {
   if (name !== 'stage') {
     stopStagePreviewLoop();
   }
   state.screen = name;
+  if (SCREEN_THEMES[name]) audio.playTheme(SCREEN_THEMES[name]);
   document.body.classList.toggle('in-battle', name === 'battle');
   Object.entries(screens).forEach(([key, el]) => {
     el.classList.toggle('active', key === name);
@@ -533,28 +589,150 @@ function buildHeroShowcase() {
   const wrap = document.getElementById('heroShowcase');
   wrap.innerHTML = '';
 
-  const unlockedFirst = getLineById(progression.getRandomUnlockedId()).lineId;
-  const ordered = [
-    getLineById(unlockedFirst),
-    ...POKEMON_LINES.filter((l) => l.lineId !== unlockedFirst),
-  ].slice(0, 10);
+  const own = getLineById(progression.getRandomUnlockedId());
+  const others = POKEMON_LINES.filter((l) => l !== own).sort(() => Math.random() - 0.5);
+  const picks = [own, ...others].slice(0, 7).map((line, i) => ({
+    line,
+    form: i === 0 ? progression.getCurrentForm(line.lineId) : line.stages[line.stages.length - 1],
+  }));
 
-  ordered.forEach((line, idx) => {
-    const activeForm = progression.getCurrentForm(line.lineId);
+  const feature = document.getElementById('heroFeature');
+  const stageEl = document.getElementById('titleStage');
+  const show = (idx) => {
+    const { line, form } = picks[idx];
+    bindAnimatedSpriteCanvas(feature, form.id, false, {
+      action: 'idle', zoom: 1.5, rawZoom: true, flairOnMount: true, flairOnChange: true, flairAction: 'attack1',
+    });
+    document.getElementById('heroFeatureName').textContent = form.name;
+    document.getElementById('heroFeatureInfo').textContent = `${form.typeLabel}${progression.isUnlocked(line.lineId) ? '' : ', por desbloquear'}`;
+    stageEl.style.setProperty('--feature', form.color || line.color);
+    [...wrap.children].forEach((c, i) => c.classList.toggle('active', i === idx));
+    state.featureIdx = idx;
+  };
+
+  picks.forEach(({ form }, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'hero-pick';
+    btn.title = form.name;
+    btn.setAttribute('aria-label', `Ver ${form.name}`);
     const cv = document.createElement('canvas');
     cv.width = 96;
     cv.height = 96;
-    cv.className = `hero-sprite-item ${idx >= 5 ? 'flip-right' : ''}`;
-    cv.title = progression.isUnlocked(line.lineId)
-      ? `${activeForm.name} (Desbloqueado)`
-      : `${activeForm.name} (Desbloqueo diario)`;
-    wrap.appendChild(cv);
-    bindAnimatedSpriteCanvas(cv, activeForm.id, false, {
-      action: idx % 3 === 0 ? 'walk' : 'idle',
-      zoom: 1.34,
-      phaseOffset: idx * 0.35,
-    });
+    cv.className = 'hero-sprite-item';
+    btn.appendChild(cv);
+    btn.addEventListener('click', () => show(idx));
+    wrap.appendChild(btn);
+    bindAnimatedSpriteCanvas(cv, form.id, false, { action: 'idle', zoom: 1.34, phaseOffset: idx * 0.35, lazy: true });
   });
+  show(0);
+  clearInterval(state.featureTimer);
+  state.featureTimer = setInterval(() => {
+    if (state.screen === 'title') show((state.featureIdx + 1) % picks.length);
+  }, 5000);
+}
+
+// Filtros del plantel: nombre (de cualquier fase), tipo y desbloqueados
+const normalizeText = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+function applyRosterFilter() {
+  const q = normalizeText(document.getElementById('inpRosterSearch').value.trim());
+  const type = document.getElementById('selRosterType').value;
+  const ownedOnly = document.getElementById('chkRosterOwned').checked;
+  let visible = 0;
+  document.querySelectorAll('#rosterGrid .poke-card').forEach((card) => {
+    const line = getLineById(card.dataset.id);
+    const ok =
+      (!q || line.stages.some((st) => normalizeText(st.name).includes(q))) &&
+      (!type || line.stages.some((st) => st.type === type || getPokemonById(st.id).secondaryType === type)) &&
+      (!ownedOnly || progression.isUnlocked(line.lineId));
+    card.classList.toggle('hidden', !ok);
+    if (ok) visible++;
+  });
+  document.getElementById('rosterEmpty').classList.toggle('hidden', visible > 0);
+}
+
+function initRosterFilter() {
+  const sel = document.getElementById('selRosterType');
+  const types = [...new Set(POKEMON_LINES.flatMap((l) => l.stages.map((st) => st.type)))];
+  types
+    .map((t) => ({ t, label: getElementMeta(t).label }))
+    .sort((a, b) => a.label.localeCompare(b.label))
+    .forEach(({ t, label }) => sel.add(new Option(label, t)));
+  sel.addEventListener('change', applyRosterFilter);
+  document.getElementById('inpRosterSearch').addEventListener('input', applyRosterFilter);
+  document.getElementById('chkRosterOwned').addEventListener('change', applyRosterFilter);
+}
+
+function initRaidBossLists() {
+  for (const id of ['selRaidBoss', 'selLobbyBoss']) {
+    const sel = document.getElementById(id);
+    LEGENDARY_BOSSES.forEach((b) => sel.add(new Option(`${b.name} (${b.typeLabel})`, b.id)));
+    sel.add(new Option('Al azar', 'random'));
+    sel.value = state.raidBossId;
+    if (!sel.value) sel.value = 'rayquaza';
+  }
+}
+
+function initAudioMenu() {
+  const rows = [['music', 'volMusic', 'outMusic'], ['sfx', 'volSfx', 'outSfx'], ['voice', 'volVoice', 'outVoice']];
+  rows.forEach(([channel, inputId, outId]) => {
+    const input = document.getElementById(inputId);
+    const out = document.getElementById(outId);
+    input.value = String(Math.round(audio.prefs[channel] * 100));
+    out.textContent = input.value;
+    input.addEventListener('input', () => {
+      out.textContent = input.value;
+      audio.setVolume(channel, Number(input.value) / 100);
+    });
+    if (channel === 'sfx') input.addEventListener('change', () => audio.play('hitHeavy'));
+  });
+  const open = () => modals.audio.classList.remove('hidden');
+  document.getElementById('btnOpenAudio').addEventListener('click', open);
+  document.getElementById('btnPauseAudio').addEventListener('click', open);
+  document.getElementById('btnTestVoice').addEventListener('click', () => audio.playAnnouncer('fight'));
+  document.getElementById('btnCloseAudio').addEventListener('click', () => modals.audio.classList.add('hidden'));
+}
+
+// Sonidos de interfaz: un solo punto para todos los botones
+function initUiSounds() {
+  const isUi = (el) => el && !el.disabled && !el.closest('.touch-controls');
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const btn = e.target.closest?.('button');
+    if (isUi(btn) && !btn.contains(e.relatedTarget)) audio.ctx && audio.play('uiMove');
+  });
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest?.('button');
+    if (!isUi(btn) || btn.id === 'startGate') return;
+    if (btn.matches('.poke-card.locked')) audio.play('uiError');
+    else if (btn.matches('.shop-buy-btn')) audio.play('coin');
+    else if (btn.matches('#btnLaunchFromStage, #btnRematch')) audio.play('uiStart');
+    else if (btn.matches('.ghost-btn, [id^="btnClose"], [id^="btnBack"]')) audio.play('uiBack');
+    else audio.play('uiConfirm');
+  }, true);
+}
+
+// Primer gesto del jugador: habilita el audio y arranca el tema de portada
+function openStartGate(onStart) {
+  const gate = document.getElementById('startGate');
+  gate.classList.remove('hidden');
+  const go = (e) => {
+    if (e.type === 'keydown' && (e.ctrlKey || e.altKey || e.metaKey || e.key === 'Tab')) return;
+    e.preventDefault();
+    window.removeEventListener('keydown', go, true);
+    gate.removeEventListener('click', go);
+    gate.classList.add('leaving');
+    setTimeout(() => gate.classList.add('hidden'), 420);
+    audio.init();
+    audio.preloadAnnouncer();
+    audio.play('uiStart');
+    if (state.screen !== 'battle') audio.playTheme(SCREEN_THEMES[state.screen]);
+    onStart();
+  };
+  window.addEventListener('keydown', go, true);
+  gate.addEventListener('click', go);
+  gate.focus();
 }
 
 function updateDailyBannerDefault() {
@@ -630,7 +808,7 @@ function buildRosterGrid() {
     thumb.height = 128;
     thumb.className = 'poke-card-thumb';
     thumb.id = `thumb-${line.lineId}`;
-    bindAnimatedSpriteCanvas(thumb, form.id, false, { action: 'idle', zoom: 1.72 });
+    bindAnimatedSpriteCanvas(thumb, form.id, false, { action: 'idle', zoom: 1.72, lazy: true });
 
     card.addEventListener('mouseenter', () => {
       const sp = uiAnimatedSprites.get(thumb);
@@ -697,6 +875,7 @@ function buildRosterGrid() {
 
     grid.appendChild(card);
   }
+  applyRosterFilter();
 }
 
 function buildStageGrid() {
@@ -713,11 +892,15 @@ function buildStageGrid() {
       <span class="stage-name">${st.name}</span>
       <span class="stage-sub">${st.subtitle}</span>
     `;
+    // Pasar el mouse de largo no arma cada estadio: solo si se queda un instante
+    let hoverTimer = null;
     card.addEventListener('mouseenter', () => {
-      renderStagePreview(st);
+      hoverTimer = setTimeout(() => state.screen === 'stage' && renderStagePreview(st), 130);
     });
+    card.addEventListener('mouseleave', () => clearTimeout(hoverTimer));
     card.addEventListener('click', () => {
       state.stageId = st.id;
+      setPref('stage', st.id);
       refreshSelectionUI();
       renderStagePreview(st);
     });
@@ -755,8 +938,16 @@ function renderStagePreview(stageObj = null) {
   if (nameEl) nameEl.textContent = st.name;
   if (descEl) descEl.textContent = `${st.subtitle} — ${st.hazardDesc}`;
 
-  const p1Form = progression.getCurrentForm(state.p1Id);
-  const p2Form = state.p2FormOverride || progression.getCurrentForm(state.p2Id);
+  const p1Form =
+    state.p1ExactFormOverride && getLineById(state.p1ExactFormOverride.id).lineId === state.p1Id
+      ? state.p1ExactFormOverride
+      : progression.getCurrentForm(state.p1Id);
+  const isHumanP2 = state.mode === 'pvp' || state.mode === 'raid_local';
+  const p2Form = isHumanP2
+    ? progression.getCurrentForm(state.p2Id)
+    : state.p2FormOverride || progression.getCurrentForm(state.p2Id);
+  const p1PreviewFilter = getBuildVisualFilterForLine(p1Form.id, state.mode !== 'spectate');
+  const p2PreviewFilter = getBuildVisualFilterForLine(p2Form.id, isHumanP2);
 
   if (!stagePreviewState || stagePreviewState.stage.id !== st.id) {
     game.renderer3D.buildStage(st);
@@ -767,6 +958,8 @@ function renderStagePreview(stageObj = null) {
         team: 0,
         data: p1Form,
         isShiny: state.p1Shiny,
+        isFlying: canFormFly(p1Form.id),
+        getVisualFilter: () => p1PreviewFilter,
         x: st.spawn1.x,
         y: st.groundY,
         centerY: st.groundY - p1Form.height * 0.5,
@@ -788,6 +981,8 @@ function renderStagePreview(stageObj = null) {
         team: 1,
         data: p2Form,
         isShiny: state.p2Shiny,
+        isFlying: canFormFly(p2Form.id),
+        getVisualFilter: () => p2PreviewFilter,
         x: st.spawn2.x,
         y: st.groundY,
         centerY: st.groundY - p2Form.height * 0.5,
@@ -831,6 +1026,7 @@ function renderStagePreview(stageObj = null) {
         crumbleWarn: [],
         activeCutscene: null,
         vfx: game.vfx,
+        stageObjects: createStageObjects(st),
         hazardState: {
           timer: 2.0,
           geysers: st.hazardType === 'geysers' ? [{ x: 380, phase: 'active' }, { x: 900, phase: 'active' }] : null,
@@ -989,8 +1185,14 @@ function renderStagePreview(stageObj = null) {
 }
 
 function openStageSelectScreen() {
-  const p1Form = progression.getCurrentForm(state.p1Id);
-  const p2Form = state.p2FormOverride || progression.getCurrentForm(state.p2Id);
+  const p1Form =
+    state.p1ExactFormOverride && getLineById(state.p1ExactFormOverride.id).lineId === state.p1Id
+      ? state.p1ExactFormOverride
+      : progression.getCurrentForm(state.p1Id);
+  const isHumanP2 = state.mode === 'pvp' || state.mode === 'raid_local';
+  const p2Form = isHumanP2
+    ? progression.getCurrentForm(state.p2Id)
+    : state.p2FormOverride || progression.getCurrentForm(state.p2Id);
   const bar = document.getElementById('stageMatchupBar');
   if (bar) {
     bar.innerHTML = `
@@ -1003,12 +1205,15 @@ function openStageSelectScreen() {
     bindAnimatedSpriteCanvas(document.getElementById('matchupSpriteP1'), p1Form.id, state.p1Shiny, {
       action: 'walk',
       zoom: 1.36,
+      cssFilter: getBuildVisualFilterForLine(p1Form.id, state.mode !== 'spectate'),
     });
     bindAnimatedSpriteCanvas(document.getElementById('matchupSpriteP2'), p2Form.id, state.p2Shiny, {
       action: 'walk',
       zoom: 1.36,
+      cssFilter: getBuildVisualFilterForLine(p2Form.id, isHumanP2),
     });
   }
+  stagePreviewState = null;
   showScreen('stage');
   renderStagePreview();
 }
@@ -1054,8 +1259,12 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
 
   const exactTrans = resolveTransformationForForm(poke, cs);
   const sigSkill = getSignatureSkillForPokemon(poke);
+  const canFlyForm = canFormFly(poke.id);
   const transformNote = exactTrans
     ? `${exactTrans.badge} Con botón: <strong>${exactTrans.title}</strong> (Round 2 a 50% HP)`
+    : '';
+  const flyBadgeNote = canFlyForm
+    ? `<div style="margin-top:4px;color:#7dd3fc;font-weight:700;font-size:0.74rem">🪽 Vuelo Natural: [↑] vuela con desplazamiento más lento • [↓] baja cayendo</div>`
     : '';
 
   const evoChipsHtml = evoStatus.line.stages
@@ -1142,7 +1351,7 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
       <span>${activeDelta ? 'δ ' : ''}${poke.name}${isShiny ? ' ✨' : ''}</span>
       <span class="mini-tag">${displayedTypeLabel}</span>
     </h3>
-    <div class="tactical-role-line">${poke.role || 'Combatiente Pokémon'}</div>
+    <div class="tactical-role-line">${poke.role || 'Combatiente Pokémon'}${flyBadgeNote}</div>
     <div class="evo-box">
       <div class="evo-chain-row">${evoChipsHtml}</div>
       <div class="evo-xp-label">${evoXpText}</div>
@@ -1367,9 +1576,15 @@ function refreshSelectionUI() {
 
     const thumbEl = document.getElementById(`thumb-${lineId}`);
     if (thumbEl) {
+      const cardFilter = isP1
+        ? getBuildVisualFilterForLine(form.id, !isSpectate)
+        : isP2
+          ? getBuildVisualFilterForLine(form.id, isPvp)
+          : getBuildVisualFilterForLine(form.id, unlocked);
       bindAnimatedSpriteCanvas(thumbEl, form.id, isP1 ? state.p1Shiny : isP2 ? state.p2Shiny : false, {
         action: canPickHere && (isP1 || isP2) ? 'walk' : 'idle',
         zoom: 1.72,
+        cssFilter: cardFilter,
       });
     }
 
@@ -1428,6 +1643,9 @@ function refreshSelectionUI() {
       ? getElementMeta(progression.getDeltaType(state.p1Id)).color
       : p1AltMeta?.auraColor || p1Form.color;
 
+  const p1PreviewCssFilter = getBuildVisualFilterForLine(p1Form.id, !isSpectate);
+  const p2PreviewCssFilter = getBuildVisualFilterForLine(p2Form.id, isPvp);
+
   bindAnimatedSpriteCanvas(document.getElementById('previewSpriteP1'), p1Form.id, state.p1Shiny, {
     action: 'idle',
     flairOnMount: true,
@@ -1435,7 +1653,7 @@ function refreshSelectionUI() {
     flairAction: 'attack1',
     zoom: 1.78,
     glowColor: p1Delta,
-    cssFilter: p1AltMeta?.filter || 'none',
+    cssFilter: p1PreviewCssFilter,
   });
   bindAnimatedSpriteCanvas(document.getElementById('previewSpriteP2'), p2Form.id, state.p2Shiny, {
     action: 'idle',
@@ -1444,7 +1662,7 @@ function refreshSelectionUI() {
     flairAction: 'attack1',
     zoom: 1.78,
     glowColor: p2AltMeta?.auraColor || p2Form.color,
-    cssFilter: p2AltMeta?.filter || 'none',
+    cssFilter: p2PreviewCssFilter,
   });
 
   renderFighterInfoPanel('previewInfoP1', state.p1Id, 'p1', state.p1Shiny, !isSpectate);
@@ -1475,6 +1693,8 @@ function openOnlineModal(prefillRoomCode = '') {
 
 function renderOnlineLobby(room) {
   if (!room) return;
+  // Mientras esperan en la sala, cada uno va bajando los Pokémon de los demás
+  for (const m of room.members) preloadSprites([m.pokeId], m.isShiny);
   modals.raid.classList.add('hidden');
   modals.online.classList.remove('hidden');
   document.getElementById('onlineConnectView').classList.add('hidden');
@@ -1776,6 +1996,7 @@ function refreshDockKeyLabels() {
 
 function launchBattle() {
   ensureValidUnlockedSelections();
+  if (state.mode !== 'spectate') setPref('fighter', state.p1Id);
   if (roomClient.room) {
     // Volver al lobby con el Pokémon seleccionado
     roomClient.updateFighter({
@@ -1902,6 +2123,11 @@ function updateBattleHud(snap) {
   renderTeamMiniStrip('teamStripP2', snap.team1);
 
   const localF = snap.local || lead0;
+  const moveDockSpan = document.querySelector('#dockMoveKeys')?.nextElementSibling;
+  if (moveDockSpan) {
+    moveDockSpan.textContent = localF.canFlyNow ? 'Volar (↓ Bajar)' : 'Mover';
+    document.getElementById('lblTouchJump').textContent = localF.canFlyNow ? 'Volar' : 'Salto';
+  }
   document.getElementById('lblPhys').textContent = localF.physName;
   document.getElementById('lblSpec').textContent =
     localF.spCd > 0 ? `${localF.spName} (${localF.spCd.toFixed(1)}s)` : localF.spName;
@@ -1973,24 +2199,37 @@ function renderTeamMiniStrip(elId, teamList) {
     .join('');
 }
 
+// Retrato con reintentos: un corte de red no lo deja roto el resto del combate
+function setPortrait(img, url, filter) {
+  let tries = 0;
+  img.style.visibility = 'hidden';
+  img.onload = () => {
+    img.style.visibility = 'visible';
+  };
+  img.onerror = () => {
+    if (tries++ < 6) {
+      setTimeout(() => {
+        if (img.dataset.want === url) img.src = url;
+      }, 500 * tries);
+    }
+  };
+  img.dataset.want = url;
+  img.src = url;
+  img.style.filter = filter && filter !== 'none' ? filter : 'none';
+}
+
 function updateSingleFighterHud(suffix, fSnap, winsCount, roundsToWin, keyHint) {
   if (!fSnap) return;
   document.getElementById(`hudName${suffix}`).textContent = `${fSnap.name}${fSnap.isShiny ? ' ✨' : ''}`;
   document.getElementById(`hudHpNum${suffix}`).textContent = `${fSnap.hp} / ${fSnap.maxHp}`;
 
-  const pKey = `${fSnap.activeSpriteId || fSnap.id}_${Boolean(fSnap.isShiny)}`;
+  const pKey = `${fSnap.activeSpriteId || fSnap.id}_${Boolean(fSnap.isShiny)}_${fSnap.visualFilter || 'none'}`;
   if (suffix === 'P1' && lastPortraitKeyP1 !== pKey) {
     lastPortraitKeyP1 = pKey;
-    document.getElementById('hudPortraitImgP1').src = getGbaPortraitUrl(
-      fSnap.activeSpriteId || fSnap.id,
-      fSnap.isShiny
-    );
+    setPortrait(document.getElementById('hudPortraitImgP1'), getGbaPortraitUrl(fSnap.activeSpriteId || fSnap.id, fSnap.isShiny), fSnap.visualFilter);
   } else if (suffix === 'P2' && lastPortraitKeyP2 !== pKey) {
     lastPortraitKeyP2 = pKey;
-    document.getElementById('hudPortraitImgP2').src = getGbaPortraitUrl(
-      fSnap.activeSpriteId || fSnap.id,
-      fSnap.isShiny
-    );
+    setPortrait(document.getElementById('hudPortraitImgP2'), getGbaPortraitUrl(fSnap.activeSpriteId || fSnap.id, fSnap.isShiny), fSnap.visualFilter);
   }
 
   const passiveEl = document.getElementById(`hudPassive${suffix}`);
@@ -2529,6 +2768,7 @@ function bindEvents() {
 
   document.getElementById('btnTouchToggle').addEventListener('click', () => {
     state.touchMode = state.touchMode === 'auto' ? 'on' : state.touchMode === 'on' ? 'off' : 'auto';
+    setPref('touch', state.touchMode);
     syncTouchControlsVisibility();
   });
 
@@ -2558,6 +2798,7 @@ function bindEvents() {
 
   document.querySelectorAll('.mode-card').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (audio.preloadAnnouncer) audio.preloadAnnouncer();
       const m = btn.dataset.mode;
       if (m === 'online') {
         openOnlineModal();
@@ -2666,6 +2907,7 @@ function bindEvents() {
   document.getElementById('btnStartLocalRaid2P').addEventListener('click', () => {
     roomClient.leaveRoom();
     state.raidBossId = document.getElementById('selRaidBoss').value || 'rayquaza';
+    setPref('raidBoss', state.raidBossId);
     state.mode = 'raid_local';
     state.activePickSlot = 1;
     modals.raid.classList.add('hidden');
@@ -2861,6 +3103,7 @@ function bindEvents() {
 
   document.getElementById('btnRandomStage').addEventListener('click', () => {
     state.stageId = STAGES[Math.floor(Math.random() * STAGES.length)].id;
+    setPref('stage', state.stageId);
     refreshSelectionUI();
     renderStagePreview();
   });
@@ -2910,7 +3153,8 @@ function bindEvents() {
     if (btn) btn.addEventListener('click', openCombatSettingsModal);
   });
 
-  document.getElementById('btnCloseCombatSettings').addEventListener('click', () => {
+  // Cada cambio se guarda al momento, aunque se cierre la ventana con Escape
+  const saveCombatSettingsFromUI = () => {
     const nextSettings = progression.saveCombatSettings({
       enableMega: document.getElementById('chkEnableMega').checked,
       enableDynamax: document.getElementById('chkEnableDynamax').checked,
@@ -2922,31 +3166,70 @@ function bindEvents() {
     });
     document.getElementById('selTime').value = String(nextSettings.timeLimit);
     document.getElementById('selItems').value = nextSettings.itemsEnabled ? 'true' : 'false';
+  };
+  modals.combatSettings.addEventListener('change', saveCombatSettingsFromUI);
+  document.getElementById('btnCloseCombatSettings').addEventListener('click', () => {
+    saveCombatSettingsFromUI();
     modals.combatSettings.classList.add('hidden');
     if (state.screen === 'select') refreshSelectionUI();
   });
 
   document.getElementById('selTime').addEventListener('change', (e) => {
     progression.saveCombatSettings({ timeLimit: Number(e.target.value) || 150 });
+    syncCombatSettingsUI();
   });
   document.getElementById('selItems').addEventListener('change', (e) => {
     progression.saveCombatSettings({ itemsEnabled: e.target.value === 'true' });
+    syncCombatSettingsUI();
   });
 
+  bindPref(document.getElementById('selTeamSize'), 'teamSize');
+  bindPref(document.getElementById('selDifficulty'), 'difficulty');
+  bindPref(document.getElementById('selRounds'), 'rounds');
+  bindPref(document.getElementById('chkRosterOwned'), 'rosterOwned');
+
+  const gfx = document.getElementById('selGraphics');
+  bindPref(gfx, 'graphics');
+  const applyGraphics = () => game.renderer3D.setQuality(gfx.value, isTouchDevice);
+  gfx.addEventListener('change', applyGraphics);
+  applyGraphics();
+  const chosen = STAGES.find((s) => s.id === state.stageId) || STAGES[0];
+  const warm = [chosen, ...STAGES.filter((s) => s !== chosen)];
+  const startWarmup = () => game.renderer3D.warmup(warm, () => state.screen !== 'battle');
+  if (document.readyState === 'complete') startWarmup();
+  else window.addEventListener('load', startWarmup, { once: true });
+
+  // Música y efectos: el botón de la barra y la casilla de Ajustes muestran siempre lo mismo.
+  // Solo el jugador los enciende o apaga; ninguna pantalla ni combate cambia esta elección.
   const musicBtn = document.getElementById('btnToggleMusic');
-  musicBtn.addEventListener('click', () => {
-    const on = audio.toggleMusic();
-    musicBtn.textContent = on ? '🎵' : '🔇';
-    musicBtn.classList.toggle('active', on);
-    if (on && state.screen !== 'battle') audio.stopMusic();
-  });
+  const musicChk = document.getElementById('chkMusicOn');
+  const sfxChk = document.getElementById('chkSfxOn');
+  const syncSoundUI = () => {
+    musicBtn.textContent = audio.musicEnabled ? '🎵' : '🔇';
+    musicBtn.title = audio.musicEnabled ? 'Apagar música' : 'Encender música';
+    musicBtn.classList.toggle('active', audio.musicEnabled);
+    musicChk.checked = audio.musicEnabled;
+    const sfx = document.getElementById('btnToggleSfx');
+    sfx.textContent = audio.sfxEnabled ? '🔊' : '🔈';
+    sfx.title = audio.sfxEnabled ? 'Apagar efectos y narrador' : 'Encender efectos y narrador';
+    sfx.classList.toggle('active', audio.sfxEnabled);
+    sfxChk.checked = audio.sfxEnabled;
+  };
+  const flipMusic = () => {
+    audio.toggleMusic();
+    syncSoundUI();
+  };
+  const flipSfx = () => {
+    audio.toggleSfx();
+    syncSoundUI();
+  };
+  musicBtn.addEventListener('click', flipMusic);
+  musicChk.addEventListener('change', flipMusic);
+  sfxChk.addEventListener('change', flipSfx);
+  syncSoundUI();
 
   const sfxBtn = document.getElementById('btnToggleSfx');
-  sfxBtn.addEventListener('click', () => {
-    const on = audio.toggleSfx();
-    sfxBtn.textContent = on ? '🔊' : '🔈';
-    sfxBtn.classList.toggle('active', on);
-  });
+  sfxBtn.addEventListener('click', flipSfx);
 
   document.getElementById('btnOpenControls').addEventListener('click', openControlsModal);
   document.getElementById('btnGamepadTop').addEventListener('click', openControlsModal);
@@ -2980,6 +3263,10 @@ function bindEvents() {
     if (e.code === 'Escape') {
       if (!modals.controls.classList.contains('hidden')) {
         closeControlsModal();
+        return;
+      }
+      if (state.screen !== 'battle' || !modals.audio.classList.contains('hidden')) {
+        goBackInMenu();
         return;
       }
       togglePauseModal();
@@ -3035,6 +3322,8 @@ function bindEvents() {
 
 function init() {
   window.__rumbleGame = game;
+  initRaidBossLists();
+  initRosterFilter();
   buildHeroShowcase();
   buildRosterGrid();
   buildStageGrid();
@@ -3044,13 +3333,16 @@ function init() {
   refreshDockKeyLabels();
   syncTouchControlsVisibility();
   bindEvents();
+  applyRosterFilter(); // la casilla "solo míos" puede venir marcada de la última vez
+  initAudioMenu();
+  initUiSounds();
 
   // Si abrió un link de invitación (?room=CODE), abrir directamente el modal de Sala Online
   const params = new URLSearchParams(location.search);
   const inviteCode = params.get('room');
   if (inviteCode) {
     modals.welcome.classList.add('hidden');
-    openOnlineModal(inviteCode);
+    openStartGate(() => openOnlineModal(inviteCode));
   } else {
     let seenWelcome = false;
     try {
@@ -3058,13 +3350,26 @@ function init() {
     } catch {
       seenWelcome = false;
     }
-    modals.welcome.classList.toggle('hidden', seenWelcome);
+    openStartGate(() => modals.welcome.classList.toggle('hidden', seenWelcome));
   }
 
   initGamepadMenuNavigation();
 }
 
-// Navegación completa de menús y modales con Joystick / Gamepad (Cruceta o Stick Izquierdo + A/B)
+function goBackInMenu() {
+  const open = Object.entries(modals).filter(([, m]) => m && !m.classList.contains('hidden')).map(([k]) => k);
+  if (open.includes('audio')) modals.audio.classList.add('hidden');
+  else if (open.includes('controls')) closeControlsModal();
+  else if (open.includes('victory') || open.includes('arcadeNext')) return;
+  else if (open.includes('pause')) togglePauseModalFn();
+  else if (open.length > 0) modals[open[0]].classList.add('hidden');
+  else if (state.screen === 'stage') document.getElementById('btnBackToSelect').click();
+  else if (state.screen === 'select') document.getElementById('btnBackToTitle').click();
+  else return;
+  audio.play('uiBack');
+}
+
+// Navegación completa de menús y modales con Teclado y Joystick / Gamepad (Cruceta o Stick Izquierdo + A/B)
 function initGamepadMenuNavigation() {
   let focusedEl = null;
   let lastDir = null;
@@ -3080,6 +3385,7 @@ function initGamepadMenuNavigation() {
   };
 
   const getActiveMenuRoot = () => {
+    if (!modals.audio.classList.contains('hidden')) return modals.audio;
     const openModal = Object.values(modals).find((m) => m && !m.classList.contains('hidden'));
     if (openModal) return openModal;
     if (state.screen === 'battle') return null;
@@ -3145,8 +3451,34 @@ function initGamepadMenuNavigation() {
 
     if (best) {
       setFocused(best);
+      audio.play('uiMove');
     }
   };
+
+  // Teclado: flechas para moverse y Enter para elegir (Escape vuelve atrás)
+  let keyboardNav = false;
+  window.addEventListener('keydown', (e) => {
+    const root = getActiveMenuRoot();
+    if (!root || state.waitingRemap || !document.getElementById('startGate').matches('.hidden, .leaving')) return;
+    const typing = e.target.matches?.('input[type="text"], input[type="search"]');
+    const adjusting = e.target.matches?.('select, input[type="range"]');
+    const dir = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key];
+    if (dir) {
+      if (adjusting || (typing && dir !== 'down')) return;
+      e.preventDefault();
+      if (typing) e.target.blur();
+      keyboardNav = true;
+      moveFocus(dir, getFocusables(root));
+    } else if (e.key === 'Enter' && keyboardNav && focusedEl?.isConnected && !typing) {
+      e.preventDefault();
+      if (focusedEl.matches('select, input')) focusedEl.focus();
+      else focusedEl.click();
+    }
+  });
+  window.addEventListener('pointerdown', () => {
+    keyboardNav = false;
+    clearFocus();
+  });
 
   const step = () => {
     const root = getActiveMenuRoot();
@@ -3160,7 +3492,7 @@ function initGamepadMenuNavigation() {
 
     const gp = game.input.resolvePlayerGamepad(0);
     if (!gp) {
-      clearFocus();
+      if (!keyboardNav) clearFocus();
       requestAnimationFrame(step);
       return;
     }
@@ -3206,19 +3538,7 @@ function initGamepadMenuNavigation() {
     }
 
     if (back && !prevBack) {
-      if (!modals.controls.classList.contains('hidden')) {
-        closeControlsModal();
-      } else if (!modals.welcome.classList.contains('hidden')) {
-        modals.welcome.classList.add('hidden');
-      } else if (!modals.online.classList.contains('hidden')) {
-        modals.online.classList.add('hidden');
-      } else if (!modals.pause.classList.contains('hidden')) {
-        togglePauseModalFn();
-      } else if (state.screen === 'stage') {
-        document.getElementById('btnBackToSelect')?.click();
-      } else if (state.screen === 'select') {
-        document.getElementById('btnBackToTitle')?.click();
-      }
+      goBackInMenu();
     }
 
     prevConfirm = confirm;

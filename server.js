@@ -1,6 +1,9 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
+import crypto from 'node:crypto';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 
@@ -18,7 +21,69 @@ const MIME_TYPES = {
   '.gif': 'image/gif',
   '.webp': 'image/webp',
   '.ico': 'image/x-icon',
+  '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
 };
+
+const brotli = promisify(zlib.brotliCompress);
+const gzip = promisify(zlib.gzip);
+const TEXT_TYPES = new Set(['.html', '.css', '.js', '.json', '.svg']);
+const textCache = new Map(); // ruta -> { stamp, etag, raw, br, gz }
+
+// Versión de todo assets/: cambia solo si cambia algún archivo, y permite guardarlo para siempre en el navegador
+function computeAssetVersion() {
+  const h = crypto.createHash('sha1');
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) walk(full);
+      else h.update(e.name).update(fs.readFileSync(full));
+    }
+  };
+  walk(path.join(__dirname, 'assets'));
+  return h.digest('hex').slice(0, 10);
+}
+const ASSET_VERSION = computeAssetVersion();
+
+// Módulos que usa el juego, para que el navegador los pida todos juntos y no en cadena
+function listModules(entry) {
+  const seen = new Set();
+  const visit = (file) => {
+    if (seen.has(file) || !fs.existsSync(file)) return;
+    seen.add(file);
+    for (const m of fs.readFileSync(file, 'utf8').matchAll(/from\s+['"](\.[^'"]+)['"]/g)) {
+      visit(path.join(path.dirname(file), m[1]));
+    }
+  };
+  visit(path.join(__dirname, entry));
+  return [...seen].map((f) => './' + path.relative(__dirname, f).replace(/\\/g, '/'));
+}
+
+function renderIndex(html) {
+  const preload = [...listModules('src/main.js'), ...listModules('node_modules/three/build/three.module.js')]
+    .map((m) => `<link rel="modulepreload" href="${m}" />`)
+    .join('\n    ');
+  return html.replace(
+    '</head>',
+    `  <meta name="asset-version" content="${ASSET_VERSION}" />\n    ${preload}\n  </head>`
+  );
+}
+
+async function loadText(filePath, stats) {
+  const stamp = `${stats.mtimeMs}-${stats.size}`;
+  const hit = textCache.get(filePath);
+  if (hit && hit.stamp === stamp) return hit;
+  let raw = await fs.promises.readFile(filePath);
+  if (filePath === path.join(__dirname, 'index.html')) raw = Buffer.from(renderIndex(raw.toString('utf8')));
+  const [br, gz] = await Promise.all([
+    brotli(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } }),
+    gzip(raw, { level: 6 }),
+  ]);
+  const entry = { stamp, etag: `"${crypto.createHash('sha1').update(raw).digest('hex').slice(0, 16)}"`, raw, br, gz };
+  // index.html depende de otros archivos: en desarrollo se rearma siempre
+  if (!filePath.endsWith('index.html') || process.env.NODE_ENV === 'production') textCache.set(filePath, entry);
+  return entry;
+}
 
 const rooms = new Map();
 
@@ -113,7 +178,15 @@ function leaveCurrentRoom(ws) {
 }
 
 const server = http.createServer((req, res) => {
-  const cleanUrl = (req.url || '/').split('?')[0];
+  const [rawPath, query = ''] = (req.url || '/').split('?');
+  let cleanUrl;
+  try {
+    cleanUrl = decodeURIComponent(rawPath);
+  } catch {
+    res.writeHead(400);
+    res.end('Bad Request');
+    return;
+  }
 
   if (cleanUrl === '/api/health') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -122,13 +195,15 @@ const server = http.createServer((req, res) => {
   }
 
   const filePath = path.join(__dirname, cleanUrl === '/' ? 'index.html' : cleanUrl);
-  if (!filePath.startsWith(__dirname)) {
+  // Nada fuera del proyecto ni archivos ocultos (.git, .env)
+  const hidden = path.relative(__dirname, filePath).split(path.sep).some((part) => part.startsWith('.'));
+  if (hidden) {
     res.writeHead(403);
     res.end('Forbidden');
     return;
   }
 
-  fs.stat(filePath, (err, stats) => {
+  fs.stat(filePath, async (err, stats) => {
     if (err || !stats.isFile()) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('404 Not Found');
@@ -137,11 +212,52 @@ const server = http.createServer((req, res) => {
 
     const ext = path.extname(filePath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-    res.writeHead(200, {
+    const headers = {
       'Content-Type': contentType,
-      'Cache-Control': 'no-cache',
-    });
-    fs.createReadStream(filePath).pipe(res);
+      // Con versión en la dirección se guarda para siempre; sin ella se pregunta si cambió (304)
+      'Cache-Control': query === `v=${ASSET_VERSION}` ? 'public, max-age=31536000, immutable' : 'no-cache',
+    };
+
+    let text = null;
+    if (TEXT_TYPES.has(ext)) {
+      try {
+        text = await loadText(filePath, stats);
+      } catch {
+        res.writeHead(500);
+        res.end();
+        return;
+      }
+      headers.Vary = 'Accept-Encoding';
+    }
+    headers.ETag = text ? text.etag : `"${stats.size.toString(36)}-${Math.round(stats.mtimeMs).toString(36)}"`;
+    // Un proxy que recomprime puede devolver la etiqueta como débil (W/)
+    const known = String(req.headers['if-none-match'] || '').split(',').map((t) => t.trim().replace(/^W\//, ''));
+    if (known.includes(headers.ETag)) {
+      res.writeHead(304, headers);
+      res.end();
+      return;
+    }
+
+    if (text) {
+      const accept = String(req.headers['accept-encoding'] || '');
+      let body = text.raw;
+      if (/\bbr\b/.test(accept)) {
+        body = text.br;
+        headers['Content-Encoding'] = 'br';
+      } else if (/\bgzip\b/.test(accept)) {
+        body = text.gz;
+        headers['Content-Encoding'] = 'gzip';
+      }
+      headers['Content-Length'] = body.length;
+      res.writeHead(200, headers);
+      res.end(body);
+      return;
+    }
+    headers['Content-Length'] = stats.size;
+    res.writeHead(200, headers);
+    const stream = fs.createReadStream(filePath);
+    stream.on('error', () => res.destroy());
+    stream.pipe(res);
   });
 });
 
@@ -338,6 +454,13 @@ setInterval(() => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`⚡ Poke-BattleArena (HTTP + WebSocket) corriendo en http://localhost:${PORT}`);
+
+  // Deja comprimido lo que pide la primera visita
+  const first = ['index.html', 'styles.css', 'menus.css', 'assets/pmd/manifest.json'];
+  for (const rel of [...first, ...listModules('src/main.js'), ...listModules('node_modules/three/build/three.module.js')]) {
+    const file = path.join(__dirname, rel);
+    fs.promises.stat(file).then((st) => loadText(file, st)).catch(() => {});
+  }
 
   const externalUrl = process.env.RENDER_EXTERNAL_URL;
   if (externalUrl) {

@@ -3,7 +3,8 @@
 // - Multijugador Online en Salas (Host autoritativo + interpolación suave en Clientes Invitados a 60 FPS)
 // - Evoluciones progresivas (44 formas GBA), Alma Fantasmita al caer y resurrección iluminada en el siguiente round.
 
-import { ARENA_WIDTH, ARENA_HEIGHT, CRUMBLE_SEGMENTS, ITEM_TYPES, getStageById } from '../data/stages.js';
+import { StateEncoder, StateTimeline } from '../net/netSync.js';
+import { ARENA_WIDTH, ARENA_HEIGHT, CRUMBLE_SEGMENTS, ITEM_TYPES, getStageById, isFighterImmuneToStage } from '../data/stages.js';
 import {
   getPokemonById,
   POKEMON_LINES,
@@ -17,6 +18,9 @@ import { AIController } from './ai.js';
 import { VFXManager } from './vfx.js';
 import { InputManager } from './input.js';
 import { audio } from './audio.js';
+import { isSpriteReady } from '../render/spriteAnimator.js';
+import { createStageObjects, updateStageObjects, hitStageObjects, packObjects, unpackObjects } from './stageObjects.js';
+import { getFormSpecBySpriteId } from '../data/movesCatalog.js';
 
 export class RumbleGame {
   constructor(webglCanvas, overlayCanvas, callbacks = {}) {
@@ -58,6 +62,8 @@ export class RumbleGame {
     this.remoteDisconnected = new Set();
     this.pendingNetVfx = [];
     this.netTickAccum = 0;
+    this.netEncoder = null;
+    this.netTimeline = null;
     this.guestInputAccum = 0;
     this.lastSentInputSig = '';
 
@@ -65,6 +71,7 @@ export class RumbleGame {
     this.items = [];
     this.platforms = [];
     this.hazardState = {};
+    this.stageObjects = [];
 
     this.hitstopTimer = 0;
     this.timeScale = 1.0;
@@ -89,6 +96,11 @@ export class RumbleGame {
 
     this.lastFrameTs = 0;
     this.rafId = null;
+  }
+
+  // Una forma solo entra en escena cuando su sprite ya se puede dibujar
+  isFormArtReady(fighter, spriteId) {
+    return !spriteId || isSpriteReady(spriteId, fighter.isShiny);
   }
 
   get canControl() {
@@ -137,11 +149,13 @@ export class RumbleGame {
     this.remoteDisconnected.clear();
     this.pendingNetVfx = [];
     this.netTickAccum = 0;
+    this.netEncoder = this.netRole === 'host' ? new StateEncoder() : null;
+    this.netTimeline = this.netRole === 'guest' ? new StateTimeline() : null;
 
     this.vfx.onNetEvent =
       this.netRole === 'host'
         ? (ev) => {
-            if (this.pendingNetVfx.length < 40) this.pendingNetVfx.push(ev);
+            if (this.pendingNetVfx.length < 80) this.pendingNetVfx.push(ev);
           }
         : null;
 
@@ -197,7 +211,6 @@ export class RumbleGame {
       this.initLineupEncounter(lineup, this.stage, this.difficulty);
     }
 
-    audio.startBattleMusic();
     if (!this.running) {
       this.running = true;
       this.lastFrameTs = performance.now();
@@ -319,6 +332,7 @@ export class RumbleGame {
     this.faintedLastRoundSlots.clear();
 
     this.renderer3D.buildStage(stage);
+    audio.startAmbience(stage.id);
 
     this.fighters = [];
     this.slotControls = [];
@@ -351,8 +365,6 @@ export class RumbleGame {
         }
       );
       fighter.isCpuTag = entry.control === 'cpu';
-      fighter.netTargetX = spawn.x;
-      fighter.netTargetY = spawn.y;
 
       this.fighters.push(fighter);
       this.slotControls.push({
@@ -363,10 +375,7 @@ export class RumbleGame {
     });
 
     this.teamSize = Math.max(teamCounts[0], teamCounts[1], 1);
-    if (this.vfx.preloadHdSprites) {
-      this.vfx.preloadHdSprites(this.fighters);
-    if (audio.preloadCries) audio.preloadCries(this.fighters);
-    }
+    audio.startBattleMusic({ boss: this.fighters.some((f) => f.isBoss) });
     this.beginRound();
   }
 
@@ -397,8 +406,15 @@ export class RumbleGame {
       windActive: false,
       windDir: 1,
       rocks: null,
-      riftPhase: 'idle',
+      rift: null,
+      beltDir: 1,
+      beltTimer: 9,
+      cycle: 0,
+      tide: null,
+      tideLevel: 0,
     };
+    this.stageObjects = this.combatSettings?.stageHazards !== false ? createStageObjects(this.stage) : [];
+    this.hintPending = this.roundNumber === 1 && this.stageObjects.length > 0;
     this.crumbleMask = new Array(CRUMBLE_SEGMENTS).fill(false);
     this.crumbleWarn = new Array(CRUMBLE_SEGMENTS).fill(false);
     this.crumbleAnnounced = false;
@@ -419,26 +435,37 @@ export class RumbleGame {
       if (shouldRevive) anyReviving = true;
 
       f.resetForRound(spawn, facing, shouldRevive);
-      f.netTargetX = spawn.x;
-      f.netTargetY = spawn.y;
       if (shouldRevive && this.netRole !== 'guest') {
         this.vfx.spawnSoulReturn(f, 0.92);
       }
     });
     this.vfx.preloadHdSprites(this.fighters);
     if (audio.preloadCries) audio.preloadCries(this.fighters);
+    if (audio.preloadAnnouncer) audio.preloadAnnouncer();
 
     if (this.roundNumber === 1 && this.fighters.length > 0) {
       this.introQueue = this.fighters.map((f) => f.slot);
       this.introIndex = 0;
+      this.introWait = 0;
       this.phase = 'intro';
       this.statusNotice = '';
+      const hasLegendaryBoss = this.fighters.some((f) => f.isBoss || f.data?.isLegendary);
+      if (audio.playAnnouncer) {
+        audio.playAnnouncer(hasLegendaryBoss ? 'intro_boss' : 'intro_contenders');
+      }
       this.startIntroForSlot(this.introQueue[0]);
     } else {
       this.introSlot = -1;
       this.phase = 'countdown';
-      this.phaseTimer = anyReviving ? 1.55 : 1.2;
+      this.phaseTimer = 1.6;
       this.statusNotice = `RONDA ${this.roundNumber} • ¡LISTOS!`;
+      if (audio.playAnnouncer) {
+        const isFinalRound =
+          this.roundNumber >= 2 &&
+          (this.wins[0] >= this.roundsToWin - 1 || this.wins[1] >= this.roundsToWin - 1);
+        if (isFinalRound && this.wins[0] === this.wins[1]) audio.playAnnouncer('round_final');
+        else if (this.roundNumber === 2) audio.playAnnouncer('round_2');
+      }
     }
 
     if (this.callbacks.onRoundStart) {
@@ -448,7 +475,7 @@ export class RumbleGame {
 
   startIntroForSlot(slot, fromNet = false) {
     this.introSlot = slot;
-    this.phaseTimer = 0.92;
+    this.phaseTimer = this.fighters.length > 2 ? 0.92 : 1.2;
     const f = this.fighters[slot];
     if (!f) return;
     f.vy = -215;
@@ -482,6 +509,7 @@ export class RumbleGame {
       this.rafId = null;
     }
     audio.stopMusic();
+    audio.stopAmbience();
   }
 
   triggerHitstop(duration = 0.02) {
@@ -731,11 +759,6 @@ export class RumbleGame {
       }
     }
 
-    if (this.netRole === 'host' && this.callbacks.onNetHostTick && this.pendingNetVfx.length > 0) {
-      this.netTickAccum = 0;
-      this.callbacks.onNetHostTick(this.buildNetStatePacket());
-    }
-
     if (cs.timer <= 0) {
       this.activeCutscene = null;
       if (this.netRole !== 'guest' && this.phase === 'fight') {
@@ -914,6 +937,7 @@ export class RumbleGame {
   buildNetStatePacket() {
     const ev = this.pendingNetVfx.splice(0, this.pendingNetVfx.length);
     return {
+      et: Math.round(this.elapsedTime * 1000) / 1000,
       ph: this.phase,
       is: this.introSlot ?? -1,
       rn: this.roundNumber,
@@ -922,6 +946,9 @@ export class RumbleGame {
       sn: this.statusNotice,
       cm: this.crumbleMask.map((v) => (v ? 1 : 0)),
       cw: this.crumbleWarn.map((v) => (v ? 1 : 0)),
+      bm: this.bloodmoonActive ? 1 : 0,
+      hz: this.packHazards(),
+      ob: packObjects(this.stageObjects),
       f: this.fighters.map((f) => ({
         x: Math.round(f.x * 10) / 10,
         y: Math.round(f.y * 10) / 10,
@@ -957,6 +984,7 @@ export class RumbleGame {
         mhp: f.maxHp,
         evc: Math.round(f.battleEvoCharge || 0),
         ibe: f.inBattleEvolved ? 1 : 0,
+        fly: f.isFlying ? 1 : 0,
         vs: Math.round((f.visualScaleMult || 1) * 100) / 100,
         pz: Math.round((f.paralyzeTimer || 0) * 100) / 100,
         pzs: f.paralyzeStyle || '',
@@ -982,6 +1010,34 @@ export class RumbleGame {
     };
   }
 
+  packHazards() {
+    const h = this.hazardState;
+    const pt = (o) => ({ x: Math.round(o.x), y: Math.round(o.y || 0), phase: o.phase });
+    return {
+      geysers: h.geysers?.map(pt) || null,
+      rocks: h.rocks?.map(pt) || null,
+      teslaPhase: h.teslaPhase,
+      windActive: h.windActive,
+      windDir: h.windDir,
+      beltDir: h.beltDir,
+      tideLevel: Math.round(h.tideLevel),
+      rift: h.rift ? { ...pt(h.rift), k: Math.round(h.rift.k * 100) / 100 } : null,
+    };
+  }
+
+  // Estado recién llegado del anfitrión: se guarda y se muestra cuando le toca
+  receiveNetState(pkt) {
+    if (this.netTimeline) this.netTimeline.push(pkt, performance.now());
+  }
+
+  // 30 envíos por segundo constantes, también durante cinemáticas y pausas de impacto
+  sendNetState(rawDt) {
+    this.netTickAccum += rawDt;
+    if (this.netTickAccum < 0.032 || !this.callbacks.onNetHostTick) return;
+    this.netTickAccum = Math.min(0.016, this.netTickAccum - 0.032);
+    this.callbacks.onNetHostTick(this.netEncoder.encode(this.buildNetStatePacket(), performance.now()));
+  }
+
   applyNetStatePacket(pkt) {
     if (!pkt || this.netRole !== 'guest') return;
     const prevPhase = this.phase;
@@ -992,11 +1048,32 @@ export class RumbleGame {
     this.statusNotice = pkt.sn || '';
     if (Array.isArray(pkt.cm)) this.crumbleMask = pkt.cm.map(Boolean);
     if (Array.isArray(pkt.cw)) this.crumbleWarn = pkt.cw.map(Boolean);
+    if (Boolean(pkt.bm) !== this.bloodmoonActive) {
+      this.bloodmoonActive = Boolean(pkt.bm);
+      this.renderer3D.setBloodmoonMode(this.bloodmoonActive);
+    }
+    if (pkt.hz) Object.assign(this.hazardState, pkt.hz);
+    if (Array.isArray(pkt.ob)) {
+      // El anfitrión decide si hay objetos (puede tener los peligros apagados)
+      if (pkt.ob.length !== this.stageObjects.length) {
+        this.stageObjects = pkt.ob.length ? createStageObjects(this.stage) : [];
+      }
+      unpackObjects(this.stageObjects, pkt.ob);
+    }
 
+    if (prevPhase === 'intro' && this.phase === 'countdown') {
+      audio.playAnnouncer(this.roundsToWin <= 1 ? 'round_final' : 'round_1', { queue: true });
+    } else if (prevPhase === 'roundEnd' && this.phase === 'countdown') {
+      if (this.roundNumber === 2) audio.playAnnouncer('round_2');
+      else if (this.wins[0] === this.wins[1]) audio.playAnnouncer('round_final');
+    }
     if (prevPhase !== 'fight' && this.phase === 'fight') {
-      // Fight start (sin SFX no provocado por ataque/estadio)
+      if (audio.playAnnouncer) audio.playAnnouncer('fight');
     } else if (prevPhase === 'fight' && (this.phase === 'roundEnd' || this.phase === 'matchEnd')) {
-      // Round end
+      if (audio.playAnnouncer) {
+        audio.play('koImpact');
+        audio.playAnnouncer(this.phase === 'matchEnd' ? 'ko_finish' : 'ko');
+      }
     }
     if (this.phase === 'intro' && pkt.is !== undefined && pkt.is !== this.introSlot && pkt.is >= 0) {
       this.startIntroForSlot(pkt.is, true);
@@ -1008,12 +1085,6 @@ export class RumbleGame {
       pkt.f.forEach((sf, idx) => {
         const f = this.fighters[idx];
         if (!f) return;
-        if (Math.hypot(sf.x - f.x, sf.y - f.y) > 180) {
-          f.x = sf.x;
-          f.y = sf.y;
-        }
-        f.netTargetX = sf.x;
-        f.netTargetY = sf.y;
         f.vx = sf.vx;
         f.vy = sf.vy;
         f.facing = sf.fc;
@@ -1054,6 +1125,7 @@ export class RumbleGame {
           f.inBattleEvolved = Boolean(sf.ibe);
           if (f.inBattleEvolved) f.canBattleEvolve = false;
         }
+        if (sf.fly !== undefined) f.isFlying = Boolean(sf.fly);
         f.activeSpriteId = sf.as || f.data.id;
         if (sf.vs) f.visualScaleMult = sf.vs;
         f.paralyzeTimer = sf.pz || 0;
@@ -1089,7 +1161,9 @@ export class RumbleGame {
 
     if (Array.isArray(pkt.ev)) {
       for (const ev of pkt.ev) {
-        if (ev.t === 'slash') {
+        if (ev.t === 'sfx') {
+          audio.play(ev.n);
+        } else if (ev.t === 'slash') {
           this.vfx.spawnSlash(ev.x, ev.y, ev.dir, ev.r, ev.col, ev.tilt, true);
         } else if (ev.t === 'beam') {
           this.vfx.spawnBeam(ev.x1, ev.y1, ev.x2, ev.y2, ev.w, ev.col, '#ffffff', ev.d, true);
@@ -1110,7 +1184,9 @@ export class RumbleGame {
         } else if (ev.t === 'csUlt' && this.fighters[ev.a] && this.fighters[ev.d]) {
           this.triggerUltHitCutscene(this.fighters[ev.a], this.fighters[ev.d], null, true);
         } else if (ev.t === 'csTrans' && this.fighters[ev.slot]) {
-          this.triggerTransformationCutscene(this.fighters[ev.slot], ev.k || 'mega', null, true);
+          const tf = this.fighters[ev.slot];
+          tf.transformSpec = getFormSpecBySpriteId(tf.activeSpriteId);
+          this.triggerTransformationCutscene(tf, ev.k || 'mega', tf.transformSpec, true);
         } else if (ev.t === 'csEvo' && this.fighters[ev.slot]) {
           const ef = this.fighters[ev.slot];
           const prevName = ef.name;
@@ -1142,6 +1218,7 @@ export class RumbleGame {
         this.updateGuest(rawDt);
       } else {
         this.update(rawDt);
+        if (this.netRole === 'host' && this.running) this.sendNetState(rawDt);
       }
     }
     this.render(this.paused ? 0 : rawDt);
@@ -1151,8 +1228,11 @@ export class RumbleGame {
   }
 
   updateGuest(rawDt) {
+    const line = this.netTimeline;
+    for (const state of line.advance(performance.now())) this.applyNetStatePacket(state);
     if (this.tickActiveCutscene(rawDt)) return;
-    this.elapsedTime += rawDt;
+    // Mismo reloj que el anfitrión: las plataformas móviles quedan justo debajo de los pies
+    this.elapsedTime = line.blendNumber((s) => s.et) ?? this.elapsedTime + rawDt;
     this.updatePlatforms();
 
     // Enviar controles locales al Host a baja latencia
@@ -1197,21 +1277,25 @@ export class RumbleGame {
     }
 
     // Interpolación visual suave a 60 FPS
-    for (const f of this.fighters) {
-      if (f.netTargetX !== undefined) {
-        f.x += (f.netTargetX - f.x) * Math.min(1, rawDt * 20);
-        f.y += (f.netTargetY - f.y) * Math.min(1, rawDt * 20);
+    const follow = (target, pick) => {
+      const pos = line.blend(pick);
+      if (pos) {
+        target.x = pos.x;
+        target.y = pos.y;
       }
+    };
+    this.fighters.forEach((f, i) => follow(f, (s) => s.f[i]));
+    this.stageObjects.forEach((o, i) => follow(o, (s) => s.ob[i] && { x: s.ob[i][0], y: s.ob[i][1] }));
+    const sameShots =line.queue[0]?.pr?.length === this.projectiles.length;
+    if (sameShots) this.projectiles.forEach((p, i) => follow(p, (s) => s.pr[i]));
+    else for (const p of this.projectiles) p.x += (p.vx || 0) * rawDt * 0.78;
+    for (const f of this.fighters) {
       f.actionAnimTime += rawDt;
       if (f.displayHp > f.hp) {
         f.displayHp = Math.max(f.hp, f.displayHp - rawDt * 420);
       } else {
         f.displayHp = f.hp;
       }
-    }
-
-    for (const pr of this.projectiles) {
-      pr.x += (pr.vx || 0) * rawDt * 0.5;
     }
 
     this.syncBattleMusicIntensity();
@@ -1258,7 +1342,10 @@ export class RumbleGame {
     this.updatePlatforms();
 
     if (this.phase === 'intro') {
-      this.phaseTimer -= rawDt;
+      // Con conexión lenta, la presentación espera a los sprites (6 s como máximo)
+      const artReady = this.fighters.every((f) => this.isFormArtReady(f, f.activeSpriteId || f.data.id));
+      if (artReady || this.introWait > 6) this.phaseTimer -= rawDt;
+      else this.introWait += rawDt;
       if (this.phaseTimer <= 0) {
         this.introIndex++;
         if (this.introIndex < this.introQueue.length) {
@@ -1266,8 +1353,12 @@ export class RumbleGame {
         } else {
           this.introSlot = -1;
           this.phase = 'countdown';
-          this.phaseTimer = 1.15;
+          // Si el narrador sigue presentando, la cuenta espera a que termine
+          this.phaseTimer = 1.6 + Math.min(2, audio.announcerRemaining());
           this.statusNotice = `RONDA ${this.roundNumber} • ¡LISTOS!`;
+          if (audio.playAnnouncer) {
+            audio.playAnnouncer(this.roundsToWin <= 1 ? 'round_final' : 'round_1', { queue: true });
+          }
         }
       }
     } else if (this.phase === 'countdown') {
@@ -1276,11 +1367,20 @@ export class RumbleGame {
         this.phase = 'fight';
         this.statusNotice = '¡PELEA!';
         this.noticeFade = 0.55;
+        if (audio.playAnnouncer) {
+          audio.playAnnouncer('fight');
+        }
       }
     } else if (this.phase === 'fight') {
       if (this.noticeFade > 0) {
         this.noticeFade = Math.max(0, this.noticeFade - rawDt);
-        if (this.noticeFade <= 0) this.statusNotice = '';
+        if (this.noticeFade <= 0) {
+          this.statusNotice = '';
+          if (this.hintPending) {
+            this.hintPending = false;
+            this.announce(this.stage.objectHint, 2);
+          }
+        }
       }
 
       this.roundFightElapsed = (this.roundFightElapsed || 0) + rawDt;
@@ -1297,6 +1397,7 @@ export class RumbleGame {
 
       if (this.combatSettings?.stageHazards !== false) {
         this.updateHazards(dt);
+        updateStageObjects(this, dt);
       }
       this.updateItems(dt);
     } else if (this.phase === 'roundEnd') {
@@ -1340,14 +1441,6 @@ export class RumbleGame {
     }
 
     this.vfx.update(dt);
-
-    if (this.netRole === 'host' && this.callbacks.onNetHostTick) {
-      this.netTickAccum += rawDt;
-      if (this.netTickAccum >= 0.034 || this.pendingNetVfx.length > 0) {
-        this.netTickAccum = 0;
-        this.callbacks.onNetHostTick(this.buildNetStatePacket());
-      }
-    }
 
     if (this.callbacks.onHudUpdate) {
       this.callbacks.onHudUpdate(this.getHudSnapshot());
@@ -1434,8 +1527,26 @@ export class RumbleGame {
 
     this.hazardState.timer -= dt;
 
-    if (type === 'geysers') {
-      if (!this.hazardState.geysers && this.hazardState.timer <= 0) {
+    if (this.stage.conveyorSpeed) {
+      const hs = this.hazardState;
+      hs.beltTimer -= dt;
+      if (hs.beltTimer <= 0) {
+        hs.beltTimer = 8 + Math.random() * 4;
+        hs.beltDir = -hs.beltDir;
+        this.stageSfx('uiConfirm');
+        this.vfx.spawnText(640, 560, hs.beltDir > 0 ? '▶▶ CINTA' : '◀◀ CINTA', '#facc15', 1.1);
+      }
+    }
+
+    if (type === 'geysers' && this.hazardState.tide) {
+      this.updateLavaTide(dt);
+    } else if (type === 'geysers') {
+      if (!this.hazardState.geysers && this.hazardState.timer <= 0 && this.hazardState.cycle++ % 3 === 1) {
+        this.hazardState.tide = { t: 0, warned: true };
+        this.announce('🌋 ¡SUBE LA LAVA! ¡A LAS PLATAFORMAS!', 2.4);
+        this.stageSfx('stageAlarm');
+        this.vfx.addShake(6, 0.5);
+      } else if (!this.hazardState.geysers && this.hazardState.timer <= 0) {
         this.hazardState.geysers = [
           { x: 350 + Math.random() * 190, phase: 'warn' },
           { x: 740 + Math.random() * 190, phase: 'warn' },
@@ -1447,14 +1558,14 @@ export class RumbleGame {
         if (currentPhase === 'warn' && this.hazardState.subTimer <= 0) {
           this.hazardState.geysers.forEach((g) => (g.phase = 'active'));
           this.hazardState.subTimer = 1.05;
-          audio.play('fire');
+          this.stageSfx('fire');
           this.vfx.addShake(8, 0.2);
         } else if (currentPhase === 'active') {
           for (const g of this.hazardState.geysers) {
             for (const f of this.fighters) {
               if (!f.isFainted && Math.abs(f.x - g.x) < 46 && f.y > this.stage.groundY - 270) {
                 f.vy = -620;
-                f.takeEnvironmentalDamage(50, '¡GÉISER!', '#f97316', this);
+                f.takeEnvironmentalDamage(80, '¡GÉISER!', '#f97316', this);
               }
             }
           }
@@ -1470,6 +1581,8 @@ export class RumbleGame {
           { x: 260 + Math.random() * 300, y: -120, vy: 520, phase: 'warn' },
           { x: 720 + Math.random() * 300, y: -180, vy: 520, phase: 'warn' },
         ];
+        const prey = this.pickHazardTarget();
+        if (prey) this.hazardState.rocks.push({ x: prey.x, y: -300, vy: 600, phase: 'warn' });
         this.hazardState.subTimer = 1.05;
       } else if (this.hazardState.rocks) {
         this.hazardState.subTimer -= dt;
@@ -1484,12 +1597,12 @@ export class RumbleGame {
             for (const f of this.fighters) {
               if (!f.isFainted && Math.hypot(f.x - rk.x, f.centerY - rk.y) < 48) {
                 f.vy = -380;
-                f.takeEnvironmentalDamage(48, '¡ROCA!', '#f59e0b', this);
+                f.takeEnvironmentalDamage(75, '¡ROCA!', '#f59e0b', this);
               }
             }
           }
           if (allDone) {
-            audio.play('wallBounce');
+            this.stageSfx('rockCrash');
             this.vfx.addShake(6, 0.14);
             this.hazardState.rocks = null;
             this.hazardState.timer = 5.4;
@@ -1503,7 +1616,7 @@ export class RumbleGame {
       } else if (this.hazardState.teslaPhase === 'warn' && this.hazardState.timer <= 0) {
         this.hazardState.teslaPhase = 'active';
         this.hazardState.timer = 1.1;
-        audio.play('electric');
+        this.stageSfx('electric');
         this.vfx.spawnBeam(180, 445, 440, 445, 24, '#fde047', '#ffffff', 1.05);
         this.vfx.spawnBeam(840, 445, 1100, 445, 24, '#fde047', '#ffffff', 1.05);
       } else if (this.hazardState.teslaPhase === 'active') {
@@ -1513,7 +1626,7 @@ export class RumbleGame {
           const inRightArc = f.x >= 840 && f.x <= 1105 && Math.abs(f.centerY - 445) < 44;
           if (inLeftArc || inRightArc) {
             f.vy = -400;
-            f.takeEnvironmentalDamage(44, '¡TESLA!', '#facc15', this);
+            f.takeEnvironmentalDamage(70, '¡TESLA!', '#facc15', this);
           }
         }
         if (this.hazardState.timer <= 0) {
@@ -1526,26 +1639,91 @@ export class RumbleGame {
         this.hazardState.windActive = true;
         this.hazardState.windDir = Math.random() < 0.5 ? -1 : 1;
         this.hazardState.timer = 3.2;
-        this.vfx.spawnText(640, 220, '🌪️ ¡VENDAVAL!', '#6ee7b7', 0.95);
+        this.stageSfx('gust');
+        this.vfx.spawnText(640, 260, this.hazardState.windDir > 0 ? '🌪️ ¡VENDAVAL! ▶▶' : '◀◀ ¡VENDAVAL! 🌪️', '#6ee7b7', 1.1);
       } else if (this.hazardState.windActive && this.hazardState.timer <= 0) {
         this.hazardState.windActive = false;
         this.hazardState.timer = 7.0;
       }
     } else if (type === 'rift') {
-      if (this.hazardState.timer <= 0) {
-        this.hazardState.timer = 6.2;
-        const rx = 320 + Math.random() * 640;
-        const ry = 420;
-        audio.play('psychic');
+      const hs = this.hazardState;
+      if (!hs.rift && hs.timer <= 0) {
+        // Se abre sobre un luchador y avisa 1,3 s antes de estallar
+        const prey = this.pickHazardTarget();
+        hs.rift = {
+          x: Math.max(200, Math.min(1080, prey ? prey.x : 640)),
+          y: Math.max(200, Math.min(540, prey ? prey.centerY : 420)),
+          k: 0,
+        };
+        this.stageSfx('ghost');
+      } else if (hs.rift && (hs.rift.k += dt / 1.3) >= 1) {
+        const { x: rx, y: ry } = hs.rift;
+        hs.rift = null;
+        hs.timer = 5.2;
+        this.stageSfx('gravityBlast');
+        this.vfx.addShake(7, 0.18);
         this.vfx.spawnShockwave(rx, ry, 145, '#d946ef', 6, 0.35);
         for (const f of this.fighters) {
           if (!f.isFainted && Math.hypot(f.x - rx, f.centerY - ry) < 135) {
             f.vy = -340;
-            f.takeEnvironmentalDamage(40, '¡GRIETA!', '#e879f9', this);
+            f.takeEnvironmentalDamage(75, '¡GRIETA!', '#e879f9', this);
           }
         }
       }
     }
+  }
+
+  pickHazardTarget() {
+    const alive = this.fighters.filter((f) => !f.isFainted && f.hp > 0);
+    return alive[Math.floor(Math.random() * alive.length)];
+  }
+
+  // Marea de lava: 2,4 s de aviso, sube, se mantiene y baja
+  updateLavaTide(dt) {
+    const hs = this.hazardState;
+    const t = (hs.tide.t += dt);
+    const HIGH = 48;
+    if (t < 2.4) hs.tideLevel = 3;
+    else if (t < 3) hs.tideLevel = 3 + ((t - 2.4) / 0.6) * (HIGH - 3);
+    else if (t < 5.6) hs.tideLevel = HIGH;
+    else hs.tideLevel = Math.max(0, HIGH * (1 - (t - 5.6) / 0.7));
+    if (t >= 2.4 && !hs.tide.roared) {
+      hs.tide.roared = true;
+      this.stageSfx('lavaRise');
+      this.vfx.addShake(10, 0.5);
+    }
+    if (hs.tideLevel > 14) {
+      for (const f of this.fighters) {
+        if (f.isFainted || f.y < this.stage.groundY - hs.tideLevel + 6) continue;
+        if (f.invulnTimer <= 0 && !isFighterImmuneToStage(f, this.stage)) {
+          f.vy = -720;
+          f.onGround = false;
+          f.jumpsLeft = Math.max(f.jumpsLeft, 1);
+          f.burnTimer = Math.max(f.burnTimer || 0, 1.5);
+        }
+        f.takeEnvironmentalDamage(70, '¡LAVA!', '#f97316', this);
+      }
+    }
+    if (t >= 6.3) {
+      hs.tide = null;
+      hs.tideLevel = 0;
+      hs.timer = 5.5;
+    }
+  }
+
+  // Sonido del escenario: también lo escuchan los invitados online
+  stageSfx(name) {
+    audio.play(name);
+    if (this.netRole === 'host' && this.pendingNetVfx.length < 80) this.pendingNetVfx.push({ t: 'sfx', n: name });
+  }
+
+  hitStageObjects(attacker, hit) {
+    return hitStageObjects(this, attacker, hit);
+  }
+
+  announce(text, seconds) {
+    this.statusNotice = text;
+    this.noticeFade = seconds;
   }
 
   updateItems(dt) {
@@ -1669,6 +1847,7 @@ export class RumbleGame {
         }
       }
     }
+    if (this.hitStageObjects(attacker, hitbox)) hitAny = true;
     return hitAny;
   }
 
@@ -1705,6 +1884,7 @@ export class RumbleGame {
       ultPayload: proj.ultPayload || null,
       waveSign: proj.waveSign || 0,
       explodeRadius: proj.explodeRadius || 0,
+      ignoreObjects: Boolean(proj.ignoreObjects),
       maxDistance: proj.maxDistance ?? (proj.isUltimateShot ? 1250 : 560),
       distanceTraveled: 0,
       trail: [],
@@ -1796,6 +1976,17 @@ export class RumbleGame {
       }
       if (clashed) continue;
 
+      if (
+        !p.ignoreObjects &&
+        this.stageObjects.length &&
+        this.hitStageObjects(p.owner, { x: p.x, y: p.y, radius: p.radius, damage: p.damage, dir: Math.sign(p.vx) }) &&
+        !p.isUltimateShot
+      ) {
+        if (p.explodeRadius) this.detonateProjectile(p);
+        this.projectiles.splice(i, 1);
+        continue;
+      }
+
       const enemies = this.getEnemiesOf(p.owner);
       let hitTarget = null;
       for (const enemy of enemies) {
@@ -1885,8 +2076,9 @@ export class RumbleGame {
     if (t0Ratio > t1Ratio) winnerTeam = 0;
     else if (t1Ratio > t0Ratio) winnerTeam = 1;
 
-    this.slowMoTimer = 0.65;
-    this.vfx.addShake(14, 0.32);
+    this.slowMoTimer = 0.9;
+    this.vfx.addShake(16, 0.4);
+    if (!byTimeout) audio.play('koImpact');
 
     this.faintedLastRoundSlots.clear();
     this.fighters.forEach((f, idx) => {
@@ -1919,7 +2111,15 @@ export class RumbleGame {
       this.statusNotice = `${prefix} GANA ${champ.name.toUpperCase()}`;
     }
 
-    if (this.wins[0] >= this.roundsToWin || this.wins[1] >= this.roundsToWin) {
+    const isMatchClosing = this.wins[0] >= this.roundsToWin || this.wins[1] >= this.roundsToWin;
+    if (audio.playAnnouncer) {
+      if (winnerTeam === -1) audio.playAnnouncer('draw');
+      else if (byTimeout) audio.playAnnouncer('time_up');
+      else if (isMatchClosing) audio.playAnnouncer('ko_finish');
+      else audio.playAnnouncer('ko');
+    }
+
+    if (isMatchClosing) {
       const matchWinnerTeam = this.wins[0] >= this.roundsToWin ? 0 : 1;
       this.phase = 'matchEnd';
 
@@ -1987,6 +2187,7 @@ export class RumbleGame {
             winnerTeam: matchWinnerTeam,
             teamSize: this.teamSize,
             mvpPokeId: mvp.data.id,
+            mvpSlot: mvp.slot,
             mvpName: mvp.name,
             mvpShiny: mvp.isShiny,
             mvpLabel: mvp.tagLabel,
@@ -1997,10 +2198,10 @@ export class RumbleGame {
         if (this.callbacks.onMatchEnd) {
           this.callbacks.onMatchEnd(payload);
         }
-      }, 2050);
+      }, 2700);
     } else {
       this.phase = 'roundEnd';
-      this.phaseTimer = 2.4;
+      this.phaseTimer = 2.6;
     }
   }
 
@@ -2039,6 +2240,9 @@ export class RumbleGame {
       canBattleEvolve: Boolean(f.canBattleEvolve && !f.inBattleEvolved && !f.isFainted),
       inBattleEvolved: Boolean(f.inBattleEvolved),
       battleEvoCharge: Math.round(f.battleEvoCharge || 0),
+      canFlyNow: Boolean(f.canFlyNow),
+      isFlying: Boolean(f.isFlying),
+      visualFilter: f.getVisualFilter ? f.getVisualFilter() : 'none',
       isDelta: Boolean(f.data.isDelta),
       combo: f.comboHitsDisplay,
     };

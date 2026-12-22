@@ -6,6 +6,8 @@
 
 import * as THREE from 'three';
 import { to3DX, to3DY } from '../render/threeArena.js';
+import { MEGA_FORMS_BY_ID, PRIMAL_FORMS_BY_ID, GIGAMAX_FORMS_BY_ID } from '../data/movesCatalog.js';
+import { preloadSprites } from '../render/spriteAnimator.js';
 
 function hexToRgba(hex, alpha = 1) {
   const clean = String(hex || '#38bdf8').replace('#', '');
@@ -49,7 +51,7 @@ export class VFXManager {
       ? `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${isShiny ? 'shiny/' : ''}${dexNum}.png`
       : `./assets/pokemon/${poke.id}_3d.png`;
     img.onerror = () => {
-      if (!img.dataset.fallbackTried) {
+      if (!overrideApiId && !img.dataset.fallbackTried) {
         img.dataset.fallbackTried = '1';
         const baseDex = Number(String(poke.dex || '').replace(/\D/g, '')) || 0;
         img.src = baseDex
@@ -65,9 +67,122 @@ export class VFXManager {
   preloadHdSprites(fighters = []) {
     for (const f of fighters) {
       if (f && f.data) {
-        this.getHdSprite(f.data, Boolean(f.isShiny));
+        const sh = Boolean(f.isShiny);
+        this.getHdSprite(f.data, sh);
+        const fid = f.data.id;
+        const mSpec = MEGA_FORMS_BY_ID[fid] || PRIMAL_FORMS_BY_ID[fid];
+        const gSpec = GIGAMAX_FORMS_BY_ID[fid];
+        if (mSpec?.pokeApiId) this.getHdSprite(f.data, sh, mSpec.pokeApiId);
+        if (gSpec?.pokeApiId) this.getHdSprite(f.data, sh, gSpec.pokeApiId);
+        preloadSprites([fid, mSpec?.spriteId, gSpec?.spriteId, f.data.nextEvoId], sh);
       }
     }
+  }
+
+  // Franja diagonal con el luchador en primer plano, siempre con el sprite de su forma ACTUAL
+  drawUltimateCutIn(ctx, width, height, f, node, dir, prog, nowT) {
+    const T = 0.3;
+    if (prog >= T || !node?.animator) return;
+    const frame = node.animator.getFrameRect('shoot', nowT * 0.9) || node.animator.getFrameRect('idle', nowT);
+    if (!frame) return;
+    const p = prog / T;
+    const enter = 1 - Math.pow(1 - Math.min(1, p / 0.28), 3);
+    const exit = p > 0.78 ? (p - 0.78) / 0.22 : 0;
+    const col = f.data?.color || '#fde047';
+    const bandH = 190 * enter * (1 - exit);
+    if (bandH < 2) return;
+    const cy = height * 0.5;
+    const skew = 34 * dir;
+
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = `rgba(2, 4, 12, ${0.5 * enter * (1 - exit)})`;
+    ctx.fillRect(0, 0, width, height);
+    ctx.beginPath();
+    ctx.moveTo(0, cy - bandH / 2 + skew);
+    ctx.lineTo(width, cy - bandH / 2 - skew);
+    ctx.lineTo(width, cy + bandH / 2 - skew);
+    ctx.lineTo(0, cy + bandH / 2 + skew);
+    ctx.closePath();
+    ctx.save();
+    ctx.clip();
+    const g = ctx.createLinearGradient(dir > 0 ? 0 : width, 0, dir > 0 ? width : 0, 0);
+    g.addColorStop(0, col);
+    g.addColorStop(0.55, '#0b1226');
+    g.addColorStop(1, '#050811');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, width, height);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+    for (let i = 0; i < 26; i++) {
+      const ly = cy - 120 + ((i * 61) % 240);
+      const lx = width - ((nowT * (1500 + (i % 5) * 320) + i * 173) % (width + 320));
+      const x = dir > 0 ? lx : width - lx;
+      ctx.lineWidth = 1 + (i % 3);
+      ctx.beginPath();
+      ctx.moveTo(x, ly);
+      ctx.lineTo(x + 170 * dir, ly - skew * 0.28);
+      ctx.stroke();
+    }
+    const size = 700;
+    const px = width * (dir > 0 ? 0.3 : 0.7) - dir * (1 - enter) * 420 + dir * p * 26;
+    ctx.translate(px, cy + 26);
+    ctx.scale(dir, 1);
+    ctx.imageSmoothingEnabled = false;
+    const filter = f.getVisualFilter ? f.getVisualFilter() : 'none';
+    if (filter && filter !== 'none') ctx.filter = filter;
+    ctx.drawImage(frame.image, frame.sx, frame.sy, frame.sw, frame.sh, -size / 2, -size * 0.71, size, size);
+    ctx.restore();
+    ctx.strokeStyle = '#fef9c3';
+    ctx.lineWidth = 4;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(0, cy + (side * bandH) / 2 + skew);
+      ctx.lineTo(width, cy + (side * bandH) / 2 - skew);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  drawFormCutInBadge(ctx, f, node, cx, cy, radius = 26, preferredAction = 'attack1', nowT = 0) {
+    if (!f || !node || !node.animator) return;
+    const frame =
+      node.animator.getFrameRect(preferredAction, nowT * 1.8) ||
+      node.animator.getFrameRect('idle', nowT * 1.4);
+    if (!frame) return;
+    const vFilter = f.getVisualFilter ? f.getVisualFilter() : f.altSkinMeta?.filter || 'none';
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(8, 15, 34, 0.96)';
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = f.data?.color || '#fde047';
+    ctx.stroke();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius - 2, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.imageSmoothingEnabled = false;
+    if (vFilter && vFilter !== 'none') {
+      ctx.filter = vFilter;
+    }
+    const drawS = radius * 2.55;
+    ctx.drawImage(
+      frame.image,
+      frame.sx,
+      frame.sy,
+      frame.sw,
+      frame.sh,
+      cx - drawS * 0.5,
+      cy - drawS * 0.56,
+      drawS,
+      drawS
+    );
+    ctx.filter = 'none';
+    ctx.restore();
+    ctx.restore();
   }
 
   attachRenderer3D(r3d) {
@@ -662,6 +777,24 @@ export class VFXManager {
       const dw = drawSize * squashX;
       const dh = drawSize * squashY;
       const bodyCy = footPt.y + offsetY - dh * 0.36;
+      const activeVisualFilter = f.getVisualFilter ? f.getVisualFilter() : f.altSkinMeta?.filter || 'none';
+
+      // 1a-0. Colchón aéreo / aura de levitación cuando el Pokémon está volando en el aire
+      if (f.isFlying && !f.onGround && !f.isFainted) {
+        ctx.save();
+        const flyPulse = 0.88 + Math.sin(nowT * 7 + idx) * 0.14;
+        ctx.strokeStyle = hexToRgba(f.data.color || '#7dd3fc', 0.62);
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(footPt.x, footPt.y - 2, dw * 0.32 * flyPulse, 7 * flyPulse, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.45)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(footPt.x, footPt.y + 4, dw * 0.22 * flyPulse, 4.5 * flyPulse, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // 1a. BRILLO CONTINUO DE PASIVA ACTIVA (<= 50% HP): halo elemental + chispas ascendentes
       if (f.passiveActive && !f.isFainted) {
@@ -830,7 +963,7 @@ export class VFXManager {
         ctx.restore();
       }
 
-      // 1d-pre. Estelas de movimiento (Afterimages) en dashes, saltos mortales y golpes fuertes
+      // 1d-pre. Estelas de movimiento (Afterimages) respetando el sprite y filtro de la forma alternativa actual
       if (Array.isArray(f.afterimages) && f.afterimages.length > 0) {
         for (const ai of f.afterimages) {
           const aiFrame = node.animator.getFrameRect(ai.anim, ai.animTime) || frame;
@@ -841,15 +974,19 @@ export class VFXManager {
           ctx.globalAlpha = aiAlpha;
           ctx.translate(aiPt.x, aiPt.y + drawSize * aiFrame.anchorYRatio);
           ctx.scale(ai.facing, 1);
+          if (activeVisualFilter && activeVisualFilter !== 'none') {
+            ctx.filter = activeVisualFilter;
+          }
           ctx.drawImage(aiFrame.image, aiFrame.sx, aiFrame.sy, aiFrame.sw, aiFrame.sh, -drawSize / 2, -drawSize, drawSize, drawSize);
           ctx.globalCompositeOperation = 'lighter';
           ctx.globalAlpha = aiAlpha * 0.65;
           ctx.drawImage(aiFrame.image, aiFrame.sx, aiFrame.sy, aiFrame.sw, aiFrame.sh, -drawSize / 2, -drawSize, drawSize, drawSize);
+          ctx.filter = 'none';
           ctx.restore();
         }
       }
 
-      // 1d. Sprite Pixel-Art GBA con rotación dinámica, salto mortal aéreo y Squash & Stretch
+      // 1d. Sprite Pixel-Art GBA con rotación dinámica, salto mortal aéreo, Squash & Stretch y filtro de forma alternativa
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       const anchorY = footPt.y + offsetY + dh * frame.anchorYRatio;
@@ -873,8 +1010,8 @@ export class VFXManager {
         ctx.globalAlpha = 0.55;
       }
 
-      if (f.altSkinMeta?.filter) {
-        ctx.filter = f.altSkinMeta.filter;
+      if (activeVisualFilter && activeVisualFilter !== 'none') {
+        ctx.filter = activeVisualFilter;
       }
       ctx.drawImage(frame.image, frame.sx, frame.sy, frame.sw, frame.sh, -dw / 2, -dh + pivotOffsetY, dw, dh);
       ctx.filter = 'none';
@@ -1901,11 +2038,16 @@ export class VFXManager {
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, width, height);
 
-      if (hdFormImg && prog > 0.24) {
+      if (hdFormImg && prog > 0.22) {
+        const tFilter = f.getVisualFilter ? f.getVisualFilter() : f.altSkinMeta?.filter || 'none';
         ctx.save();
-        ctx.globalAlpha = env * 0.34;
+        ctx.globalAlpha = env * 0.38;
+        if (tFilter && tFilter !== 'none') {
+          ctx.filter = tFilter;
+        }
         const artS = 255 + prog * 35;
         ctx.drawImage(hdFormImg, cx - artS * 0.5, cy - artS * 0.55, artS, artS);
+        ctx.filter = 'none';
         ctx.restore();
       }
 
@@ -1978,8 +2120,8 @@ export class VFXManager {
 
       ctx.save();
       ctx.globalAlpha = env;
-      const boxW = 330;
-      const boxH = 54;
+      const boxW = 368;
+      const boxH = 56;
       const bx = Math.max(20, Math.min(width - boxW - 20, cx - boxW * 0.5));
       const by = Math.min(height - 92, footPt.y + 14);
       ctx.fillStyle = 'rgba(5, 9, 20, 0.92)';
@@ -1990,14 +2132,19 @@ export class VFXManager {
       ctx.fill();
       ctx.stroke();
 
+      const tNode = fighterNodes[f.slot];
+      if (tNode) {
+        this.drawFormCutInBadge(ctx, f, tNode, bx + 30, by + boxH * 0.5, 22, 'attack2', nowT);
+      }
+
       ctx.textAlign = 'center';
       ctx.font = '900 12px "Segoe UI", system-ui, sans-serif';
       ctx.fillStyle = isColossal ? '#fda4af' : '#fde047';
-      ctx.fillText(headerLabel, bx + boxW * 0.5, by + 18);
+      ctx.fillText(headerLabel, bx + boxW * 0.5 + 14, by + 19);
 
       ctx.font = 'italic 900 18px "Segoe UI", system-ui, sans-serif';
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(f.name.toUpperCase(), bx + boxW * 0.5, by + 41);
+      ctx.fillText(f.name.toUpperCase(), bx + boxW * 0.5 + 14, by + 42);
       ctx.restore();
       return;
     }
@@ -2900,16 +3047,16 @@ export class VFXManager {
         }
       }
 
-      // 4. Cartel compacto estilo anime en la zona superior central (debajo del reloj, sin tocar el dock inferior ni tapar la arena)
+      // 4. Cartel compacto estilo anime en la zona superior central con Medallón Animado de la Forma Actual del Pokémon
       const moveDesc = atk.data.moves?.ultimate?.desc || '';
       const rangeBadge = isMelee ? '⚔️ ULTIMATE MELEE' : '✨ ULTIMATE DE RANGO';
       const badgeColor = isMelee ? '#fb923c' : '#38bdf8';
-      const pillW = 440;
-      const pillH = moveDesc ? 62 : 48;
+      const pillW = 486;
+      const pillH = moveDesc ? 64 : 52;
       const pillX = (width - pillW) * 0.5;
-      const pillY = 92;
+      const pillY = 90;
 
-      ctx.fillStyle = 'rgba(4, 8, 20, 0.9)';
+      ctx.fillStyle = 'rgba(4, 8, 20, 0.92)';
       ctx.strokeStyle = '#fde047';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
@@ -2917,23 +3064,40 @@ export class VFXManager {
       ctx.fill();
       ctx.stroke();
 
+      const atkNode = fighterNodes[atk.slot];
+      if (atkNode) {
+        this.drawFormCutInBadge(
+          ctx,
+          atk,
+          atkNode,
+          pillX + 34,
+          pillY + pillH * 0.5,
+          24,
+          isMelee ? 'attack2' : 'shoot',
+          nowT
+        );
+      }
+
+      const textCenterX = width * 0.5 + 18;
       ctx.textAlign = 'center';
       ctx.font = 'italic 900 11px "Segoe UI", system-ui, sans-serif';
       ctx.fillStyle = badgeColor;
-      ctx.fillText(`${atk.name.toUpperCase()}  •  ${rangeBadge}`, width * 0.5, pillY + 16);
+      ctx.fillText(`${atk.name.toUpperCase()}  •  ${rangeBadge}`, textCenterX, pillY + 17);
 
       ctx.font = 'italic 900 21px "Segoe UI", system-ui, sans-serif';
       ctx.lineWidth = 4.5;
       ctx.strokeStyle = '#050811';
-      ctx.strokeText(`★ ¡${moveName}! ★`, width * 0.5, pillY + 38);
+      ctx.strokeText(`★ ¡${moveName}! ★`, textCenterX, pillY + 39);
       ctx.fillStyle = '#fde047';
-      ctx.fillText(`★ ¡${moveName}! ★`, width * 0.5, pillY + 38);
+      ctx.fillText(`★ ¡${moveName}! ★`, textCenterX, pillY + 39);
 
       if (moveDesc) {
         ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
         ctx.fillStyle = '#cbd5e1';
-        ctx.fillText(moveDesc, width * 0.5, pillY + 54);
+        ctx.fillText(moveDesc, textCenterX, pillY + 55);
       }
+      ctx.globalAlpha = 1;
+      this.drawUltimateCutIn(ctx, width, height, atk, atkNode, dir, prog, nowT);
 
       ctx.restore();
     }
