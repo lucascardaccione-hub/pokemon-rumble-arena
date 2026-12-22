@@ -397,8 +397,10 @@ wss.on('connection', (ws) => {
         return;
       }
       room.started = true;
+      room.matchId = (room.matchId || 0) + 1;
       const startPkt = {
         type: 'match_started',
+        matchId: room.matchId,
         room: serializeRoom(room),
         lineup: msg.lineup,
       };
@@ -414,15 +416,25 @@ wss.on('connection', (ws) => {
         sendJson(hostMember.ws, {
           type: 'guest_input',
           clientId: ws.clientId,
+          m: msg.m,
+          n: msg.n,
           pkt: msg.pkt,
         });
       }
     } else if (msg.type === 'host_state' && ws.clientId === room.hostId) {
-      const pktStr = JSON.stringify({ type: 'host_state', pkt: msg.pkt });
+      const pktStr = JSON.stringify({ type: 'host_state', m: msg.m, n: msg.n, pkt: msg.pkt });
+      const direct = Array.isArray(msg.skip) ? msg.skip : []; // ya lo reciben directo del anfitrión
       for (const m of room.members) {
-        if (m.clientId !== room.hostId && m.ws.readyState === 1) {
+        if (m.clientId !== room.hostId && m.ws.readyState === 1 && !direct.includes(m.clientId)) {
           m.ws.send(pktStr);
         }
+      }
+    } else if (msg.type === 'rtc') {
+      // Presentación para la conexión directa: solo entre el anfitrión y un invitado de la misma sala
+      const target = room.members.find((m) => m.clientId === msg.to);
+      const withHost = ws.clientId === room.hostId || msg.to === room.hostId;
+      if (target && target !== member && withHost && raw.length < 20000) {
+        sendJson(target.ws, { type: 'rtc', from: ws.clientId, data: msg.data });
       }
     } else if (msg.type === 'match_end' && ws.clientId === room.hostId) {
       room.started = false;

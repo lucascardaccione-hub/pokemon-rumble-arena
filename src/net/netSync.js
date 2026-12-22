@@ -45,6 +45,11 @@ export class StateTimeline {
     this.offset = null; // reloj local − reloj del anfitrión, con el retraso de reproducción incluido
   }
 
+  // Cambió el camino de los datos: las demoras medidas antes ya no sirven
+  resetTiming() {
+    this.latencies = [];
+  }
+
   push(pkt, now) {
     if (!pkt || pkt.ts === undefined) return;
     if (!this.full && !pkt.kf) return;

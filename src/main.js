@@ -341,6 +341,11 @@ const roomClient = new RoomClient({
   onMatchStarted: (room, lineup) => startOnlineMatchFromRoom(room, lineup),
   onGuestInput: (clientId, pkt) => game.receiveRemoteGuestInput(clientId, pkt),
   onHostState: (pkt) => game.receiveNetState(pkt),
+  onPathChange: () => game.netTimeline?.resetTiming(),
+  onNeedKeyframe: () => {
+    if (game.netEncoder) game.netEncoder.count = 0;
+  },
+  onLinksChange: () => renderLinkStatus(),
   onMatchEnd: (res) => handleRemoteMatchEnd(res),
   onPlayerLeft: (clientId) => {
     game.markRemoteClientDisconnected(clientId);
@@ -1691,8 +1696,25 @@ function openOnlineModal(prefillRoomCode = '') {
   modals.online.classList.remove('hidden');
 }
 
+// Por dónde viajan los datos con cada jugador y cuánto tardan en ir y volver
+function renderLinkStatus() {
+  const el = document.getElementById('lobbyLinkMsg');
+  const { room, links } = roomClient;
+  if (!el || !room) return;
+  const describe = (id) => {
+    const ms = links.rtt(id);
+    return links.isUp(id) ? `directa${ms === null ? '' : `, ${Math.max(1, Math.round(ms))} ms`}` : 'por el servidor';
+  };
+  const others = room.members.filter((m) => m.clientId !== roomClient.clientId);
+  const shown = roomClient.isHost() ? others : others.filter((m) => m.isHost);
+  el.textContent = shown.length
+    ? `Conexión: ${shown.map((m) => `${m.name} (${describe(m.clientId)})`).join(' • ')}`
+    : '';
+}
+
 function renderOnlineLobby(room) {
   if (!room) return;
+  renderLinkStatus();
   // Mientras esperan en la sala, cada uno va bajando los Pokémon de los demás
   for (const m of room.members) preloadSprites([m.pokeId], m.isShiny);
   modals.raid.classList.add('hidden');
@@ -3187,6 +3209,14 @@ function bindEvents() {
   bindPref(document.getElementById('selDifficulty'), 'difficulty');
   bindPref(document.getElementById('selRounds'), 'rounds');
   bindPref(document.getElementById('chkRosterOwned'), 'rosterOwned');
+
+  const directChk = document.getElementById('chkDirectLink');
+  bindPref(directChk, 'directLink');
+  roomClient.setDirect(directChk.checked);
+  directChk.addEventListener('change', () => {
+    roomClient.setDirect(directChk.checked);
+    renderLinkStatus();
+  });
 
   const gfx = document.getElementById('selGraphics');
   bindPref(gfx, 'graphics');

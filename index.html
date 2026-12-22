@@ -595,6 +595,14 @@
               </div>
             </div>
 
+            <div class="lobby-link-row">
+              <label title="Los datos del combate van directo entre los equipos. Si no se puede conectar, siguen por el servidor.">
+                <input type="checkbox" id="chkDirectLink" checked />
+                Conexión directa: menos demora. El otro jugador podría ver tu IP.
+              </label>
+              <span id="lobbyLinkMsg" aria-live="polite"></span>
+            </div>
+
             <div class="lobby-picker-bar">
               <span>Tu Pokémon en sala: <strong id="lobbyMyPokeName">---</strong></span>
               <div class="lobby-picker-actions">

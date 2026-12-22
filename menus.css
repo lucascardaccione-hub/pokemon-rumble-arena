@@ -720,6 +720,18 @@ h2,
 .sound-switches input { width: 20px; height: 20px; accent-color: #ffd23f; }
 .gfx-row select { flex: 1; }
 
+.lobby-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 8px 0;
+  font-size: 13px;
+  color: #b6c4dd;
+}
+.lobby-link-row label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+#lobbyLinkMsg { color: #7ee2b8; font-variant-numeric: tabular-nums; }
+
 /* En pantallas bajas la ficha del estadio deja ver el estadio */
 @media (max-height: 560px) {
   .stage-preview-overlay {
