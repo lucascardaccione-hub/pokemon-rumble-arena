@@ -91,6 +91,8 @@ class DailyAndEvolutionProgression {
     this.evoMap = this.loadEvoProgress();
     this.combatSettings = this.loadCombatSettings();
     this.syncWithToday();
+    // Donde ya se usó FASO, todo arranca desbloqueado, incluido lo que se sume al juego después
+    this.unlockEverythingViaRotomFaso();
   }
 
   getPlayerNick() {
@@ -502,10 +504,10 @@ class DailyAndEvolutionProgression {
     }
     this.buildsData.rotomHackUnlocked = true;
     this.buildsData.unlockedTms = TM_CATALOG.map((t) => t.id);
-    this.saveBuildsData();
+    this.unlockEverythingViaRotomFaso();
     return {
       ok: true,
-      message: '⚡ ¡CÓDIGO FASO ACEPTADO! Monedas infinitas, todas las MT, skins, Shiny y fases evolutivas.',
+      message: '⚡ ¡CÓDIGO FASO ACEPTADO! Todo desbloqueado: Pokémon, fases, MT, skins y Shiny, con monedas infinitas.',
     };
   }
 
