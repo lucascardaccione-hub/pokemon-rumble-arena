@@ -1,13 +1,16 @@
-// Catálogo completo de las 16 Líneas Evolutivas Pokémon (44 formas jugables con sprites GBA reales):
+// Catálogo de Pokémon: las líneas de abajo están ajustadas a mano; el resto de las especies sale de species.js.
 // Todos los Pokémon comienzan en su Fase Básica (ej. Charmander, Bulbasaur, Squirtle, Pichu, Riolu, Froakie...)
 // y al jugar combates ganan Experiencia (XP) evolucionando progresivamente hasta su Fase Final.
 
+import { SPECIES_LINES } from './species.js';
+
 export const TYPE_CHART = {
+  normal: { strong: [], weak: ['rock', 'steel', 'ghost'] },
   electric: { strong: ['water', 'flying'], weak: ['electric', 'grass', 'dragon', 'ground'] },
   fire: { strong: ['grass', 'bug', 'steel'], weak: ['water', 'fire', 'dragon', 'rock'] },
   water: { strong: ['fire', 'ground', 'rock'], weak: ['water', 'grass', 'dragon'] },
   grass: { strong: ['water', 'ground', 'rock'], weak: ['fire', 'grass', 'bug', 'dragon', 'steel', 'flying'] },
-  fighting: { strong: ['steel', 'rock', 'dark'], weak: ['psychic', 'fairy', 'bug', 'ghost', 'flying'] },
+  fighting: { strong: ['normal', 'steel', 'rock', 'dark'], weak: ['psychic', 'fairy', 'bug', 'ghost', 'flying'] },
   psychic: { strong: ['fighting', 'poison'], weak: ['psychic', 'steel', 'dark'] },
   ghost: { strong: ['psychic', 'ghost'], weak: ['dark'] },
   dragon: { strong: ['dragon'], weak: ['steel', 'fairy'] },
@@ -322,7 +325,7 @@ const RAW_LINES = [
         name: 'Charizard',
         type: 'fire',
         typeLabel: 'Fuego / Volador',
-        role: 'Fase Final • Artillero Aéreo (3 Saltos + Vuelo)',
+        role: 'Fase Final • Artillero Aéreo (3 Saltos)',
         baseStats: { hp: 78, atk: 84, def: 78, spa: 109, spd: 85, spe: 100 },
         jumpForce: 595,
         maxJumps: 3,
@@ -330,7 +333,7 @@ const RAW_LINES = [
         width: 48,
         height: 58,
         muzzleY: 36,
-        passive: { kind: 'flight', name: 'Alas en Llamas', badge: '🔥 VUELO LIBRE', desc: 'A 50% HP: Vuela manteniendo ↑ en el aire y gana +14% de poder.' },
+        passive: { kind: 'flight', name: 'Alas en Llamas', badge: '🔥 ALAS +14%', desc: 'A 50% HP: Sus alas avivan el fuego: +14% de poder.' },
         moves: {
           physical: { name: 'Garra Dragón', power: 46, category: 'physical', desc: 'Zarpazos dracónicos contundentes.' },
           special: { name: 'Lanzallamas', power: 72, baseCd: 0.88, category: 'special', desc: 'Bola de fuego explosiva que quema y empuja.' },
@@ -638,7 +641,6 @@ const RAW_LINES = [
         width: 36,
         height: 38,
         muzzleY: 20,
-        floatGravity: 0.88,
         passive: { kind: 'drain', name: 'Niebla Sombra', badge: '👻 FASE FANTASMA', desc: 'A 50% HP: Dash intangible y roba vida con Especial.' },
         moves: {
           physical: { name: 'Lengüetazo', power: 34, category: 'physical', desc: 'Toque fantasma rápido.' },
@@ -660,7 +662,6 @@ const RAW_LINES = [
         width: 40,
         height: 44,
         muzzleY: 24,
-        floatGravity: 0.9,
         passive: { kind: 'drain', name: 'Garras Espectrales', badge: '👻 FASE FANTASMA', desc: 'A 50% HP: Dash intangible y Bola Sombra absorbe vida.' },
         moves: {
           physical: { name: 'Garra Umbría', power: 37, category: 'physical', desc: 'Zarpazos flotantes veloces.' },
@@ -731,7 +732,6 @@ const RAW_LINES = [
         width: 40,
         height: 50,
         muzzleY: 28,
-        floatGravity: 0.92,
         passive: { kind: 'armor', name: 'Escama Mística', badge: '🐉 ESCAMAS -20%', desc: 'A 50% HP: Reduce 20% todo el daño recibido.' },
         moves: {
           physical: { name: 'Acua Cola', power: 46, category: 'physical', desc: 'Golpe elegante y potente.' },
@@ -745,7 +745,7 @@ const RAW_LINES = [
         name: 'Dragonite',
         type: 'dragon',
         typeLabel: 'Dragón / Volador',
-        role: 'Fase Final • Titán Aéreo (Atk 134 + Vuelo)',
+        role: 'Fase Final • Titán Aéreo (Atk 134)',
         baseStats: { hp: 91, atk: 134, def: 95, spa: 100, spd: 100, spe: 80 },
         jumpForce: 605,
         maxJumps: 3,
@@ -753,7 +753,7 @@ const RAW_LINES = [
         width: 48,
         height: 58,
         muzzleY: 36,
-        passive: { kind: 'flight_armor', name: 'Vuelo Multiescamas', badge: '🐉 VUELO + ESCAMAS', desc: 'A 50% HP: Vuela manteniendo ↑ y recibe 15% menos daño.' },
+        passive: { kind: 'flight_armor', name: 'Multiescamas', badge: '🐉 ESCAMAS -15%', desc: 'A 50% HP: Recibe 15% menos daño.' },
         moves: {
           physical: { name: 'Carga Dragón', power: 52, category: 'physical', desc: 'Golpes dracónicos pesadísimos (Atk 134).' },
           special: { name: 'Pulso Dragón', power: 70, baseCd: 0.9, category: 'special', desc: 'Esfera dracónica de gran empuje.' },
@@ -781,7 +781,6 @@ const RAW_LINES = [
         width: 34,
         height: 36,
         muzzleY: 20,
-        floatGravity: 0.9,
         passive: { kind: 'armor', name: 'Cuerpo Puro', badge: '⚙️ BLINDAJE -20%', desc: 'A 50% HP: Blindaje magnético que reduce 20% todo el daño recibido.' },
         moves: {
           physical: { name: 'Derribo Férreo', power: 40, category: 'physical', desc: 'Embestida magnética contundente.' },
@@ -803,7 +802,6 @@ const RAW_LINES = [
         width: 42,
         height: 46,
         muzzleY: 25,
-        floatGravity: 0.92,
         passive: { kind: 'armor', name: 'Aleación Pura', badge: '⚙️ BLINDAJE -20%', desc: 'A 50% HP: Reduce 20% el daño recibido y aumenta el empuje.' },
         moves: {
           physical: { name: 'Garra Metal', power: 46, category: 'physical', desc: 'Zarpazos dobles de acero templado.' },
@@ -853,7 +851,7 @@ const RAW_LINES = [
         width: 42,
         height: 52,
         muzzleY: 30,
-        passive: { kind: 'speed', name: 'Enjambre Veloz', badge: '🦗 VELOCIDAD+', desc: 'A 50% HP: +26% velocidad de vuelo y cortes.' },
+        passive: { kind: 'speed', name: 'Enjambre Veloz', badge: '🦗 VELOCIDAD+', desc: 'A 50% HP: +26% velocidad y cortes.' },
         moves: {
           physical: { name: 'Tijera X', power: 46, category: 'physical', desc: 'Guadañas veloces de gran alcance.' },
           special: { name: 'Tajo Aéreo', power: 58, baseCd: 0.84, category: 'physical', desc: 'Onda de viento cortante que empuja.' },
@@ -1063,7 +1061,6 @@ const RAW_LINES = [
         width: 36,
         height: 46,
         muzzleY: 26,
-        floatGravity: 0.92,
         passive: { kind: 'teleport_shield', name: 'Danza Astral', badge: '✨ TELEPORT + ESCUDO', desc: 'A 50% HP: Teletransporte al hacer Dash y -15% daño.' },
         moves: {
           physical: { name: 'Beso Drenaje', power: 39, category: 'physical', desc: 'Giro elegante a corta distancia.' },
@@ -1085,7 +1082,6 @@ const RAW_LINES = [
         width: 40,
         height: 54,
         muzzleY: 32,
-        floatGravity: 0.9,
         passive: { kind: 'teleport_shield', name: 'Teletransporte Astral', badge: '✨ TELEPORT + ESCUDO', desc: 'A 50% HP: Se teletransporta al hacer Dash y reduce 15% el daño.' },
         moves: {
           physical: { name: 'Voz Cautivadora', power: 41, category: 'physical', desc: 'Golpe ligero para ganar distancia.' },
@@ -1619,11 +1615,10 @@ const RAW_LINES = [
       },
       {
         id: 'salamence', dex: '#373', name: 'Salamence', type: 'dragon', typeLabel: 'Dragón / Volador',
-        role: 'Fase Final • Dragón Alado (Atk 135 / Spe 100 + Vuelo)',
+        role: 'Fase Final • Dragón Alado (Atk 135 / Spe 100)',
         baseStats: { hp: 95, atk: 135, def: 80, spa: 110, spd: 80, spe: 100 },
         jumpForce: 625, maxJumps: 3, weight: 1.28, width: 50, height: 58, muzzleY: 34,
-        floatGravity: 0.88,
-        passive: { kind: 'flight', name: 'Autoestima Aérea', badge: '🐉 VUELO + PODER', desc: 'A 50% HP: Vuelo potenciado y +14% daño total.' },
+        passive: { kind: 'flight', name: 'Autoestima Aérea', badge: '🐉 PODER +14%', desc: 'A 50% HP: +14% daño total.' },
         moves: {
           physical: { name: 'Garra Dragón', power: 53, category: 'physical', desc: 'Zarpazos aéreos devastadores (Atk 135).' },
           special: { name: 'Llamarada Draco', power: 73, baseCd: 0.85, category: 'special', desc: 'Fuego dracónico explosivo.' },
@@ -1651,11 +1646,10 @@ const RAW_LINES = [
       },
       {
         id: 'gyarados', dex: '#130', name: 'Gyarados', type: 'water', typeLabel: 'Agua / Volador',
-        role: 'Fase Final • Leviatán Furioso (Atk 125 / SpD 100 + Vuelo)',
+        role: 'Fase Final • Leviatán Furioso (Atk 125 / SpD 100)',
         baseStats: { hp: 95, atk: 125, def: 79, spa: 72, spd: 100, spe: 84 },
         jumpForce: 620, maxJumps: 3, weight: 1.38, width: 52, height: 60, muzzleY: 36,
-        floatGravity: 0.9,
-        passive: { kind: 'flight', name: 'Furia Leviatán', badge: '🌊 LEVIATÁN +14%', desc: 'A 50% HP: Vuela sobre la arena y aumenta +14% todo su daño.' },
+        passive: { kind: 'flight', name: 'Furia Leviatán', badge: '🌊 LEVIATÁN +14%', desc: 'A 50% HP: Aumenta +14% todo su daño.' },
         moves: {
           physical: { name: 'Acua Cola', power: 52, category: 'physical', desc: 'Embestidas colosales de serpiente marina.' },
           special: { name: 'Hidrobomba', power: 72, baseCd: 0.86, category: 'special', desc: 'Torrente abismal de enorme empuje.' },
@@ -1788,10 +1782,9 @@ const RAW_LINES = [
     stages: [
       {
         id: 'zubat', dex: '#041', name: 'Zubat', type: 'poison', typeLabel: 'Veneno / Volador',
-        role: 'Fase Básica • Explorador Nocturno (+ Vuelo)',
+        role: 'Fase Básica • Explorador Nocturno',
         baseStats: { hp: 42, atk: 50, def: 40, spa: 40, spd: 42, spe: 68 },
-        jumpForce: 625, maxJumps: 3, weight: 0.7, width: 34, height: 38, muzzleY: 20, floatGravity: 0.86,
-        passive: { kind: 'speed', name: 'Foco Interno', badge: '🦇 VUELO ÁGIL', desc: 'A 50% HP: +24% velocidad y esquiva aérea.' },
+        jumpForce: 625, maxJumps: 3, weight: 0.7, width: 34, height: 38, muzzleY: 20,        passive: { kind: 'speed', name: 'Foco Interno', badge: '🦇 VELOCIDAD+', desc: 'A 50% HP: +24% velocidad y esquiva aérea.' },
         moves: {
           physical: { name: ' Ataque Ala', power: 37, category: 'physical', desc: 'Aletazos rápidos desde el aire.' },
           special: { name: 'Aire Afilado', power: 58, baseCd: 0.82, category: 'special', desc: 'Cuchilla de viento venenoso.' },
@@ -1800,10 +1793,9 @@ const RAW_LINES = [
       },
       {
         id: 'golbat', dex: '#042', name: 'Golbat', type: 'poison', typeLabel: 'Veneno / Volador',
-        role: 'Fase Media • Cazador Vampírico (+ Vuelo)',
+        role: 'Fase Media • Cazador Vampírico',
         baseStats: { hp: 75, atk: 82, def: 70, spa: 68, spd: 75, spe: 92 },
-        jumpForce: 630, maxJumps: 3, weight: 0.9, width: 42, height: 48, muzzleY: 26, floatGravity: 0.88,
-        passive: { kind: 'drain', name: 'Chupavidas', badge: '🦇 DRENAJE', desc: 'A 50% HP: Dash intangible y su ataque Especial absorbe salud.' },
+        jumpForce: 630, maxJumps: 3, weight: 0.9, width: 42, height: 48, muzzleY: 26,        passive: { kind: 'drain', name: 'Chupavidas', badge: '🦇 DRENAJE', desc: 'A 50% HP: Dash intangible y su ataque Especial absorbe salud.' },
         moves: {
           physical: { name: 'Colmillo Nocivo', power: 43, category: 'physical', desc: 'Mordidas rápidas en vuelo.' },
           special: { name: ' Tajo Aéreo', power: 65, baseCd: 0.8, category: 'special', desc: 'Onda sónica que drena y empuja.' },
@@ -1812,10 +1804,9 @@ const RAW_LINES = [
       },
       {
         id: 'crobat', dex: '#169', name: 'Crobat', type: 'poison', typeLabel: 'Veneno / Volador',
-        role: 'Fase Final • Sombra Supersónica (Spe 130 + Vuelo)',
+        role: 'Fase Final • Sombra Supersónica (Spe 130)',
         baseStats: { hp: 85, atk: 92, def: 80, spa: 75, spd: 80, spe: 130 },
-        jumpForce: 640, maxJumps: 3, weight: 0.95, width: 46, height: 52, muzzleY: 28, floatGravity: 0.86,
-        passive: { kind: 'speed', name: 'Cuatro Alas Sónicas', badge: '🦇 TURBO SÓNICO', desc: 'A 50% HP: +26% velocidad y cadencia extrema.' },
+        jumpForce: 640, maxJumps: 3, weight: 0.95, width: 46, height: 52, muzzleY: 28,        passive: { kind: 'speed', name: 'Cuatro Alas Sónicas', badge: '🦇 TURBO SÓNICO', desc: 'A 50% HP: +26% velocidad y cadencia extrema.' },
         moves: {
           physical: { name: 'Veneno X', power: 46, category: 'physical', desc: 'Cortes cruzados ultrarrápidos (Spe 130).' },
           special: { name: 'Onda Tóxica', power: 70, baseCd: 0.76, category: 'special', desc: 'Ráfaga venenosa de alta cadencia.' },
@@ -1929,10 +1920,9 @@ const RAW_LINES = [
       },
       {
         id: 'vibrava', dex: '#329', name: 'Vibrava', type: 'ground', typeLabel: 'Tierra / Dragón',
-        role: 'Fase Media • Alas Ultrasónicas (+ Vuelo)',
+        role: 'Fase Media • Alas Ultrasónicas',
         baseStats: { hp: 58, atk: 74, def: 54, spa: 64, spd: 54, spe: 76 },
-        jumpForce: 620, maxJumps: 3, weight: 0.88, width: 40, height: 44, muzzleY: 24, floatGravity: 0.88,
-        passive: { kind: 'flight', name: 'Levitación Sónica', badge: '🐉 VUELO SÓNICO', desc: 'A 50% HP: Vuela con agilidad y gana +14% de daño.' },
+        jumpForce: 620, maxJumps: 3, weight: 0.88, width: 40, height: 44, muzzleY: 24,        passive: { kind: 'flight', name: 'Levitación Sónica', badge: '🐉 SÓNICO +14%', desc: 'A 50% HP: Gana +14% de daño.' },
         moves: {
           physical: { name: 'Cola Dragón', power: 43, category: 'physical', desc: 'Golpes vibrantes en el aire.' },
           special: { name: 'Estruendo', power: 66, baseCd: 0.84, category: 'special', desc: 'Onda ultrasónica con buen empuje.' },
@@ -1941,10 +1931,9 @@ const RAW_LINES = [
       },
       {
         id: 'flygon', dex: '#330', name: 'Flygon', type: 'ground', typeLabel: 'Tierra / Dragón',
-        role: 'Fase Final • Espíritu del Desierto (Atk 100 / Spe 100 + Vuelo)',
+        role: 'Fase Final • Espíritu del Desierto (Atk 100 / Spe 100)',
         baseStats: { hp: 80, atk: 102, def: 80, spa: 86, spd: 80, spe: 100 },
-        jumpForce: 630, maxJumps: 3, weight: 1.1, width: 48, height: 56, muzzleY: 32, floatGravity: 0.88,
-        passive: { kind: 'flight', name: ' Místico del Desierto', badge: '🌪️ VUELO + PODER', desc: 'A 50% HP: Vuela sobre tormentas y suma +14% de daño.' },
+        jumpForce: 630, maxJumps: 3, weight: 1.1, width: 48, height: 56, muzzleY: 32,        passive: { kind: 'flight', name: 'Místico del Desierto', badge: '🌪️ PODER +14%', desc: 'A 50% HP: Suma +14% de daño.' },
         moves: {
           physical: { name: 'Garra Dragón', power: 48, category: 'physical', desc: 'Cortes aéreos veloces y precisos.' },
           special: { name: 'Tierra Viva', power: 72, baseCd: 0.84, category: 'special', desc: 'Ráfaga dracónica de arena y viento.' },
@@ -2065,10 +2054,9 @@ const RAW_LINES = [
     stages: [
       {
         id: 'litwick', dex: '#607', name: 'Litwick', type: 'ghost', typeLabel: 'Fantasma / Fuego',
-        role: 'Fase Básica • Vela Espectral (+ Vuelo)',
+        role: 'Fase Básica • Vela Espectral',
         baseStats: { hp: 50, atk: 35, def: 55, spa: 68, spd: 55, spe: 38 },
-        jumpForce: 605, maxJumps: 2, weight: 0.72, width: 32, height: 36, muzzleY: 18, floatGravity: 0.86,
-        passive: { kind: 'drain', name: 'Llama Alma', badge: '👻 DRENAJE', desc: 'A 50% HP: Dash intangible y fuego espectral roba vida.' },
+        jumpForce: 605, maxJumps: 2, weight: 0.72, width: 32, height: 36, muzzleY: 18,        passive: { kind: 'drain', name: 'Llama Alma', badge: '👻 DRENAJE', desc: 'A 50% HP: Dash intangible y fuego espectral roba vida.' },
         moves: {
           physical: { name: 'Impresionar', power: 35, category: 'physical', desc: 'Toque frío de cera espectral.' },
           special: { name: 'Pirotecnia Alma', power: 63, baseCd: 0.86, category: 'special', desc: 'Fuego fatuo violeta que quema.' },
@@ -2077,10 +2065,9 @@ const RAW_LINES = [
       },
       {
         id: 'lampent', dex: '#608', name: 'Lampent', type: 'ghost', typeLabel: 'Fantasma / Fuego',
-        role: 'Fase Media • Farol Errante (+ Vuelo)',
+        role: 'Fase Media • Farol Errante',
         baseStats: { hp: 60, atk: 44, def: 60, spa: 98, spd: 60, spe: 62 },
-        jumpForce: 612, maxJumps: 2, weight: 0.82, width: 38, height: 44, muzzleY: 24, floatGravity: 0.86,
-        passive: { kind: 'drain', name: 'Fuego Fatuo', badge: '👻 DRENAJE', desc: 'A 50% HP: Dash intangible y Especial absorbe salud.' },
+        jumpForce: 612, maxJumps: 2, weight: 0.82, width: 38, height: 44, muzzleY: 24,        passive: { kind: 'drain', name: 'Fuego Fatuo', badge: '👻 DRENAJE', desc: 'A 50% HP: Dash intangible y Especial absorbe salud.' },
         moves: {
           physical: { name: 'Giro Sombra', power: 39, category: 'physical', desc: 'Balanceo candente a corta distancia.' },
           special: { name: 'Bola Sombra Ígnea', power: 70, baseCd: 0.84, category: 'special', desc: 'Llama violeta de alto daño.' },
@@ -2089,10 +2076,9 @@ const RAW_LINES = [
       },
       {
         id: 'chandelure', dex: '#609', name: 'Chandelure', type: 'ghost', typeLabel: 'Fantasma / Fuego',
-        role: 'Fase Final • Candelabro Astral (SpA 145 + Vuelo)',
+        role: 'Fase Final • Candelabro Astral (SpA 145)',
         baseStats: { hp: 66, atk: 55, def: 90, spa: 145, spd: 90, spe: 80 },
-        jumpForce: 618, maxJumps: 3, weight: 0.96, width: 46, height: 52, muzzleY: 28, floatGravity: 0.86,
-        passive: { kind: 'drain', name: 'Absorbe Almas', badge: '🕯️ DRENAJE + FASE', desc: 'A 50% HP: Dash intangible y sus disparos curan vida.' },
+        jumpForce: 618, maxJumps: 3, weight: 0.96, width: 46, height: 52, muzzleY: 28,        passive: { kind: 'drain', name: 'Absorbe Almas', badge: '🕯️ DRENAJE + FASE', desc: 'A 50% HP: Dash intangible y sus disparos curan vida.' },
         moves: {
           physical: { name: 'Poltergeist', power: 42, category: 'physical', desc: 'Golpe telequinético espectral.' },
           special: { name: 'Llamarada Espectral', power: 78, baseCd: 0.84, category: 'special', desc: 'Fuego violeta devastador (SpA 145).' },
@@ -2108,10 +2094,9 @@ const RAW_LINES = [
     stages: [
       {
         id: 'honedge', dex: '#679', name: 'Honedge', type: 'steel', typeLabel: 'Acero / Fantasma',
-        role: 'Fase Básica • Espada Encantada (+ Vuelo)',
+        role: 'Fase Básica • Espada Encantada',
         baseStats: { hp: 48, atk: 82, def: 100, spa: 40, spd: 44, spe: 46 },
-        jumpForce: 610, maxJumps: 2, weight: 0.86, width: 34, height: 42, muzzleY: 22, floatGravity: 0.88,
-        passive: { kind: 'armor', name: 'Indefenso Férreo', badge: '⚔️ ESCUDO -20%', desc: 'A 50% HP: Su hoja bloquea 20% del daño recibido.' },
+        jumpForce: 610, maxJumps: 2, weight: 0.86, width: 34, height: 42, muzzleY: 22,        passive: { kind: 'armor', name: 'Indefenso Férreo', badge: '⚔️ ESCUDO -20%', desc: 'A 50% HP: Su hoja bloquea 20% del daño recibido.' },
         moves: {
           physical: { name: 'Cuchillada', power: 43, category: 'physical', desc: 'Tajos limpios de acero espiritual.' },
           special: { name: 'Sombra Vil', power: 58, baseCd: 0.86, category: 'physical', desc: 'Onda cortante que empuja.' },
@@ -2120,10 +2105,9 @@ const RAW_LINES = [
       },
       {
         id: 'doublade', dex: '#680', name: 'Doublade', type: 'steel', typeLabel: 'Acero / Fantasma',
-        role: 'Fase Media • Espadas Gemelas (+ Vuelo)',
+        role: 'Fase Media • Espadas Gemelas',
         baseStats: { hp: 62, atk: 110, def: 140, spa: 48, spd: 54, spe: 52 },
-        jumpForce: 612, maxJumps: 2, weight: 1.04, width: 42, height: 48, muzzleY: 26, floatGravity: 0.88,
-        passive: { kind: 'armor', name: 'Guardia Gemela', badge: '⚔️ ESCUDO -20%', desc: 'A 50% HP: -20% daño recibido en guardia cruzada.' },
+        jumpForce: 612, maxJumps: 2, weight: 1.04, width: 42, height: 48, muzzleY: 26,        passive: { kind: 'armor', name: 'Guardia Gemela', badge: '⚔️ ESCUDO -20%', desc: 'A 50% HP: -20% daño recibido en guardia cruzada.' },
         moves: {
           physical: { name: 'Tajo Cruzado', power: 49, category: 'physical', desc: 'Doble filo sincronizado de gran daño.' },
           special: { name: 'Foco Espada', power: 65, baseCd: 0.86, category: 'physical', desc: 'Cuchilla astral proyectada.' },
@@ -2132,10 +2116,9 @@ const RAW_LINES = [
       },
       {
         id: 'aegislash', dex: '#681', name: 'Aegislash', type: 'steel', typeLabel: 'Acero / Fantasma',
-        role: 'Fase Final • Espada y Escudo Real (Atk/Def 140 + Vuelo)',
+        role: 'Fase Final • Espada y Escudo Real (Atk/Def 140)',
         baseStats: { hp: 68, atk: 132, def: 132, spa: 110, spd: 132, spe: 66 },
-        jumpForce: 615, maxJumps: 3, weight: 1.18, width: 46, height: 56, muzzleY: 32, floatGravity: 0.88,
-        passive: { kind: 'armor', name: 'Cambio Táctico', badge: '🛡️ ESCUDO REAL', desc: 'A 50% HP: Postura Real que reduce 20% todo daño recibido.' },
+        jumpForce: 615, maxJumps: 3, weight: 1.18, width: 46, height: 56, muzzleY: 32,        passive: { kind: 'armor', name: 'Cambio Táctico', badge: '🛡️ ESCUDO REAL', desc: 'A 50% HP: Postura Real que reduce 20% todo daño recibido.' },
         moves: {
           physical: { name: 'Espada Santa', power: 53, category: 'physical', desc: 'Tajos imperiales devastadores (Atk 132).' },
           special: { name: 'Foco Espectral', power: 71, baseCd: 0.85, category: 'special', desc: 'Haz dorado-espectral de gran empuje.' },
@@ -2151,10 +2134,9 @@ const RAW_LINES = [
     stages: [
       {
         id: 'rowlet', dex: '#722', name: 'Rowlet', type: 'grass', typeLabel: 'Planta / Volador',
-        role: 'Fase Básica • Búho Pluma (+ Vuelo)',
+        role: 'Fase Básica • Búho Pluma',
         baseStats: { hp: 64, atk: 58, def: 55, spa: 52, spd: 55, spe: 52 },
-        jumpForce: 615, maxJumps: 3, weight: 0.74, width: 34, height: 38, muzzleY: 20, floatGravity: 0.88,
-        passive: { kind: 'flight', name: 'Vuelo Silencioso', badge: '🪶 VUELO +14%', desc: 'A 50% HP: Vuelo sigiloso y +14% de daño.' },
+        jumpForce: 615, maxJumps: 3, weight: 0.74, width: 34, height: 38, muzzleY: 20,        passive: { kind: 'flight', name: 'Pluma Silenciosa', badge: '🪶 SIGILO +14%', desc: 'A 50% HP: +14% de daño.' },
         moves: {
           physical: { name: 'Picotazo Hoja', power: 39, category: 'physical', desc: 'Aletazos con plumas afiladas.' },
           special: { name: 'Follaje', power: 60, baseCd: 0.84, category: 'physical', desc: 'Plumas verdes lanzadas como dardos.' },
@@ -2163,10 +2145,9 @@ const RAW_LINES = [
       },
       {
         id: 'dartrix', dex: '#723', name: 'Dartrix', type: 'grass', typeLabel: 'Planta / Volador',
-        role: 'Fase Media • Pluma Afilada (+ Vuelo)',
+        role: 'Fase Media • Pluma Afilada',
         baseStats: { hp: 78, atk: 78, def: 75, spa: 70, spd: 70, spe: 62 },
-        jumpForce: 620, maxJumps: 3, weight: 0.9, width: 38, height: 46, muzzleY: 25, floatGravity: 0.88,
-        passive: { kind: 'flight', name: 'Puntería Remota', badge: '🏹 PUNTERÍA +14%', desc: 'A 50% HP: +14% daño con proyectiles y cortes en vuelo.' },
+        jumpForce: 620, maxJumps: 3, weight: 0.9, width: 38, height: 46, muzzleY: 25,        passive: { kind: 'flight', name: 'Puntería Remota', badge: '🏹 PUNTERÍA +14%', desc: 'A 50% HP: +14% daño con proyectiles y cortes.' },
         moves: {
           physical: { name: 'Hoja Aguda', power: 44, category: 'physical', desc: 'Cortes precisos con alas-cuchilla.' },
           special: { name: 'Dardo Pluma', power: 66, baseCd: 0.82, category: 'physical', desc: 'Flecha botánica veloz.' },
@@ -2175,10 +2156,9 @@ const RAW_LINES = [
       },
       {
         id: 'decidueye', dex: '#724', name: 'Decidueye', type: 'grass', typeLabel: 'Planta / Fantasma',
-        role: 'Fase Final • Arquero Espectral (Atk 107 / SpD 100 + Vuelo)',
+        role: 'Fase Final • Arquero Espectral (Atk 107 / SpD 100)',
         baseStats: { hp: 78, atk: 108, def: 76, spa: 100, spd: 100, spe: 78 },
-        jumpForce: 625, maxJumps: 3, weight: 1.02, width: 44, height: 56, muzzleY: 32, floatGravity: 0.88,
-        passive: { kind: 'flight', name: 'Remoto Espectral', badge: '🏹 ARQUERO +14%', desc: 'A 50% HP: Vuela sobre las sombras y gana +14% daño.' },
+        jumpForce: 625, maxJumps: 3, weight: 1.02, width: 44, height: 56, muzzleY: 32,        passive: { kind: 'flight', name: 'Remoto Espectral', badge: '🏹 ARQUERO +14%', desc: 'A 50% HP: Gana +14% daño.' },
         moves: {
           physical: { name: 'Hoja Espectral', power: 48, category: 'physical', desc: 'Cortes fantasmales con su capa.' },
           special: { name: 'Puntada Sombría', power: 73, baseCd: 0.8, category: 'physical', desc: 'Flecha fantasma veloz de alto impacto.' },
@@ -2212,7 +2192,6 @@ const RAW_LEGENDARY_LINES = [
         width: 44,
         height: 58,
         muzzleY: 34,
-        floatGravity: 0.88,
         passive: { kind: 'teleport', name: 'Presión Psíquica', badge: '🔮 TELETRANSPORTE', desc: 'A 50% HP: Su Dash y salto aéreo lo teletransportan instantáneamente.' },
         moves: {
           physical: { name: 'Psicocorte', power: 47, category: 'physical', desc: 'Cuchillas telequinéticas ultrarrápidas.' },
@@ -2243,8 +2222,7 @@ const RAW_LEGENDARY_LINES = [
         width: 52,
         height: 62,
         muzzleY: 36,
-        floatGravity: 0.86,
-        passive: { kind: 'flight_armor', name: 'Compensación Aérea', badge: '🌪️ VUELO + ESCUDO', desc: 'A 50% HP: Vuela libremente manteniendo ↑ y reduce 15% el daño recibido.' },
+        passive: { kind: 'flight_armor', name: 'Compensación Aérea', badge: '🌪️ ESCUDO -15%', desc: 'A 50% HP: Reduce 15% el daño recibido.' },
         moves: {
           physical: { name: 'Ala de Plata', power: 46, category: 'physical', desc: 'Barrido de alas ciclónicas.' },
           special: { name: 'Aerochorro', power: 76, baseCd: 0.82, category: 'special', desc: 'Vórtice supersónico aéreo de gran empuje.' },
@@ -2334,8 +2312,7 @@ const RAW_LEGENDARY_LINES = [
         width: 52,
         height: 64,
         muzzleY: 38,
-        floatGravity: 0.86,
-        passive: { kind: 'flight', name: 'Ráfaga Delta', badge: '🐉 VUELO DELTA', desc: 'A 50% HP: Vuela libremente manteniendo ↑ y aumenta +14% todo su daño.' },
+        passive: { kind: 'flight', name: 'Ráfaga Delta', badge: '🐉 DELTA +14%', desc: 'A 50% HP: Aumenta +14% todo su daño.' },
         moves: {
           physical: { name: 'Garra Celeste', power: 52, category: 'physical', desc: 'Embestida dracónica supersónica.' },
           special: { name: 'Pulso Dracónico', power: 77, baseCd: 0.82, category: 'special', desc: 'Cometa esmeralda de fuego dracónico.' },
@@ -2357,7 +2334,7 @@ const RAW_LEGENDARY_LINES = [
         isLegendary: true,
         type: 'fire',
         typeLabel: 'Fuego / Volador',
-        role: 'Jefe Legendario • Ave Fénix Arcoíris (Atk 130 / SpD 154 + Vuelo)',
+        role: 'Jefe Legendario • Ave Fénix Arcoíris (Atk 130 / SpD 154)',
         baseStats: { hp: 106, atk: 132, def: 92, spa: 112, spd: 154, spe: 95 },
         jumpForce: 635,
         maxJumps: 3,
@@ -2365,7 +2342,6 @@ const RAW_LEGENDARY_LINES = [
         width: 52,
         height: 62,
         muzzleY: 36,
-        floatGravity: 0.86,
         passive: { kind: 'regen', name: 'Regeneración Fénix', badge: '🔥 FÉNIX REGEN', desc: 'A 50% HP: Sus llamas arcoíris regeneran su salud continuamente.' },
         moves: {
           physical: { name: 'Pájaro Osado Solar', power: 50, category: 'physical', desc: 'Barrido de alas doradas ardientes.' },
@@ -2418,7 +2394,7 @@ const RAW_LEGENDARY_LINES = [
         isLegendary: true,
         type: 'ghost',
         typeLabel: 'Fantasma / Dragón',
-        role: 'Jefe Legendario • Soberano de la Distorsión (HP 150 + Vuelo)',
+        role: 'Jefe Legendario • Soberano de la Distorsión (HP 150)',
         baseStats: { hp: 128, atk: 122, def: 118, spa: 122, spd: 118, spe: 95 },
         jumpForce: 625,
         maxJumps: 3,
@@ -2426,7 +2402,6 @@ const RAW_LEGENDARY_LINES = [
         width: 54,
         height: 64,
         muzzleY: 36,
-        floatGravity: 0.86,
         passive: { kind: 'drain', name: 'Mundo Distorsión', badge: '👻 DISTORSIÓN', desc: 'A 50% HP: Dash dimensional intangible y drena energía vital.' },
         moves: {
           physical: { name: 'Garra Umbría Draco', power: 52, category: 'physical', desc: 'Garras antimateria colosales.' },
@@ -2449,7 +2424,7 @@ const RAW_LEGENDARY_LINES = [
         isLegendary: true,
         type: 'dark',
         typeLabel: 'Siniestro',
-        role: 'Jefe Legendario • Señor de las Pesadillas (SpA 135 / Spe 125 + Vuelo)',
+        role: 'Jefe Legendario • Señor de las Pesadillas (SpA 135 / Spe 125)',
         baseStats: { hp: 92, atk: 95, def: 92, spa: 140, spd: 92, spe: 125 },
         jumpForce: 640,
         maxJumps: 3,
@@ -2457,7 +2432,6 @@ const RAW_LEGENDARY_LINES = [
         width: 46,
         height: 58,
         muzzleY: 34,
-        floatGravity: 0.85,
         passive: { kind: 'teleport', name: 'Mal Sueño', badge: '🌑 TELEPORT SOMBRA', desc: 'A 50% HP: Su Dash lo teletransporta entre sombras.' },
         moves: {
           physical: { name: 'Tajo Pesadilla', power: 46, category: 'physical', desc: 'Garras de penumbra velocísimas.' },
@@ -2492,7 +2466,6 @@ const RAW_SECRET_LINES = [
         width: 36,
         height: 42,
         muzzleY: 22,
-        floatGravity: 0.85,
         passive: { kind: 'teleport', name: 'Hackeo de Plasma', badge: '⚡ TELEPORT PLASMA', desc: 'A 50% HP: Dash con teletransporte eléctrico instantáneo.' },
         moves: {
           physical: { name: 'Chispazo Corto', power: 42, category: 'physical', desc: 'Descarga estática ultrarrápida.' },
@@ -2530,18 +2503,124 @@ function hydrateLine(line) {
   };
 }
 
-// 16 líneas evolutivas normales seleccionables
-export const POKEMON_LINES = RAW_LINES.map(hydrateLine);
-// 5 Jefes Legendarios exclusivos de Arcade y Modo Run (salvo HackPanel FASO)
-export const LEGENDARY_LINES = RAW_LEGENDARY_LINES.map(hydrateLine);
-export const SECRET_LINES = RAW_SECRET_LINES.map(hydrateLine);
-export const LEGENDARY_BOSSES = LEGENDARY_LINES.map((l) => l.basicForm);
+export const RAW_HANDMADE_DEX = [...RAW_LINES, ...RAW_LEGENDARY_LINES, ...RAW_SECRET_LINES].flatMap((l) =>
+  l.stages.map((s) => Number(s.dex.slice(1)))
+);
 
-export const ALL_GAME_LINES = [...POKEMON_LINES, ...LEGENDARY_LINES, ...SECRET_LINES];
+// Tipo -> [nombre, color, pasiva]
+const TYPE_INFO = {
+  normal: ['Normal', '#d6d3c4', 'guts'],
+  fire: ['Fuego', '#f97316', 'boost'],
+  water: ['Agua', '#38bdf8', 'regen'],
+  grass: ['Planta', '#22c55e', 'regen'],
+  electric: ['Eléctrico', '#facc15', 'speed'],
+  ice: ['Hielo', '#67e8f9', 'armor'],
+  fighting: ['Lucha', '#ef4444', 'guts'],
+  poison: ['Veneno', '#c084fc', 'drain'],
+  ground: ['Tierra', '#d97706', 'armor'],
+  flying: ['Volador', '#7dd3fc', 'speed'],
+  psychic: ['Psíquico', '#d946ef', 'teleport'],
+  bug: ['Bicho', '#84cc16', 'boost'],
+  rock: ['Roca', '#b45309', 'armor'],
+  ghost: ['Fantasma', '#a855f7', 'drain'],
+  dragon: ['Dragón', '#6366f1', 'aura'],
+  dark: ['Siniestro', '#64748b', 'dodge'],
+  steel: ['Acero', '#94a3b8', 'armor'],
+  fairy: ['Hada', '#f472b6', 'teleport_shield'],
+};
+const PASSIVE_INFO = {
+  speed: ['⚡ VELOCIDAD+', '+26% velocidad.'],
+  boost: ['🔥 RITMO+', 'Se mueve y ataca más rápido.'],
+  regen: ['🌿 REGENERACIÓN', 'Recupera vida poco a poco.'],
+  armor: ['🛡️ CORAZA -20%', 'Reduce 20% el daño recibido.'],
+  guts: ['💪 AGALLAS +25%', '+25% de poder e ignora estados.'],
+  drain: ['👻 DRENADO', 'Dash intangible y roba vida con el Especial.'],
+  teleport: ['🔮 TELETRANSPORTE', 'Su Dash lo teletransporta al instante.'],
+  teleport_shield: ['✨ TELEPORT + ESCUDO', 'Dash con teletransporte y -15% daño.'],
+  aura: ['💠 AURA+', 'Su poder sube según la vida faltante.'],
+  dodge: ['💨 ESQUIVA', '+22% velocidad y Dash invulnerable.'],
+};
+
+// Arma la ficha completa de una fase a partir de su fila en species.js
+function expandStage(row, idx, base, options, single) {
+  const [id, dex, name, type, type2, [hp, atk, def, spa, spd, spe], dm, hg, ability, phys, spec, ult, ultPhys] = row;
+  const [typeName, , typePassive] = TYPE_INFO[type];
+  const meters = dm / 10;
+  const total = hp + atk + def + spa + spd + spe;
+  const kind = def + spd >= 205 ? 'armor' : spe >= 108 ? 'speed' : typePassive;
+  const height = Math.round(Math.min(63, 32 + 8.5 * Math.log2(1 + meters * 2.2)));
+  const phase = single ? 'Sin evoluciones' : options.length || idx + base === 0 ? 'Fase Básica' : idx + base === 1 ? 'Primera evolución' : 'Segunda evolución';
+  const style = spa > atk + 12 ? 'Artillero' : atk > spa + 12 ? 'Peleador' : 'Equilibrado';
+  const strong = 'A 50% HP: ';
+  return {
+    id,
+    dex: `#${String(dex).padStart(3, '0')}`,
+    name,
+    generated: true,
+    meters,
+    type,
+    secondaryType: type2 || null,
+    typeLabel: type2 ? `${typeName} / ${TYPE_INFO[type2][0]}` : typeName,
+    role: `${phase} • ${style} ${typeName}`,
+    baseStats: { hp, atk, def, spa, spd, spe },
+    jumpForce: Math.round(588 + spe * 0.45),
+    maxJumps: type === 'flying' || type2 === 'flying' ? 3 : 2,
+    weight: Number(Math.min(1.6, 0.66 + 0.055 * (hg / 10) ** 0.47).toFixed(2)),
+    width: Math.round(height * 0.85),
+    height,
+    muzzleY: Math.round(height * 0.57),
+    evoOptions: options.length ? options : null,
+    passive: { kind, name: ability, badge: PASSIVE_INFO[kind][0], desc: strong + PASSIVE_INFO[kind][1] },
+    moves: {
+      physical: { name: phys, power: Math.round(33 + atk * 0.14), category: 'physical', desc: `Golpe de cerca de tipo ${typeName}.` },
+      special: { name: spec, power: Math.round(53 + spa * 0.17), baseCd: Number((0.93 - spe * 0.001).toFixed(2)), category: 'special', desc: `Ataque a distancia de tipo ${typeName}.` },
+      ultimate: { name: ult, power: Math.round(142 + Math.max(0, total - 250) * 0.07), style: ultPhys ? 'melee' : 'ranged', category: ultPhys ? 'physical' : 'special', desc: `Descarga todo su poder ${typeName}${ultPhys ? ' de cerca' : ''}.` },
+    },
+  };
+}
+
+const RAW_SPECIES_LINES = SPECIES_LINES.map(([lineId, base, legendary, rows, , evo]) => ({
+  lineId,
+  color: TYPE_INFO[rows[rows.length - 1][3]][1],
+  xpThresholds: [0, 100, 260].slice(0, rows.length),
+  isLegendary: Boolean(legendary),
+  stages: rows.map((r, i) => expandStage(r, i, base, i === rows.length - 1 ? evo : [], rows.length === 1 && !base && !evo.length)),
+}));
+
+export const RARITIES = {
+  comun: { label: 'Común', color: '#94a3b8', price: 240 },
+  raro: { label: 'Raro', color: '#38bdf8', price: 600 },
+  epico: { label: 'Épico', color: '#c084fc', price: 1400 },
+  legendario: { label: 'Legendario', color: '#facc15', price: 3500 },
+};
+const STARTERS = new Set([
+  1, 4, 7, 152, 155, 158, 252, 255, 258, 387, 390, 393, 495, 498, 501, 650, 653, 656, 722, 725, 728, 810, 813, 816, 906, 909, 912,
+]);
+
+function rateLine(line) {
+  const total = (s) => Object.values(s.baseStats).reduce((a, b) => a + b, 0);
+  const best = total(line.finalForm);
+  const starter = STARTERS.has(Number(line.basicForm.dex.slice(1)));
+  let rarity = 'comun';
+  if (line.isLegendary) rarity = 'legendario';
+  else if (best >= 575 || line.isSecret) rarity = 'epico';
+  else if (starter || best >= 505 || line.basicForm.evoOptions?.length > 2 || line.lineId === 'pikachu') rarity = 'raro';
+  // Nivel de fuerza de cada fase, para armar rivales parejos
+  for (const s of line.stages) s.tier = total(s) < 380 ? 0 : total(s) < 470 ? 1 : 2;
+  return Object.assign(line, { rarity, isStarter: starter });
+}
+
+const ALL_LINES = [...RAW_LINES, ...RAW_LEGENDARY_LINES, ...RAW_SECRET_LINES, ...RAW_SPECIES_LINES].map((l) => rateLine(hydrateLine(l)));
+
+// Líneas que pueden aparecer como rival al azar (sin legendarios)
+export const POKEMON_LINES = ALL_LINES.filter((l) => !l.isLegendary && !l.isSecret);
+export const LEGENDARY_LINES = ALL_LINES.filter((l) => l.isLegendary);
+export const LEGENDARY_BOSSES = LEGENDARY_LINES.map((l) => l.finalForm).filter(
+  (f) => Object.values(f.baseStats).reduce((a, b) => a + b, 0) >= 560
+);
+
+export const ALL_GAME_LINES = [...ALL_LINES].sort((a, b) => Number(a.basicForm.dex.slice(1)) - Number(b.basicForm.dex.slice(1)));
 export const ALL_POKEMON_FORMS = ALL_GAME_LINES.flatMap((l) => l.stages);
-
-// Compatibilidad: POKEMON_ROSTER representa las 16 casillas normales seleccionables
-export const POKEMON_ROSTER = POKEMON_LINES.map((l) => l.basicForm);
 
 const FORM_BY_ID = new Map(ALL_POKEMON_FORMS.map((f) => [f.id, f]));
 const LINE_BY_ID = new Map();
@@ -2563,6 +2642,22 @@ export function getPokemonById(id) {
 
 export function getLineById(lineOrFormId) {
   return LINE_BY_ID.get(lineOrFormId) || POKEMON_LINES[0];
+}
+
+const POOL_BY_TIER = [0, 1, 2].map((t) => POKEMON_LINES.filter((l) => l.stages.some((s) => s.tier === t)));
+
+// Fase de una línea que mejor empareja con ese nivel de fuerza
+export function getFormForTier(lineId, tier) {
+  const { stages } = getLineById(lineId);
+  return stages.filter((s) => s.tier <= tier).pop() || stages[0];
+}
+
+// Rival al azar de fuerza parecida: la línea y su fase de ese nivel
+export function pickRivalForm(tier, excludeLineIds = []) {
+  const t = Math.max(0, Math.min(2, tier));
+  const pool = POOL_BY_TIER[t].filter((l) => !excludeLineIds.includes(l.lineId));
+  const line = pool[Math.floor(Math.random() * pool.length)];
+  return line.stages.filter((s) => s.tier === t).pop();
 }
 
 export function getPokemonByLineAndStage(lineOrFormId, stageIndex = 0) {

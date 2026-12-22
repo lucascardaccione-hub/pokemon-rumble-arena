@@ -777,29 +777,12 @@ export class VFXManager {
       const dw = drawSize * squashX;
       const dh = drawSize * squashY;
       // Tamaño del dibujo: las formas con otro encuadre se ajustan a la talla de su Pokémon base
-      const fit = getSpriteFit(node.animator.atlasKey);
+      const fit = (node.animator.meta?.fit || getSpriteFit(node.animator.atlasKey));
       const artW = dw * fit;
       const artH = dh * fit;
       const aiSize = drawSize * fit;
       const bodyCy = footPt.y + offsetY - dh * 0.36;
       const activeVisualFilter = f.getVisualFilter ? f.getVisualFilter() : f.altSkinMeta?.filter || 'none';
-
-      // 1a-0. Colchón aéreo / aura de levitación cuando el Pokémon está volando en el aire
-      if (f.isFlying && !f.onGround && !f.isFainted) {
-        ctx.save();
-        const flyPulse = 0.88 + Math.sin(nowT * 7 + idx) * 0.14;
-        ctx.strokeStyle = hexToRgba(f.data.color || '#7dd3fc', 0.62);
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.ellipse(footPt.x, footPt.y - 2, dw * 0.32 * flyPulse, 7 * flyPulse, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(224, 242, 254, 0.45)';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.ellipse(footPt.x, footPt.y + 4, dw * 0.22 * flyPulse, 4.5 * flyPulse, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
 
       // 1a. BRILLO CONTINUO DE PASIVA ACTIVA (<= 50% HP): halo elemental + chispas ascendentes
       if (f.passiveActive && !f.isFainted) {

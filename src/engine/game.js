@@ -8,10 +8,9 @@ import { Prediction } from '../net/prediction.js';
 import { ARENA_WIDTH, ARENA_HEIGHT, CRUMBLE_SEGMENTS, ITEM_TYPES, getStageById, isFighterImmuneToStage } from '../data/stages.js';
 import {
   getPokemonById,
-  POKEMON_LINES,
   LEGENDARY_BOSSES,
   getLineById,
-  getPokemonByLineAndStage,
+  pickRivalForm,
 } from '../data/pokemon.js';
 import { ThreeArenaRenderer } from '../render/threeArena.js';
 import { Fighter } from './fighter.js';
@@ -173,15 +172,16 @@ export class RumbleGame {
       this.teamSize = 1;
       this.arcadeStageIndex = 0;
       const p1Form = getPokemonById(this.p1Id);
-      const baseEvo = p1Form.evoStage || 0;
-      const maxAllowedEvo = Math.min(2, baseEvo + 1); // Nunca Básico (0) contra Fase 2 (2)
-      const pool = POKEMON_LINES.filter((l) => l.lineId !== p1Form.lineId && l.lineId !== 'mewtwo');
-      pool.sort(() => Math.random() - 0.5);
+      const baseEvo = p1Form.tier;
+      const used = [p1Form.lineId];
+      // Rivales de su nivel, y después hasta uno más
+      const pickRival = (tier) => {
+        const form = pickRivalForm(tier, used);
+        used.push(form.lineId);
+        return form.id;
+      };
 
-      const pickStage = (line, desired) =>
-        getPokemonByLineAndStage(line.lineId, Math.min(line.stages.length - 1, maxAllowedEvo, desired)).id;
-
-      // Jefe Final exclusivamente Legendario (Mewtwo, Lugia, Kyogre, Groudon o Rayquaza)
+      // Jefe Final exclusivamente Legendario
       const bossForm = LEGENDARY_BOSSES[Math.floor(Math.random() * LEGENDARY_BOSSES.length)] || getPokemonById('mewtwo');
       const bossStageMap = {
         mewtwo: 'distortion',
@@ -193,15 +193,15 @@ export class RumbleGame {
 
       this.arcadeOpponents = [
         {
-          pokeId: this.customP2Picked ? this.p2Id : pickStage(pool[0], baseEvo),
+          pokeId: this.customP2Picked ? this.p2Id : pickRival(baseEvo),
           stageId: config.stageId || 'indigo',
           diff: 'easy',
           boss: false,
           coinReward: 90,
         },
-        { pokeId: pickStage(pool[1], baseEvo), stageId: 'powerplant', diff: 'normal', boss: false, coinReward: 115 },
-        { pokeId: pickStage(pool[2], baseEvo + 1), stageId: 'volcano', diff: 'normal', boss: false, coinReward: 140 },
-        { pokeId: pickStage(pool[3], baseEvo + 1), stageId: 'rockcanyon', diff: 'hard', boss: false, coinReward: 175 },
+        { pokeId: pickRival(baseEvo), stageId: 'powerplant', diff: 'normal', boss: false, coinReward: 115 },
+        { pokeId: pickRival(baseEvo + 1), stageId: 'volcano', diff: 'normal', boss: false, coinReward: 140 },
+        { pokeId: pickRival(baseEvo + 1), stageId: 'rockcanyon', diff: 'hard', boss: false, coinReward: 175 },
         {
           pokeId: bossForm.id,
           stageId: bossStageMap[bossForm.id] || 'distortion',
@@ -230,28 +230,13 @@ export class RumbleGame {
 
   buildOfflineLineup(p1Id, p2Id) {
     const p1Form = getPokemonById(p1Id);
-    const p2RawForm = getPokemonById(p2Id);
-    const baseEvo = p1Form.evoStage || 0;
-    const maxAllowedEvo = Math.min(2, baseEvo + 1); // Máximo +1 fase sobre el jugador (nunca Básico vs Fase 2)
+    const p2Form = getPokemonById(p2Id);
 
-    // Si el usuario eligió explícitamente al rival o juega 2J Local / Espectador, respetar su elección exacta
-    const p2ClampedStage =
-      this.mode === 'pvp' || this.mode === 'spectate' || this.customP2Picked
-        ? p2RawForm.evoStage || 0
-        : Math.min(p2RawForm.evoStage || 0, maxAllowedEvo);
-    const p2Form = getPokemonByLineAndStage(p2RawForm.lineId, p2ClampedStage);
-
-    const usedLineIds = new Set([p1Form.lineId, p2Form.lineId]);
-    const extraLines = POKEMON_LINES.filter((l) => !usedLineIds.has(l.lineId) && l.lineId !== 'mewtwo');
-    extraLines.sort(() => Math.random() - 0.5);
-    let extraCursor = 0;
+    const used = [p1Form.lineId, p2Form.lineId];
     const nextBotPokeId = () => {
-      const line = extraLines[extraCursor++ % extraLines.length] || POKEMON_LINES[0];
-      const maxLineStage = Math.min(line.stages.length - 1, maxAllowedEvo);
-      const minLineStage = Math.max(0, baseEvo - 1);
-      const stageRoll =
-        minLineStage + Math.floor(Math.random() * (maxLineStage - minLineStage + 1));
-      return getPokemonByLineAndStage(line.lineId, stageRoll).id;
+      const form = pickRivalForm(p1Form.tier - 1 + Math.floor(Math.random() * 3), used);
+      used.push(form.lineId);
+      return form.id;
     };
 
     const lineup = [];
@@ -1043,7 +1028,6 @@ export class RumbleGame {
         mhp: f.maxHp,
         evc: Math.round(f.battleEvoCharge || 0),
         ibe: f.inBattleEvolved ? 1 : 0,
-        fly: f.isFlying ? 1 : 0,
         vs: Math.round((f.visualScaleMult || 1) * 100) / 100,
         pz: Math.round((f.paralyzeTimer || 0) * 100) / 100,
         pzs: f.paralyzeStyle || '',
@@ -1185,7 +1169,6 @@ export class RumbleGame {
           f.inBattleEvolved = Boolean(sf.ibe);
           if (f.inBattleEvolved) f.canBattleEvolve = false;
         }
-        if (sf.fly !== undefined) f.isFlying = Boolean(sf.fly);
         f.activeSpriteId = sf.as || f.data.id;
         if (sf.vs) f.visualScaleMult = sf.vs;
         f.paralyzeTimer = sf.pz || 0;
@@ -2311,14 +2294,11 @@ export class RumbleGame {
       ultName: f.data.moves.ultimate.name,
       zMovesEnabled: f.zMovesEnabled !== false,
       transformReady: Boolean(f.transformReady && !f.transformedMode && !f.isFainted),
-      transformBadge: f.transformSpec?.badge || '🧬 MEGA',
-      transformTitle: f.transformSpec?.title || 'Transformar',
+      transformBadge: (f.transformReady && f.getNextTransform(this.combatSettings)?.badge) || '🧬 MEGA',
       transformedMode: f.transformedMode || null,
       canBattleEvolve: Boolean(f.canBattleEvolve && !f.inBattleEvolved && !f.isFainted),
       inBattleEvolved: Boolean(f.inBattleEvolved),
       battleEvoCharge: Math.round(f.battleEvoCharge || 0),
-      canFlyNow: Boolean(f.canFlyNow),
-      isFlying: Boolean(f.isFlying),
       visualFilter: f.getVisualFilter ? f.getVisualFilter() : 'none',
       isDelta: Boolean(f.data.isDelta),
       combo: f.comboHitsDisplay,

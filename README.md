@@ -1,12 +1,20 @@
 # Poke-BattleArena
 
 Juego de combate Pokémon 2.5D en tiempo real para **PC (Teclado / Joystick)** y **Celular (Controles Táctiles)**, con:
-- **16 líneas evolutivas (44 formas GBA)**: comienzas con un Pokémon inicial aleatorio en Fase Básica y evolucionas jugando.
+- **Los 1025 Pokémon** en 590 líneas: comienzas con un inicial al azar, los comunes aparecen jugando y el resto sale del gacha o se compra con monedas del juego.
 - **Tolerancia de 3 golpes (Poise)** para cargar ataques (`X` / `Z`), **Agarre y Revoleo direccional (`V`)** con liberación `← → ← →`.
 - **Pasivas a 50% HP** con aura elemental luminosa y música de combate dinámica en 3 fases.
 - **Micro-cinemáticas de Ultimate**: despertar elemental al llegar a 1/4 HP y animación en primer plano al embocar la Ultimate (rango de golpe normal de cerca o disparo de poder de lejos).
 - **6 Estadios Pokémon por Tipo** con cancha oficial, pantalla holográfica, peligros elementales y desmoronamiento a los 15s.
 - **Salas Online en tiempo real** (`1v1`, `2v2`, `3v3`) con código e invitación por link (`?room=CODIGO`).
+
+## Créditos de los recursos
+
+- Sprites animados: [PMD SpriteCollab](https://sprites.pmdcollab.org), licencia CC BY-NC 4.0. Los autores de cada hoja figuran en ese sitio.
+- Datos, ilustraciones y gritos: [PokeAPI](https://pokeapi.co).
+- Proyecto de fans sin fines de lucro. Pokémon es marca de Nintendo, Game Freak y Creatures.
+
+Las fichas (`src/data/species.js`) y las hojas (`assets/pmd`, `assets/pixel`) se regeneran con `scripts/build-species.mjs` y `scripts/build-atlases.mjs`.
 
 ## Autodeploy en Render (igual que tus otros proyectos)
 

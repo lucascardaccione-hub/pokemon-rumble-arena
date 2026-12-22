@@ -6,7 +6,6 @@
 
 import { getPref, setPref, bindPref } from './engine/userPrefs.js';
 import {
-  POKEMON_ROSTER,
   POKEMON_LINES,
   ALL_GAME_LINES,
   ALL_POKEMON_FORMS,
@@ -14,8 +13,11 @@ import {
   getPokemonById,
   getLineById,
   getPokemonByLineAndStage,
+  getFormForTier,
   getTypeMatchupSummary,
   isLegendaryOrSecret,
+  pickRivalForm,
+  RARITIES,
 } from './data/pokemon.js';
 import { STAGES } from './data/stages.js';
 import {
@@ -26,11 +28,10 @@ import {
   getSignatureSkillForPokemon,
   getElementMeta,
   getAltSkinMeta,
-  canFormFly,
   composeVisualFilter,
 } from './data/movesCatalog.js';
 import { ACTION_LABELS, formatKeyCode, formatGamepadBinding } from './engine/input.js';
-import { progression, SHOP_PRICES } from './engine/progression.js';
+import { progression, GACHA, SHOP_PRICES } from './engine/progression.js';
 import { RumbleGame } from './engine/game.js';
 import { createStageObjects } from './engine/stageObjects.js';
 import {
@@ -39,7 +40,7 @@ import {
 } from './engine/cup.js';
 import { RoomClient } from './net/roomClient.js';
 import { audio } from './engine/audio.js';
-import { FighterSpriteAnimator, getStillFrame, preloadSprites } from './render/spriteAnimator.js';
+import { FighterSpriteAnimator, getFraming, getStillFrame, preloadSprites } from './render/spriteAnimator.js';
 import { assetUrl } from './assetUrl.js';
 
 // ============================================================================
@@ -49,27 +50,31 @@ const uiAnimatedSprites = new Map();
 let uiSpritesRaf = null;
 let uiSpritesLastTs = performance.now();
 
-function computeSmartSpriteZoom(pokeId, requestedZoom = null) {
-  const p = getPokemonById(pokeId);
-  const h = p?.height || 44;
-  // Escala generosa inversa a la altura en píxeles del sprite para que tanto básicos pequeños como evoluciones finales se vean GRANDES
-  const autoZoom = Math.max(1.62, Math.min(2.26, 94 / h));
-  if (!requestedZoom) return autoZoom;
-  return Math.max(requestedZoom, autoZoom * 0.96);
-}
+// En una grilla de cientos de tarjetas solo se animan las que están a la vista
+const spriteWatcher = new IntersectionObserver(
+  (entries) => {
+    for (const e of entries) {
+      const item = uiAnimatedSprites.get(e.target);
+      if (item) item.onScreen = e.isIntersecting;
+    }
+  },
+  { rootMargin: '80px' }
+);
 
 function bindAnimatedSpriteCanvas(canvas, pokeId, isShiny = false, opts = {}) {
   if (!canvas) return;
   const existing = uiAnimatedSprites.get(canvas);
   const key = isShiny ? `${pokeId}_shiny` : pokeId;
   const changed = !existing || existing.key !== key;
-  const effectiveZoom = opts.rawZoom ? opts.zoom || 1.35 : computeSmartSpriteZoom(pokeId, opts.zoom);
+  const effectiveZoom = opts.rawZoom ? opts.zoom || 1.35 : null; // null: se encuadra según el dibujo
 
   if (!existing) {
     const animator = new FighterSpriteAnimator();
     if (!opts.lazy) animator.loadPokemon(pokeId, isShiny);
+    if (opts.lazy) spriteWatcher.observe(canvas);
     uiAnimatedSprites.set(canvas, {
       lazy: Boolean(opts.lazy),
+      onScreen: !opts.lazy,
       canvas,
       animator,
       key,
@@ -133,8 +138,10 @@ function ensureUiSpriteLoop() {
       for (const [canvas, item] of uiAnimatedSprites.entries()) {
         if (!canvas.isConnected) {
           uiAnimatedSprites.delete(canvas);
+          spriteWatcher.unobserve(canvas);
           continue;
         }
+        if (!item.onScreen) continue;
         if (canvas.offsetWidth === 0 || canvas.offsetHeight === 0) continue;
 
         let activeAction = item.baseAction;
@@ -181,7 +188,7 @@ function ensureUiSpriteLoop() {
         if (item.cssFilter && item.cssFilter !== 'none') {
           ctx.filter = item.cssFilter;
         }
-        const drawS = Math.min(cw, ch) * item.zoom;
+        const drawS = Math.min(cw, ch) * (item.zoom || getFraming(item.key) || 1.7);
         const anchorShiftY = ch * 0.87 + drawS * (frame.anchorYRatio || 0.125);
         ctx.drawImage(
           frame.image,
@@ -203,17 +210,9 @@ function ensureUiSpriteLoop() {
   uiSpritesRaf = requestAnimationFrame(tick);
 }
 
-function pickRandomCpuRival(excludeLineId, playerStage = 0) {
-  const maxAllowed = Math.min(2, playerStage + 1);
-  const pool = POKEMON_LINES.filter((l) => l.lineId !== excludeLineId && l.lineId !== 'mewtwo');
-  const line = pool[Math.floor(Math.random() * pool.length)] || POKEMON_LINES[0];
-  const minSt = Math.max(0, playerStage - 1);
-  const maxSt = Math.min(line.stages.length - 1, maxAllowed);
-  const stageIdx = minSt + Math.floor(Math.random() * (maxSt - minSt + 1));
-  return {
-    lineId: line.lineId,
-    form: getPokemonByLineAndStage(line.lineId, stageIdx),
-  };
+function pickRandomCpuRival(excludeLineId, playerTier = 0) {
+  const form = pickRivalForm(playerTier - 1 + Math.floor(Math.random() * 3), [excludeLineId]);
+  return { lineId: form.lineId, form };
 }
 
 const WELCOME_SEEN_KEY = 'poke_battlearena_welcomed_v1';
@@ -239,10 +238,9 @@ const state = {
   p1Shiny: progression.hasShinyUnlocked(starterLineId) && progression.ensureBuildEntry(starterLineId).useShiny,
   p2Shiny: false,
   raidBossId: getPref('raidBoss', 'rayquaza'),
-  rotomSessionUnlocked: false,
   rotomTargetSlot: 1,
   rotomPickShiny: false,
-  activeShopTab: 'pokemon',
+  activeShopTab: 'gacha',
   stageId: STAGES.some((s) => s.id === getPref('stage')) ? getPref('stage') : 'indigo',
   waitingRemap: null,
   lockNoticeTimer: null,
@@ -274,10 +272,10 @@ const modals = {
 };
 
 function syncCoinLabels() {
-  const coins = progression.getCoins();
+  const coins = progression.getCoinsLabel();
   ['lblCoinsTop', 'lblCoinsSelect', 'lblShopCoins'].forEach((id) => {
     const el = document.getElementById(id);
-    if (el) el.textContent = String(coins);
+    if (el) el.textContent = coins;
   });
 }
 
@@ -523,6 +521,9 @@ function showVictoryModal(result) {
       );
     }
 
+    if (xpRes.branchForm) {
+      parts.push(`✨ <strong>¡NUEVA EVOLUCIÓN!</strong> ${xpRes.status.currentForm.name} te consiguió a <strong>${xpRes.branchForm.name}</strong>`);
+    }
     if (xpRes.newlyLearnedMoves && xpRes.newlyLearnedMoves.length > 0) {
       const mNames = xpRes.newlyLearnedMoves.map((m) => `<strong>${m.name}</strong>`).join(', ');
       parts.push(`⚔️ <strong>¡NUEVO ATAQUE APRENDIDO!</strong> Desbloqueaste ${mNames} para equipar.`);
@@ -545,7 +546,7 @@ function showVictoryModal(result) {
     }
     if (xpRes.unlockedNewPokemon) {
       parts.push(
-        `🎉 <strong>¡NUEVO POKÉMON ALEATORIO!</strong> Conseguiste a <strong>${xpRes.unlockedNewPokemon.name}</strong> (${xpRes.unlockedToday}/${xpRes.dailyLimit} de hoy)`
+        `🎉 <strong>¡NUEVO POKÉMON COMÚN!</strong> Conseguiste a <strong>${xpRes.unlockedNewPokemon.name}</strong> (${xpRes.unlockedToday}/${xpRes.dailyLimit} de hoy)`
       );
     } else if (progression.getRemainingToday() > 0) {
       parts.push(`🎁 Te quedan ${progression.getRemainingToday()} desbloqueos de Pokémon hoy.`);
@@ -671,6 +672,7 @@ const normalizeText = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]
 function applyRosterFilter() {
   const q = normalizeText(document.getElementById('inpRosterSearch').value.trim());
   const type = document.getElementById('selRosterType').value;
+  const rarity = document.getElementById('selRosterRarity').value;
   const ownedOnly = document.getElementById('chkRosterOwned').checked;
   let visible = 0;
   document.querySelectorAll('#rosterGrid .poke-card').forEach((card) => {
@@ -678,6 +680,7 @@ function applyRosterFilter() {
     const ok =
       (!q || line.stages.some((st) => normalizeText(st.name).includes(q))) &&
       (!type || line.stages.some((st) => st.type === type || getPokemonById(st.id).secondaryType === type)) &&
+      (!rarity || line.rarity === rarity) &&
       (!ownedOnly || progression.isUnlocked(line.lineId));
     card.classList.toggle('hidden', !ok);
     if (ok) visible++;
@@ -687,7 +690,13 @@ function applyRosterFilter() {
 
 function initRosterFilter() {
   const sel = document.getElementById('selRosterType');
-  const types = [...new Set(POKEMON_LINES.flatMap((l) => l.stages.map((st) => st.type)))];
+  const rarSel = document.getElementById('selRosterRarity');
+  for (const [id, r] of Object.entries(RARITIES)) {
+    rarSel.add(new Option(r.label, id));
+    document.getElementById('selShopRarity').add(new Option(r.label, id));
+  }
+  rarSel.addEventListener('change', applyRosterFilter);
+  const types = Object.keys(ELEMENT_META);
   types
     .map((t) => ({ t, label: getElementMeta(t).label }))
     .sort((a, b) => a.label.localeCompare(b.label))
@@ -783,13 +792,14 @@ function flashLockedNotice(form) {
   if (!banner || !txt) return;
 
   const remToday = progression.getRemainingToday();
-  const daysLeft = progression.getDaysUntilUnlock(form.lineId);
+  const line = getLineById(form.lineId);
+  const buyTxt = `sale en el Gacha o se compra por ${progression.getPokemonPrice(line.lineId)} 🪙`;
   const whenTxt =
-    remToday > 0
-      ? `¡Juega combates hoy para desbloquear nuevos Pokémon! (te quedan ${remToday} hoy)`
-      : daysLeft <= 1
-        ? 'Cupo de 5/5 de hoy completo — Vuelve mañana'
-        : `Disponible en ${daysLeft} días (5 por día jugando)`;
+    line.rarity !== 'comun'
+      ? `${RARITIES[line.rarity].label}: ${buyTxt}`
+      : remToday > 0
+        ? `puede aparecer jugando (te quedan ${remToday} hoy), ${buyTxt}`
+        : `vuelve a aparecer jugando mañana, ${buyTxt}`;
   banner.classList.remove('new-unlock');
   banner.classList.add('warn-lock');
   txt.textContent = `🔒 ${form.name} bloqueado — ${whenTxt}`;
@@ -802,10 +812,6 @@ function flashLockedNotice(form) {
 
 function canPickLineForSlot(lineId, slotNum = state.activePickSlot) {
   if (!lineId) return false;
-  const legOrSec = isLegendaryOrSecret(lineId);
-  if (legOrSec && !progression.isRotomHackUnlocked()) {
-    return false;
-  }
   if (state.mode === 'spectate') {
     return true;
   }
@@ -815,18 +821,15 @@ function canPickLineForSlot(lineId, slotNum = state.activePickSlot) {
   return progression.isUnlocked(lineId);
 }
 
+// Los propios primero; dentro de cada grupo, por número de Pokédex
 function getVisibleRosterLines() {
-  if (!progression.isRotomHackUnlocked()) {
-    return POKEMON_LINES;
-  }
-  const extraUnlocked = ALL_GAME_LINES.filter(
-    (l) => isLegendaryOrSecret(l.lineId) && progression.isUnlocked(l.lineId)
-  );
-  return [...POKEMON_LINES, ...extraUnlocked];
+  const own = (l) => (progression.isUnlocked(l.lineId) ? 0 : 1);
+  return [...ALL_GAME_LINES].sort((a, b) => own(a) - own(b));
 }
 
 function buildRosterGrid() {
   const grid = document.getElementById('rosterGrid');
+  const scroll = grid.scrollTop;
   grid.innerHTML = '';
 
   for (const line of getVisibleRosterLines()) {
@@ -835,6 +838,8 @@ function buildRosterGrid() {
     card.type = 'button';
     card.className = `poke-card ${isLegendaryOrSecret(line.lineId) ? 'legendary-card' : ''}`;
     card.dataset.id = line.lineId;
+    card.style.setProperty('--rarity', RARITIES[line.rarity].color);
+    card.title = RARITIES[line.rarity].label;
 
     const thumb = document.createElement('canvas');
     thumb.width = 128;
@@ -894,14 +899,12 @@ function buildRosterGrid() {
       } else {
         state.p2Id = line.lineId;
         state.cpuRandomRival = false;
-        const lineP2 = getLineById(line.lineId);
-        const p1Stage = progression.getCurrentForm(state.p1Id).evoStage || 0;
         const isHumanP2 = state.mode === 'pvp' || state.mode === 'raid_local';
-        const defaultCpuStage = Math.min(lineP2.stages.length - 1, p1Stage);
-        state.p2StageOverride = isHumanP2 ? null : defaultCpuStage;
+        const cpuForm = getFormForTier(line.lineId, progression.getCurrentForm(state.p1Id).tier);
+        state.p2StageOverride = isHumanP2 ? null : cpuForm.evoStage;
         state.p2FormOverride = isHumanP2
           ? progression.getCurrentForm(line.lineId)
-          : getPokemonByLineAndStage(line.lineId, defaultCpuStage);
+          : cpuForm;
       }
       refreshSelectionUI();
     });
@@ -909,6 +912,7 @@ function buildRosterGrid() {
     grid.appendChild(card);
   }
   applyRosterFilter();
+  grid.scrollTop = scroll;
 }
 
 function buildStageGrid() {
@@ -991,7 +995,6 @@ function renderStagePreview(stageObj = null) {
         team: 0,
         data: p1Form,
         isShiny: state.p1Shiny,
-        isFlying: canFormFly(p1Form.id),
         getVisualFilter: () => p1PreviewFilter,
         x: st.spawn1.x,
         y: st.groundY,
@@ -1014,7 +1017,6 @@ function renderStagePreview(stageObj = null) {
         team: 1,
         data: p2Form,
         isShiny: state.p2Shiny,
-        isFlying: canFormFly(p2Form.id),
         getVisualFilter: () => p2PreviewFilter,
         x: st.spawn2.x,
         y: st.groundY,
@@ -1292,12 +1294,11 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
 
   const exactTrans = resolveTransformationForForm(poke, cs);
   const sigSkill = getSignatureSkillForPokemon(poke);
-  const canFlyForm = canFormFly(poke.id);
-  const transformNote = exactTrans
+  const nextName = poke.nextEvoName || (poke.evoOptions && `${poke.evoOptions.map((id) => getPokemonById(id).name).join(', ')} (al azar)`);
+  const transformNote = nextName
+    ? `🧬 Con botón: evoluciona a <strong>${nextName}</strong> (Round 2 a 50% HP). Después, si el rival se transforma, puede hacerlo también.`
+    : exactTrans
     ? `${exactTrans.badge} Con botón: <strong>${exactTrans.title}</strong> (Round 2 a 50% HP)`
-    : '';
-  const flyBadgeNote = canFlyForm
-    ? `<div style="margin-top:4px;color:#7dd3fc;font-weight:700;font-size:0.74rem">🪽 Vuelo Natural: [↑] vuela con desplazamiento más lento • [↓] baja cayendo</div>`
     : '';
 
   const evoChipsHtml = evoStatus.line.stages
@@ -1311,9 +1312,9 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
   const evoXpText = isCpuSlot
     ? 'Fase evolutiva seleccionada'
     : poke.isLegendary
-      ? '👑 Jefe Pokémon Legendario'
+      ? '👑 Pokémon Legendario'
       : evoStatus.isMaxStage
-        ? '⭐ Fase Evolutiva Final'
+        ? poke.evoOptions ? `Cada 200 XP te consigue una evolución al azar (${evoStatus.xp % 200}/200)` : '⭐ Fase Evolutiva Final'
         : `XP ${evoStatus.xpCurrentTier}/${evoStatus.xpTargetTier} → ${evoStatus.nextForm.name}`;
 
   const hpPct = Math.min(100, Math.round((poke.hp / 2250) * 100));
@@ -1384,7 +1385,7 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
       <span>${activeDelta ? 'δ ' : ''}${poke.name}${isShiny ? ' ✨' : ''}</span>
       <span class="mini-tag">${displayedTypeLabel}</span>
     </h3>
-    <div class="tactical-role-line">${poke.role || 'Combatiente Pokémon'}${flyBadgeNote}</div>
+    <div class="tactical-role-line">${poke.role || 'Combatiente Pokémon'}</div>
     <div class="evo-box">
       <div class="evo-chain-row">${evoChipsHtml}</div>
       <div class="evo-xp-label">${evoXpText}</div>
@@ -1613,6 +1614,14 @@ function refreshSelectionUI() {
     const canPickHere = canPickLineForSlot(lineId, isOnlinePick ? 1 : state.activePickSlot);
     const isP1 = lineId === state.p1Id;
     const isP2 = !isOnlinePick && lineId === state.p2Id;
+    // Con cientos de tarjetas, solo se rehace la que cambió
+    const eq = progression.buildsData.equipped[lineId];
+    const stamp = [
+      form.id, unlocked, canPickHere, isP1, isP2, isP1 && state.p1Shiny, isP2 && state.p2Shiny, isPvp, isSpectate, remToday > 0,
+      progression.hasShinyUnlocked(lineId), progression.getDeltaType(lineId), eq?.altSkin, eq?.useDelta,
+    ].join('|');
+    if (card.dataset.stamp === stamp) return;
+    card.dataset.stamp = stamp;
 
     card.classList.toggle('locked', !canPickHere);
     card.classList.toggle('sel-p1', isP1);
@@ -1632,14 +1641,14 @@ function refreshSelectionUI() {
       });
     }
 
-    const lockPillTxt = remToday > 0 ? '🔒 Juega' : `🔒 ${SHOP_PRICES.pokemon}🪙`;
+    const lockPillTxt = remToday > 0 && getLineById(lineId).rarity === 'comun' ? '🔒 Juega' : `🔒 ${progression.getPokemonPrice(lineId)}🪙`;
     const metaWrap = document.getElementById(`meta-${lineId}`);
     if (metaWrap) {
       const hasD = progression.getDeltaType(lineId);
       const dTag = hasD ? ` ${getElementMeta(hasD).icon}δ` : '';
-      const sTag = progression.hasShinyUnlocked(lineId) ? ' ✨' : '';
+      const sTag = !progression.isRotomHackUnlocked() && progression.hasShinyUnlocked(lineId) ? ' ✨' : '';
       const legTag = lineId === 'rotom' ? ' ⚡' : isLegendaryOrSecret(lineId) ? ' 👑' : '';
-      metaWrap.innerHTML = `<span class="poke-name">${form.name}${legTag}${dTag}${sTag}</span>`;
+      metaWrap.innerHTML = `<span class="poke-name">${form.name}</span><span class="poke-marks">${legTag}${dTag}${sTag}</span>`;
     }
 
     const badgeWrap = document.getElementById(`badges-${lineId}`);
@@ -1672,10 +1681,7 @@ function refreshSelectionUI() {
     ? progression.getCurrentForm(state.p2Id)
     : state.p2FormOverride && getLineById(state.p2FormOverride.id).lineId === state.p2Id
       ? state.p2FormOverride
-      : getPokemonByLineAndStage(
-          state.p2Id,
-          Math.min(getLineById(state.p2Id).stages.length - 1, p1Form.evoStage || 0)
-        );
+      : getFormForTier(state.p2Id, p1Form.tier);
 
   const p1Eq = progression.ensureBuildEntry(state.p1Id);
   const p2Eq = isPvp ? progression.ensureBuildEntry(state.p2Id) : null;
@@ -1955,17 +1961,11 @@ function buildOnlineLineup(room) {
   }
 
   const hostForm = getPokemonById(room.members[0]?.pokeId || 'charmander');
-  const targetEvo = hostForm.evoStage || 0;
-  const usedLineIds = new Set(room.members.map((m) => getPokemonById(m.pokeId).lineId));
-  const extraLines = POKEMON_LINES.filter((l) => !usedLineIds.has(l.lineId));
-  extraLines.sort(() => Math.random() - 0.5);
-  let cursor = 0;
+  const used = room.members.map((m) => getPokemonById(m.pokeId).lineId);
   const nextBot = () => {
-    const line = extraLines[cursor++ % extraLines.length] || POKEMON_LINES[0];
-    const maxStage = Math.min(line.stages.length - 1, targetEvo + 1);
-    const minStage = Math.max(0, targetEvo - 1);
-    const stIdx = minStage + Math.floor(Math.random() * (maxStage - minStage + 1));
-    return getPokemonByLineAndStage(line.lineId, stIdx).id;
+    const form = pickRivalForm(hostForm.tier - 1 + Math.floor(Math.random() * 3), used);
+    used.push(form.lineId);
+    return form.id;
   };
 
   const lineup = [];
@@ -2105,8 +2105,7 @@ function launchBattle() {
   } else if (state.p2FormOverride && getLineById(state.p2FormOverride.id).lineId === state.p2Id) {
     p2Form = state.p2FormOverride;
   } else {
-    const stIdx = Math.min(getLineById(state.p2Id).stages.length - 1, p1Form.evoStage || 0);
-    p2Form = getPokemonByLineAndStage(state.p2Id, stIdx);
+    p2Form = getFormForTier(state.p2Id, p1Form.tier);
   }
 
   const combatSettings = progression.getCombatSettings();
@@ -2118,7 +2117,7 @@ function launchBattle() {
   if (state.mode === 'spectate' && state.spectateKind === 'run') {
     // Run para mirar: cuatro CPU contra el jefe; las dos que faltan salen al azar
     const bossForm = resolveRaidBossForm(state.raidBossId);
-    const extras = pickCupRivals([state.p1Id, state.p2Id], p1Form.evoStage || 0, 2);
+    const extras = pickCupRivals([state.p1Id, state.p2Id], p1Form.tier, 2);
     const squad = [
       { pokeId: p1Form.id, isShiny: p1Build.isShiny, buildConfig: p1Build },
       { pokeId: p2Form.id, isShiny: p2Build.isShiny, buildConfig: p2Build },
@@ -2222,17 +2221,13 @@ function launchBattle() {
 // MODO CUP: TORNEO POR CRUCES
 // ============================================================================
 // Rivales de nivel parejo al del jugador, sin repetir línea evolutiva
-function pickCupRivals(usedLineIds, evoStage, count) {
-  const lines = POKEMON_LINES.filter((l) => !usedLineIds.includes(l.lineId) && l.lineId !== 'mewtwo');
-  return lines
-    .sort(() => Math.random() - 0.5)
-    .slice(0, count)
-    .map((line) => {
-      const min = Math.max(0, evoStage - 1);
-      const max = Math.min(line.stages.length - 1, evoStage + 1, 2);
-      const stage = Math.min(max, min + Math.floor(Math.random() * (max - min + 1)));
-      return { pokeId: getPokemonByLineAndStage(line.lineId, stage).id, isShiny: Math.random() < 0.08, build: null };
-    });
+function pickCupRivals(usedLineIds, tier, count) {
+  const used = [...usedLineIds];
+  return Array.from({ length: count }, () => {
+    const form = pickRivalForm(tier - 1 + Math.floor(Math.random() * 3), used);
+    used.push(form.lineId);
+    return { pokeId: form.id, isShiny: Math.random() < 0.08, build: null };
+  });
 }
 
 function startCup() {
@@ -2245,12 +2240,12 @@ function startCup() {
   const rival = state.p2FormOverride;
   const p2Form = rival && getLineById(rival.id).lineId === state.p2Id
     ? rival
-    : getPokemonByLineAndStage(state.p2Id, Math.min(getLineById(state.p2Id).stages.length - 1, p1Form.evoStage || 0));
+    : getFormForTier(state.p2Id, p1Form.tier);
   const cup = createCup(
     [
       { pokeId: p1Form.id, isShiny: p1Build.isShiny, build: p1Build, isPlayer: playing },
       { pokeId: p2Form.id, isShiny: false, build: null },
-      ...pickCupRivals([state.p1Id, state.p2Id], p1Form.evoStage || 0, CUP_SIZE - 2),
+      ...pickCupRivals([state.p1Id, state.p2Id], p1Form.tier, CUP_SIZE - 2),
     ],
     STAGES.map((s) => s.id)
   );
@@ -2406,8 +2401,7 @@ function updateBattleHud(snap) {
   document.getElementById('skillsDock').classList.toggle('hidden', !localF.isLocalPlayer);
   const moveDockSpan = document.querySelector('#dockMoveKeys')?.nextElementSibling;
   if (moveDockSpan) {
-    moveDockSpan.textContent = localF.canFlyNow ? 'Volar' : 'Mover';
-    document.getElementById('lblTouchJump').textContent = localF.canFlyNow ? 'Volar' : 'Salto';
+    moveDockSpan.textContent = 'Mover';
   }
   document.getElementById('lblPhys').textContent = localF.physName;
   document.getElementById('lblSpec').textContent = localF.spName;
@@ -2752,8 +2746,8 @@ function openRotomModal() {
   const msg = document.getElementById('rotomFeedbackMsg');
   const panel = document.getElementById('rotomHackPanel');
   inp.value = '';
-  if (state.rotomSessionUnlocked) {
-    msg.textContent = '⚡ HackPanel Rotom activo en esta sesión.';
+  if (progression.isRotomHackUnlocked()) {
+    msg.textContent = '⚡ Código FASO activo: monedas infinitas, todas las MT, skins y Shiny.';
     msg.classList.add('ok');
     panel.classList.remove('hidden');
     renderRotomHackGrid();
@@ -2773,8 +2767,6 @@ function submitRotomTerminalCode() {
 
   // Validación 100% literal y exacta: únicamente "FASO"
   if (rawVal !== 'FASO') {
-    state.rotomSessionUnlocked = false;
-    panel.classList.add('hidden');
     msg.classList.remove('ok');
     msg.textContent = '¡Lo siento, mis funciones aun no están disponibles!';
     return;
@@ -2782,7 +2774,7 @@ function submitRotomTerminalCode() {
 
   const res = progression.submitRotomCode(rawVal);
   if (res.ok) {
-    state.rotomSessionUnlocked = true;
+    syncCoinLabels();
     msg.classList.add('ok');
     msg.textContent = res.message;
     panel.classList.remove('hidden');
@@ -2810,11 +2802,11 @@ function renderRotomHackGrid() {
   grid.innerHTML = forms
     .map((f) => {
       const isLeg = Boolean(f.isLegendary || f.isSecret);
-      const tag = f.isLegendary ? '👑 LEGENDARIO' : f.isSecret ? '⚡ SECRETO' : `Fase ${f.evoStage + 1}`;
+      const tag = f.isLegendary ? '👑 LEGENDARIO' : RARITIES[getLineById(f.id).rarity].label;
       return `
         <button type="button" class="rotom-poke-item ${isLeg ? 'legendary' : ''}" data-rotom-form="${f.id}">
           <span class="rotom-poke-tag">${tag}</span>
-          <img src="${getGbaPortraitUrl(f.id, state.rotomPickShiny)}" alt="${f.name}" />
+          <img loading="lazy" src="${getGbaPortraitUrl(f.id, state.rotomPickShiny)}" alt="" />
           <strong>${f.name}</strong>
           <span style="font-size:0.64rem;color:#94a3b8">${f.typeLabel}</span>
         </button>
@@ -2858,8 +2850,61 @@ function renderRotomHackGrid() {
   });
 }
 
+const SHOP_PAGE = 48;
+
+// Resultado de una tirada: las cartas se dan vuelta de a una, de la más común a la más rara
+function showGachaPulls(pulls) {
+  const order = Object.keys(RARITIES);
+  const sorted = [...pulls].sort((a, b) => order.indexOf(a.rarity) - order.indexOf(b.rarity));
+  document.getElementById('gachaResults').innerHTML = sorted
+    .map(({ line, rarity, isNew, refund, shiny }, i) => {
+      const r = RARITIES[rarity];
+      const form = line.basicForm;
+      return `
+        <div class="gacha-card ${rarity}" style="--rarity:${r.color}; animation-delay:${i * 0.13}s">
+          <span class="gacha-rarity">${r.label}</span>
+          <img src="${getGbaPortraitUrl(form.id, shiny)}" alt="" />
+          <strong>${form.name}${shiny ? ' ✨' : ''}</strong>
+          <span class="gacha-note ${isNew ? 'new' : ''}">${isNew ? '¡Nuevo!' : `Repetido: +${refund} 🪙`}</span>
+        </div>`;
+    })
+    .join('');
+  const best = sorted[sorted.length - 1].rarity;
+  audio.play(best === 'legendario' ? 'ultReadySurge' : best === 'epico' ? 'passiveAwaken' : 'coin');
+}
+
+function renderGacha(container) {
+  const pity = GACHA.pity - progression.buildsData.gachaPity;
+  const odds = Object.entries(GACHA.odds)
+    .map(([id, p]) => `<li style="--rarity:${RARITIES[id].color}">${RARITIES[id].label} <strong>${Math.round(p * 100)}%</strong></li>`)
+    .join('');
+  container.innerHTML = `
+    <div class="gacha-panel">
+      <div class="gacha-buttons">
+        ${[1, 10].map((n) => `<button type="button" class="gacha-pull" data-pull="${n}">Tirar ${n === 1 ? 'una vez' : 'diez'}<span>${GACHA.price[n]} 🪙</span></button>`).join('')}
+      </div>
+      <ul class="gacha-odds">${odds}</ul>
+      <p>Legendario asegurado en ${pity} ${pity === 1 ? 'tirada' : 'tiradas'} como mucho. La tirada de diez trae al menos un raro. Los repetidos devuelven monedas. Solo usa monedas ganadas jugando.</p>
+      <div id="gachaResults" class="gacha-results"></div>
+    </div>`;
+  container.querySelectorAll('[data-pull]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const res = progression.pullGacha(Number(b.dataset.pull));
+      document.getElementById('shopStatusMsg').textContent = res.ok ? '' : `⚠️ ${res.msg}`;
+      if (!res.ok) return;
+      syncCoinLabels();
+      renderGacha(container);
+      showGachaPulls(res.pulls);
+      buildRosterGrid();
+      refreshSelectionUI();
+      updateDailyBannerDefault();
+    })
+  );
+}
+
 function openShopModal(tab = null) {
   if (tab) state.activeShopTab = tab;
+  state.shopLimit = SHOP_PAGE;
   syncCoinLabels();
   document.getElementById('shopStatusMsg').textContent = '';
   renderShopItems();
@@ -2870,16 +2915,30 @@ function renderShopItems() {
   syncCoinLabels();
   const container = document.getElementById('shopItemsContainer');
   const msgEl = document.getElementById('shopStatusMsg');
-  const coins = progression.getCoins();
+  const coins = progression.getCoinsLabel();
+  const isGacha = state.activeShopTab === 'gacha';
+  document.getElementById('shopTools').classList.toggle('hidden', isGacha);
+  container.classList.toggle('gacha', isGacha);
 
   document.querySelectorAll('[data-shop-tab]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.shopTab === state.activeShopTab);
   });
 
+  if (isGacha) {
+    renderGacha(container);
+    return;
+  }
+
+  const query = normalizeText(document.getElementById('inpShopSearch').value.trim());
+  const rarity = document.getElementById('selShopRarity').value;
+  const lines = ALL_GAME_LINES.filter(
+    (l) => (!rarity || l.rarity === rarity) && (!query || l.stages.some((s) => normalizeText(s.name).includes(query)))
+  );
+  const ownLines = lines.filter((l) => progression.isUnlocked(l.lineId));
   const cards = [];
 
   if (state.activeShopTab === 'pokemon') {
-    for (const line of POKEMON_LINES) {
+    for (const line of lines.sort((a, b) => progression.isUnlocked(a.lineId) - progression.isUnlocked(b.lineId))) {
       const owned = progression.isUnlocked(line.lineId);
       const form = line.basicForm;
       cards.push(`
@@ -2888,19 +2947,18 @@ function renderShopItems() {
             <img src="${getGbaPortraitUrl(form.id, false)}" alt="${form.name}" />
             <div>
               <h4>${form.name}</h4>
-              <p>${getElementMeta(form.type).icon} ${form.typeLabel} • ${line.stages.length} fases</p>
+              <p>${getElementMeta(form.type).icon} ${form.typeLabel}</p>
             </div>
           </div>
-          <p>${form.passive.name}: ${form.passive.desc}</p>
+          <p><strong style="color:${RARITIES[line.rarity].color}">${RARITIES[line.rarity].label}</strong>${line.stages.length > 1 ? ` • llega a ${line.finalForm.name}` : ''}</p>
           <button type="button" class="shop-buy-btn" data-buy-poke="${line.lineId}" ${owned ? 'disabled' : ''}>
-            ${owned ? '✔ Desbloqueado' : `Desbloquear • ${SHOP_PRICES.pokemon} 🪙`}
+            ${owned ? '✔ Desbloqueado' : `Desbloquear • ${progression.getPokemonPrice(line.lineId)} 🪙`}
           </button>
         </div>
       `);
     }
   } else if (state.activeShopTab === 'skins') {
-    const unlockedLines = POKEMON_LINES.filter((l) => progression.isUnlocked(l.lineId));
-    for (const line of unlockedLines) {
+    for (const line of ownLines) {
       const form = progression.getCurrentForm(line.lineId);
       const hasShiny = progression.hasShinyUnlocked(line.lineId);
       const deltaT = progression.getDeltaType(line.lineId);
@@ -2954,7 +3012,7 @@ function renderShopItems() {
       }
     }
   } else {
-    for (const tm of TM_CATALOG) {
+    for (const tm of rarity ? [] : TM_CATALOG.filter((t) => !query || normalizeText(t.name).includes(query))) {
       const ownedTm = progression.buildsData.unlockedTms.includes(tm.id);
       const meta = getElementMeta(tm.type);
       const tmCost = tm.price || SHOP_PRICES.tm;
@@ -2970,7 +3028,7 @@ function renderShopItems() {
         </div>
       `);
     }
-    for (const line of POKEMON_LINES.filter((l) => progression.isUnlocked(l.lineId))) {
+    for (const line of ownLines) {
       const entry = progression.ensureEvoEntry(line.lineId);
       const allLearned = entry.battles >= 18;
       const form = progression.getCurrentForm(line.lineId);
@@ -2991,8 +3049,15 @@ function renderShopItems() {
     }
   }
 
+  const hiddenCount = cards.length - state.shopLimit;
   container.innerHTML =
-    cards.join('') || `<p class="modal-sub">Desbloquea Pokémon para ver más opciones (Saldo: ${coins} 🪙).</p>`;
+    cards.slice(0, state.shopLimit).join('') +
+      (hiddenCount > 0 ? `<button type="button" id="btnShopMore" class="secondary-btn shop-more">Mostrar más (${hiddenCount})</button>` : '') ||
+    `<p class="modal-sub">${query || rarity ? 'Nada coincide con esa búsqueda.' : `Desbloquea Pokémon para ver más opciones (Saldo: ${coins} 🪙).`}</p>`;
+  document.getElementById('btnShopMore')?.addEventListener('click', () => {
+    state.shopLimit += SHOP_PAGE;
+    renderShopItems();
+  });
 
   const handleRes = (res) => {
     msgEl.textContent = `${res.ok ? '✅' : '⚠️'} ${res.msg}`;
@@ -3098,8 +3163,7 @@ function bindEvents() {
       state.activePickSlot = 1;
       state.cpuRandomRival = m === 'cpu' || m === 'spectate' || m === 'cup';
       if (state.cpuRandomRival) {
-        const p1Stage = progression.getCurrentForm(state.p1Id).evoStage || 0;
-        const randPick = pickRandomCpuRival(state.p1Id, p1Stage);
+        const randPick = pickRandomCpuRival(state.p1Id, progression.getCurrentForm(state.p1Id).tier);
         state.p2Id = randPick.lineId;
         state.p2FormOverride = randPick.form;
       }
@@ -3159,6 +3223,12 @@ function bindEvents() {
     if (el) el.addEventListener('click', () => openShopModal());
   });
   document.getElementById('btnCloseShop').addEventListener('click', () => modals.shop.classList.add('hidden'));
+  for (const id of ['inpShopSearch', 'selShopRarity']) {
+    document.getElementById(id).addEventListener('input', () => {
+      state.shopLimit = SHOP_PAGE;
+      renderShopItems();
+    });
+  }
   document.querySelectorAll('[data-shop-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.activeShopTab = btn.dataset.shopTab;
@@ -3380,7 +3450,7 @@ function bindEvents() {
 
   document.getElementById('btnRandomFighters').addEventListener('click', () => {
     const unlockedIds = progression.getUnlockedIds();
-    const allIds = POKEMON_LINES.map((l) => l.lineId);
+    const allIds = ALL_GAME_LINES.map((l) => l.lineId);
     const p1Pool = state.mode === 'spectate' ? allIds : unlockedIds;
     const r1 = p1Pool[Math.floor(Math.random() * p1Pool.length)];
     state.p1Id = r1;
@@ -3392,7 +3462,7 @@ function bindEvents() {
       state.p2Id = p2Pool[Math.floor(Math.random() * p2Pool.length)];
       state.cpuRandomRival = false;
     } else {
-      const randPick = pickRandomCpuRival(r1, progression.getCurrentForm(r1).evoStage || 0);
+      const randPick = pickRandomCpuRival(r1, progression.getCurrentForm(r1).tier);
       state.p2Id = randPick.lineId;
       state.p2FormOverride = randPick.form;
       state.cpuRandomRival = true;

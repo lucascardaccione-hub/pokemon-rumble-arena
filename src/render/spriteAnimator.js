@@ -21,6 +21,28 @@ async function withRetry(task, tries = 4) {
   }
 }
 
+// manifest.json viene compacto: [celda, columnas, [[cuadros], [ms], cuadro de impacto, ¿repite?] por acción, ajuste de tamaño]
+// y 0 cuando la versión Shiny usa los mismos cuadros que la normal
+const ACTION_KEYS = ['idle', 'walk', 'attack1', 'attack2', 'shoot', 'jump', 'hurt', 'guard', 'faint'];
+const metaCache = new Map();
+
+function getSheetMeta(key) {
+  if (metaCache.has(key)) return metaCache.get(key);
+  const row = manifestData[key] || manifestData[key.replace(/_shiny$/, '')];
+  if (!row) return null;
+  const [cellSize, cols, list, fit] = row;
+  const actions = {};
+  list.forEach(([frames, ms, hitFrame, loop], i) => {
+    const durations = ms.map((d) => d / 1000);
+    actions[ACTION_KEYS[i]] = {
+      frames, durations, hitFrame, loop: Boolean(loop), count: frames.length, totalDuration: durations.reduce((a, b) => a + b, 0),
+    };
+  });
+  const meta = { cellSize, cols, anchorYRatio: 0.125, fit: fit || 0, actions };
+  metaCache.set(key, meta);
+  return meta;
+}
+
 export function getSpriteManifest() {
   if (!manifestPromise) {
     manifestPromise = withRetry(() =>
@@ -69,6 +91,33 @@ export function getStillFrame(key) {
   return { image: img, sx: 0, sy: 0, sw: img.naturalWidth, sh: img.naturalHeight, anchorYRatio: 0.125 };
 }
 
+// Cuánto agrandar la celda para que el Pokémon llene un recuadro, según lo que ocupa su dibujo
+const framings = new Map();
+export function getFraming(key) {
+  if (framings.has(key)) return framings.get(key);
+  const still = getStillFrame(key);
+  if (!still) return null;
+  const { sw: w, sh: h } = still;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(still.image, 0, 0);
+  const { data } = ctx.getImageData(0, 0, w, h);
+  let top = h;
+  let side = 1;
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] < 20) continue;
+    const x = (i >> 2) % w;
+    top = Math.min(top, Math.floor((i >> 2) / w));
+    side = Math.max(side, Math.abs(x + 0.5 - w / 2));
+  }
+  const foot = h * 0.875;
+  const zoom = Math.min(3.4, (0.72 * h) / Math.max(1, foot - top), (0.47 * w) / side);
+  framings.set(key, zoom);
+  return zoom;
+}
+
 // ¿Ya se puede dibujar esta forma? Si no, la pide para que esté lista cuanto antes
 export function isSpriteReady(pokemonId, isShiny = false) {
   const key = isShiny ? `${pokemonId}_shiny` : pokemonId;
@@ -86,11 +135,6 @@ export function preloadSprites(spriteIds, isShiny = false) {
   }
 }
 
-export function preloadAllRosterSprites(roster) {
-  preloadSprites(roster.map((p) => p.id));
-  preloadSprites(roster.map((p) => p.id), true);
-}
-
 export class FighterSpriteAnimator {
   constructor() {
     this.atlasKey = null;
@@ -104,16 +148,16 @@ export class FighterSpriteAnimator {
     this.atlasKey = key;
     // Ya cargado: el cambio se ve en este mismo cuadro
     if (readyImages.has(key) && manifestData) {
-      this.meta = manifestData[key] || manifestData[pokemonId];
+      this.meta = getSheetMeta(key);
       this.image = readyImages.get(key);
       this.loading = false;
       return;
     }
     this.loading = true;
     try {
-      const [manifest, img] = await Promise.all([getSpriteManifest(), loadAtlasImage(key)]);
+      const [, img] = await Promise.all([getSpriteManifest(), loadAtlasImage(key)]);
       if (this.atlasKey === key) {
-        this.meta = manifest[key] || manifest[pokemonId];
+        this.meta = getSheetMeta(key);
         this.image = img;
         this.loading = false;
       }
@@ -146,7 +190,7 @@ export class FighterSpriteAnimator {
       }
     }
 
-    const globalCell = anim.start + localIdx;
+    const globalCell = anim.frames[localIdx];
     const col = globalCell % this.meta.cols;
     const row = Math.floor(globalCell / this.meta.cols);
     const cell = this.meta.cellSize || 96;

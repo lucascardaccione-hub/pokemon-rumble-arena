@@ -108,8 +108,7 @@ export class AIController {
     if (match.stage.lavaZones) {
       if (self.x < 255) {
         out.right = true;
-        if (self.canFlyNow) out.up = self.y > match.stage.groundY - 90;
-        else if (!self.onGround && self.jumpsLeft > 0) out.jumpBuffered = true;
+        if (!self.onGround && self.jumpsLeft > 0) out.jumpBuffered = true;
         return out;
       }
       if (self.x > 1025) {
@@ -124,8 +123,7 @@ export class AIController {
       const gap = escape.x - self.x;
       if (Math.abs(gap) > 22) out[gap > 0 ? 'right' : 'left'] = true;
       if (escape.climb) {
-        if (self.canFlyNow) out.up = true;
-        else if (self.jumpsLeft > 0 && (self.onGround || self.vy > -60) && Math.abs(gap) < 190) out.jumpBuffered = true;
+        if (self.jumpsLeft > 0 && (self.onGround || self.vy > -60) && Math.abs(gap) < 190) out.jumpBuffered = true;
       }
       return out;
     }
@@ -182,28 +180,12 @@ export class AIController {
       else out.left = true;
     }
 
-    if (self.canFlyNow) {
-      // Despega para alcanzar al rival o para variar la altura de ataque, y luego se sostiene en el aire
-      this.flightTimer = (this.flightTimer ?? 2) - dt;
-      if (this.flightTimer <= 0) {
-        this.flightTimer = 2.5 + Math.random() * 3;
-        this.hoverHeight = Math.random() < 0.45 ? 50 + Math.random() * 40 : 0;
-      }
-      const wantY = targetY - (this.hoverHeight || 0);
-      if (self.y - wantY > 26) {
-        out.up = true;
-      } else if (self.isFlying && wantY - self.y > 22) {
-        out.down = true;
-        out.downPressed = true;
-      }
-    } else {
-      if (dy < -75 && self.jumpsLeft > 0 && Math.random() < 0.14) {
-        out.jumpBuffered = true;
-      }
-      if (dy > 85 && self.onGround && Math.random() < 0.14) {
-        out.down = true;
-        out.downPressed = true;
-      }
+    if (dy < -75 && self.jumpsLeft > 0 && Math.random() < 0.14) {
+      out.jumpBuffered = true;
+    }
+    if (dy > 85 && self.onGround && Math.random() < 0.14) {
+      out.down = true;
+      out.downPressed = true;
     }
 
     const rivalAbsDx = Math.abs(rival.x - self.x);

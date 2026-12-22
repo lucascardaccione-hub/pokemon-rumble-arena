@@ -13,7 +13,7 @@ const FROM_HOST = [
 ];
 // Lo que la simulación decide y se ve en pantalla
 const TO_SCREEN = [
-  'vx', 'vy', 'facing', 'onGround', 'isFlying', 'crouching', 'guarding', 'chargeKind', 'chargeRatio', 'state', 'afterimages',
+  'vx', 'vy', 'facing', 'onGround', 'crouching', 'guarding', 'chargeKind', 'chargeRatio', 'state', 'afterimages',
   'jumpSquashTimer', 'landSquashTimer', 'airFlipTimer', 'airFlipDir', 'comboSpinTimer', 'lungeTimer', 'lungeMax', 'lungeStyle',
   'specialCooldown',
 ];
@@ -101,7 +101,7 @@ export class Prediction {
     const sim = Object.assign(Object.create(Object.getPrototypeOf(f)), f);
     Object.assign(sim, {
       x: auth.x, y: auth.y, vx: auth.vx, vy: auth.vy, facing: auth.fc,
-      onGround: Boolean(auth.og), isFlying: Boolean(auth.fly), jumpsLeft: auth.jl ?? 1,
+      onGround: Boolean(auth.og), jumpsLeft: auth.jl ?? 1,
       grabbingTarget: null, grabbedBy: null, afterimages: [], activeMeleeSwing: null, isFainted: false,
       hitstunTimer: 0, paralyzeTimer: 0, reviveDownTimer: 0, attackAnimTimer: 0, visualAnimTimer: 0, dashTimer: 0,
       physicalCooldown: 0, chargeKind: null, chargeTime: 0, chargeRatio: 0, burnTimer: 0, dropThroughTimer: 0,

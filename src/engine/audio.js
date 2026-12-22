@@ -13,30 +13,8 @@ const MUSIC_BASE = 0.62;
 const SFX_BASE = 0.9;
 const VOICE_BASE = 1.15;
 
-// Tono medido (Hz) de cada clip del narrador: se reproduce más lento hasta bajarlo a ~80 Hz
-const NARRATOR_TARGET_HZ = 80;
-const NARRATOR_PITCH = {
-  intro_contenders: 118,
-  intro_boss: 118,
-  round_1: 98,
-  round_2: 102,
-  round_final: 113,
-  fight: 89,
-  ko: 123,
-  ko_finish: 120,
-  time_up: 119,
-  draw: 100,
-  win_player: 114,
-  win_blue: 119,
-  win_red: 119,
-  win_champion: 110,
-  win_raid: 116,
-  lose_match: 117,
-};
-
-function narratorRate(clipKey) {
-  return Math.max(0.72, Math.min(0.92, NARRATOR_TARGET_HZ / (NARRATOR_PITCH[clipKey] || 115)));
-}
+// Leve tono de presentador: apenas más grave que la grabación, para que se entienda cada palabra
+const NARRATOR_RATE = 0.97;
 
 function loadAudioPrefs() {
   const prefs = { music: 0.7, sfx: 0.8, voice: 1, musicOn: true, sfxOn: true };
@@ -194,70 +172,59 @@ class ArcadeAudio {
     this.musicFilter.connect(this.musicReverbSend);
     this.musicReverbSend.connect(this.reverbConvolver);
 
-    // 6. Cadena Especial de NARRADOR ÉPICO GRAVE CON GRAN REVERB DE COLISEO + ECO ESTÉREO
-    const annIrLen = Math.floor(sr * 2.35);
+    // 6. Narrador: la voz va limpia y adelante; la reverb y el eco son cortos y no llevan graves, así no la tapan
+    const annIrLen = Math.floor(sr * 1.1);
     const annIrBuf = this.ctx.createBuffer(2, annIrLen, sr);
+    const preDelay = sr * 0.03;
     for (let ch = 0; ch < 2; ch++) {
       const chData = annIrBuf.getChannelData(ch);
-      for (let i = 0; i < annIrLen; i++) {
-        const t = i / annIrLen;
-        const preDelay = i < sr * 0.022 ? 0 : 1;
-        const earlyTap =
-          Math.abs(i - Math.floor(sr * (ch === 0 ? 0.042 : 0.056))) < 18 ||
-          Math.abs(i - Math.floor(sr * (ch === 0 ? 0.094 : 0.112))) < 18
-            ? 0.55
-            : 0;
-        const tailEnv = Math.pow(1 - t, 2.35) * preDelay;
-        chData[i] = ((Math.random() * 2 - 1) * tailEnv * 0.58 + earlyTap * (Math.random() * 2 - 1)) * 0.72;
+      for (let i = Math.floor(preDelay); i < annIrLen; i++) {
+        chData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / annIrLen, 3.4) * 0.42;
       }
     }
 
+    const filter = (type, freq, gain = 0, q = 0.8) => {
+      const f = this.ctx.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = freq;
+      f.gain.value = gain;
+      f.Q.value = q;
+      return f;
+    };
+
     this.announcerConvolver = this.ctx.createConvolver();
     this.announcerConvolver.buffer = annIrBuf;
-    const annRevFilter = this.ctx.createBiquadFilter();
-    annRevFilter.type = 'lowpass';
-    annRevFilter.frequency.value = 3100;
-    const annRevGain = this.ctx.createGain();
-    annRevGain.gain.value = 0.68;
-    this.announcerConvolver.connect(annRevFilter);
-    annRevFilter.connect(annRevGain);
-    annRevGain.connect(this.masterComp);
+    const wetCut = filter('highpass', 420);
+    const revGain = this.ctx.createGain();
+    revGain.gain.value = 1.5;
+    wetCut.connect(this.announcerConvolver);
+    this.announcerConvolver.connect(revGain);
+    revGain.connect(this.masterComp);
 
-    // Eco slapback de estadio (125ms -> 250ms) para sensación colosal de arena abierta
     const slapDelay = this.ctx.createDelay(0.5);
-    slapDelay.delayTime.value = 0.125;
-    const slapFb = this.ctx.createGain();
-    slapFb.gain.value = 0.26;
-    const slapFilter = this.ctx.createBiquadFilter();
-    slapFilter.type = 'lowpass';
-    slapFilter.frequency.value = 2400;
+    slapDelay.delayTime.value = 0.14;
     const slapOut = this.ctx.createGain();
-    slapOut.gain.value = 0.34;
-    slapDelay.connect(slapFilter);
-    slapFilter.connect(slapFb);
-    slapFb.connect(slapDelay);
-    slapFilter.connect(slapOut);
+    slapOut.gain.value = 0.14;
+    wetCut.connect(slapDelay);
+    slapDelay.connect(slapOut);
     slapOut.connect(this.masterComp);
 
-    // EQ de pecho ultra-grave (+6.5 dB en 135Hz) + presencia (+3 dB en 2500Hz)
-    const bassBoost = this.ctx.createBiquadFilter();
-    bassBoost.type = 'lowshelf';
-    bassBoost.frequency.value = 140;
-    bassBoost.gain.value = 6.5;
-
-    const presenceBoost = this.ctx.createBiquadFilter();
-    presenceBoost.type = 'peaking';
-    presenceBoost.frequency.value = 2500;
-    presenceBoost.Q.value = 0.9;
-    presenceBoost.gain.value = 3.0;
+    // Sin retumbe, con algo de cuerpo, menos "caja" y más definición en las consonantes
+    const chain = [
+      filter('highpass', 85),
+      filter('peaking', 170, 2),
+      filter('peaking', 420, -3),
+      filter('peaking', 3000, 5),
+      filter('highshelf', 6500, 3),
+    ];
+    chain.reduce((a, b) => (a.connect(b), b));
+    const voiceOut = chain[chain.length - 1];
+    voiceOut.connect(this.masterComp);
+    voiceOut.connect(wetCut);
 
     this.announcerBus = this.ctx.createGain();
     this.announcerBus.gain.value = VOICE_BASE * this.prefs.voice;
-    this.announcerBus.connect(bassBoost);
-    bassBoost.connect(presenceBoost);
-    presenceBoost.connect(this.masterComp);
-    presenceBoost.connect(this.announcerConvolver);
-    presenceBoost.connect(slapDelay);
+    this.announcerBus.connect(chain[0]);
 
     this.music = new MusicEngine(this.ctx, this.musicGain, this.noiseBuffer);
   }
@@ -421,37 +388,21 @@ class ArcadeAudio {
       const wait = queue ? this.announcerRemaining() : 0;
       if (wait === 0) this.stopAnnouncer();
       const start = this.ctx.currentTime + wait;
-      const rate = narratorRate(clipKey);
-      const duration = audioBuf.duration / rate;
+      const duration = audioBuf.duration / NARRATOR_RATE;
       this.announcerEndsAt = start + duration;
-      this.duckMusic(0.35, wait + duration * 0.9);
+      this.duckMusic(0.2, wait + duration * 0.95);
 
-      // Golpe sub-grave de entrada
-      this.playTone(68, 32, 0.5, 'sine', 0.3, wait, { reverb: 0.45 });
-
-      const layer = (playRate, vol, lowpass, offset) => {
-        const src = this.ctx.createBufferSource();
-        src.buffer = audioBuf;
-        src.playbackRate.value = playRate;
-        const gain = this.ctx.createGain();
-        gain.gain.value = vol;
-        if (lowpass) {
-          const f = this.ctx.createBiquadFilter();
-          f.type = 'lowpass';
-          f.frequency.value = lowpass;
-          src.connect(f).connect(gain);
-        } else {
-          src.connect(gain);
-        }
-        gain.connect(this.announcerBus);
-        src.start(start + offset);
-        this.activeAnnouncerNodes.push({ src, gain });
-        src.onended = () => {
-          this.activeAnnouncerNodes = this.activeAnnouncerNodes.filter((n) => n.src !== src);
-        };
+      const src = this.ctx.createBufferSource();
+      src.buffer = audioBuf;
+      src.playbackRate.value = NARRATOR_RATE;
+      const gain = this.ctx.createGain();
+      src.connect(gain);
+      gain.connect(this.announcerBus);
+      src.start(start);
+      this.activeAnnouncerNodes.push({ src, gain });
+      src.onended = () => {
+        this.activeAnnouncerNodes = this.activeAnnouncerNodes.filter((n) => n.src !== src);
       };
-      layer(rate, 0.95, 0, 0);
-      layer(rate * 0.985, 0.42, 320, 0.012); // cuerpo de pecho
     };
 
     const cached = this._ensureAnnouncerBuffer(clipKey, (loadedBuf) => triggerPlayback(loadedBuf));

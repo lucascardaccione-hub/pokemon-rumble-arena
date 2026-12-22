@@ -1008,3 +1008,161 @@ h2,
   .stage-preview-overlay .mini-tag { display: none; }
   .stage-preview-overlay p { font-size: 10px; line-height: 1.25; margin: 2px 0 0; }
 }
+
+/* Rareza, gacha y tienda */
+.poke-card {
+  border-bottom: 3px solid var(--rarity, transparent);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 112px;
+}
+
+.asset-credit {
+  margin: 0;
+  font-size: 0.68rem;
+  color: var(--text-dim);
+}
+
+.shop-items-grid.gacha {
+  display: block;
+}
+
+.shop-more {
+  grid-column: 1 / -1;
+}
+
+.gacha-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gacha-panel p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-dim);
+}
+
+.gacha-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.gacha-pull {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #facc15;
+  color: #14110a;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.gacha-pull:hover {
+  background: #fde047;
+}
+
+.gacha-pull span {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.gacha-odds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.gacha-odds li {
+  color: var(--rarity);
+}
+
+.gacha-odds strong {
+  color: #fff;
+}
+
+.gacha-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 8px;
+}
+
+.gacha-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  max-width: 190px;
+  padding: 8px 6px;
+  border: 2px solid var(--rarity);
+  border-radius: 6px;
+  background: var(--ink-3);
+  text-align: center;
+  font-size: 0.84rem;
+  animation: gachaFlip 0.45s ease-out backwards;
+}
+
+.gacha-card img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.gacha-card.epico,
+.gacha-card.legendario {
+  box-shadow: 0 0 18px -2px var(--rarity);
+}
+
+.gacha-rarity {
+  color: var(--rarity);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.gacha-note {
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
+.gacha-note.new {
+  color: #4ade80;
+  font-weight: 700;
+}
+
+@keyframes gachaFlip {
+  from {
+    opacity: 0;
+    transform: rotateY(90deg) scale(0.85);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gacha-card {
+    animation: none;
+  }
+}
+
+.poke-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.poke-marks {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-size: 0.66rem;
+}

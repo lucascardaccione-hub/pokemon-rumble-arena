@@ -1,7 +1,10 @@
 // Catálogo de Tipos Elementales, Movimientos Aprendibles por Nivel/Combates,
 // Máquinas Técnicas (MT) desbloqueables jugando, Especies Delta (δ) y Transformaciones (Mega / Gigamax).
 
+import { SPECIES_LINES } from './species.js';
+
 export const ELEMENT_META = {
+  normal: { label: 'Normal', icon: '⚪', color: '#e7e5d8', core: '#ffffff', projKind: 'aura', sfx: 'aura' },
   fire: { label: 'Fuego', icon: '🔥', color: '#f97316', core: '#fef08a', projKind: 'fire', sfx: 'fire' },
   electric: { label: 'Eléctrico', icon: '⚡', color: '#facc15', core: '#ffffff', projKind: 'electric', sfx: 'electric' },
   water: { label: 'Agua', icon: '💧', color: '#38bdf8', core: '#e0f2fe', projKind: 'water', sfx: 'water' },
@@ -588,8 +591,31 @@ export const SIGNATURE_SKILLS_BY_LINE = {
 export function getSignatureSkillForPokemon(pokeData) {
   if (!pokeData) return SIGNATURE_SKILLS_BY_LINE.pikachu;
   const lineId = pokeData.lineId || pokeData.id;
-  return SIGNATURE_SKILLS_BY_LINE[lineId] || SIGNATURE_SKILLS_BY_LINE.pikachu;
+  return SIGNATURE_SKILLS_BY_LINE[lineId] || SIGNATURE_BY_TYPE[pokeData.naturalType || pokeData.type] || SIGNATURE_BY_TYPE.normal;
 }
+
+// Habilidad de los Pokémon sin una propia, según su tipo
+const skill = (type, name, behavior, power, desc, extra = {}) => ({ name, icon: ELEMENT_META[type].icon, type, behavior, power, desc, ...extra });
+const SIGNATURE_BY_TYPE = {
+  normal: skill('normal', 'Velocidad Extrema', 'extreme_speed', 80, 'Cruza la arena en un parpadeo y embiste al rival.'),
+  fire: skill('fire', 'Giro Fuego', 'flame_charge', 80, 'Embiste envuelto en llamas y deja al rival quemándose.', { burn: 2.8 }),
+  water: skill('water', 'Acua Jet', 'aqua_jet', 80, 'Embiste propulsado por un chorro de agua.'),
+  grass: skill('grass', 'Hierba Lazo', 'vine_snare', 68, 'Lanza lianas que atrapan y paralizan al rival.', { paralyze: 1.5, paralyzeStyle: 'vines' }),
+  electric: skill('electric', 'Onda Trueno', 'thunder_cage', 68, 'Red eléctrica que paraliza al rival.', { paralyze: 1.45, paralyzeStyle: 'electric' }),
+  ice: skill('ice', 'Frío Polar', 'astral_bind', 70, 'Congela al rival en el lugar por un momento.', { paralyze: 1.5, paralyzeStyle: 'psychic' }),
+  fighting: skill('fighting', 'Sumisión Sísmica', 'seismic_slam', 84, 'Golpe demoledor contra el suelo.'),
+  poison: skill('poison', 'Emboscada Tóxica', 'ninja_ambush', 76, 'Desaparece y reaparece golpeando por la espalda.'),
+  ground: skill('ground', 'Excavar', 'dig_ambush', 80, 'Se mete bajo tierra y emerge debajo del rival.'),
+  flying: skill('flying', 'Golpe Aéreo', 'extreme_speed', 78, 'Embestida veloz que corta el aire.'),
+  psychic: skill('psychic', 'Teletransporte', 'teleport_strike', 76, 'Aparece detrás del rival y descarga un golpe psíquico.'),
+  bug: skill('bug', 'Tijera X', 'x_dash_buff', 76, 'Corte cruzado veloz que además aumenta su poder.'),
+  rock: skill('rock', 'Avalancha', 'seismic_slam', 84, 'Hace temblar la arena con un derrumbe.'),
+  ghost: skill('ghost', 'Sombra Vil', 'shadow_sneak', 72, 'Ataca desde la sombra del rival y lo aturde.', { paralyze: 1.3, paralyzeStyle: 'ghost' }),
+  dragon: skill('dragon', 'Carga Dragón', 'extreme_speed', 84, 'Embestida dracónica a toda velocidad.'),
+  dark: skill('dark', 'Golpe Bajo', 'ninja_ambush', 78, 'Se esfuma en la oscuridad y golpea por sorpresa.'),
+  steel: skill('steel', 'Puño Bala', 'bullet_punch', 80, 'Golpe metálico instantáneo.'),
+  fairy: skill('fairy', 'Beso Drenaje', 'astral_bind', 68, 'Encanta al rival y lo deja inmóvil un momento.', { paralyze: 1.4, paralyzeStyle: 'psychic' }),
+};
 
 // Skins / Versiones cromáticas alternativas desbloqueables en la Tienda con Monedas Arcade
 export const ALT_SKINS_CATALOG = [
@@ -625,59 +651,6 @@ export const ALT_SKINS_CATALOG = [
 export function getAltSkinMeta(skinId) {
   if (!skinId || skinId === 'none') return null;
   return ALT_SKINS_CATALOG.find((s) => s.id === skinId) || null;
-}
-
-// Formas Pokémon con capacidad natural de Vuelo / Levitación sostenida (en vez de salto parabólico común)
-export const FLYING_CAPABLE_FORM_IDS = new Set([
-  'charizard',
-  'charizard_mega',
-  'charizard_gmax',
-  'dragonite',
-  'scyther',
-  'scizor',
-  'scizor_mega',
-  'lugia',
-  'hooh',
-  'rayquaza',
-  'rayquaza_mega',
-  'giratina',
-  'darkrai',
-  'mewtwo',
-  'mewtwo_mega',
-  'gastly',
-  'haunter',
-  'gengar',
-  'gengar_mega',
-  'gengar_gmax',
-  'rotom',
-  'beldum',
-  'metang',
-  'metagross_mega',
-  'alakazam_mega',
-  'salamence',
-  'salamence_mega',
-  'gyarados',
-  'gyarados_mega',
-  'zubat',
-  'golbat',
-  'crobat',
-  'vibrava',
-  'flygon',
-  'litwick',
-  'lampent',
-  'chandelure',
-  'honedge',
-  'doublade',
-  'aegislash',
-  'rowlet',
-  'dartrix',
-  'decidueye',
-]);
-
-export function canFormFly(activeSpriteOrFormId, fallbackFormId = null) {
-  if (activeSpriteOrFormId && FLYING_CAPABLE_FORM_IDS.has(activeSpriteOrFormId)) return true;
-  if (fallbackFormId && FLYING_CAPABLE_FORM_IDS.has(fallbackFormId)) return true;
-  return false;
 }
 
 // Paletas cromáticas reales para que las Especies Delta (δ) cambien visiblemente el sprite del Pokémon
@@ -1165,10 +1138,32 @@ export const LINE_LEARNSETS = {
   ],
 };
 
+const SPECIES_LEARN = new Map(SPECIES_LINES.map((l) => [l[0], l[4]]));
+const LEARN_BATTLES = [3, 7, 12, 18];
+
+// Ataques que aprende una línea jugando: los escritos a mano o los de su ficha generada
+export function getLearnset(lineId) {
+  if (LINE_LEARNSETS[lineId]) return LINE_LEARNSETS[lineId];
+  return (SPECIES_LEARN.get(lineId) || []).map(([name, special, type], i) => ({
+    id: `lrn_${lineId}_${i}`,
+    name,
+    slot: special ? 'special' : 'physical',
+    type,
+    reqBattles: LEARN_BATTLES[i],
+    powerMult: 1.08 + i * 0.03,
+    ...(type === 'fire' ? { burn: 1.6 } : type === 'ice' ? { slow: 1.6 } : {}),
+  }));
+}
+
 export function getMoveById(moveId) {
   if (!moveId || moveId === 'default') return null;
   const tm = TM_CATALOG.find((t) => t.id === moveId);
   if (tm) return { ...tm, isTm: true };
+  const own = /^lrn_(.+)_(\d)$/.exec(moveId);
+  if (own && SPECIES_LEARN.has(own[1])) {
+    const move = getLearnset(own[1])[Number(own[2])];
+    return move ? { ...move, isTm: false } : null;
+  }
   for (const list of Object.values(LINE_LEARNSETS)) {
     const found = list.find((m) => m.id === moveId);
     if (found) return { ...found, isTm: false };

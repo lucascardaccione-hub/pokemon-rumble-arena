@@ -1,19 +1,18 @@
 // Sistema de Progresión Diaria + Evolución + Ataques Aprendibles + MTs + Shiny Aleatorio + Delta Species (δ):
-// 1. Comienzas con 1 Pokémon básico 100% aleatorio y cada desbloqueo jugando es 100% aleatorio (no predefinido).
+// 1. Comienzas con 1 inicial al azar. Jugando aparecen Pokémon comunes; el resto sale del gacha o se compra.
 // 2. Jugando combates desbloqueas ataques propios del Pokémon y Máquinas Técnicas (MT) para buildearlo.
 // 3. Las versiones Shiny y las raras Especies Delta (δ, de otro tipo elemental) aparecen de forma aleatoria jugando.
 // 4. Guarda también los Ajustes de Combate (Mega Evolución, Dinamax/Gigamax, Movimientos Z/Ulti, Tiempo/Bloodmoon).
 
 import {
-  POKEMON_LINES,
   ALL_GAME_LINES,
   getLineById,
   getPokemonByLineAndStage,
-  isLegendaryOrSecret,
+  RARITIES,
 } from '../data/pokemon.js';
 import {
   TM_CATALOG,
-  LINE_LEARNSETS,
+  getLearnset,
   DELTA_CANDIDATE_TYPES,
   ELEMENT_META,
   ALT_SKINS_CATALOG,
@@ -31,12 +30,24 @@ const NICK_STORAGE_KEY = 'pokemon_rumble_player_nick_v1';
 export const DAILY_UNLOCK_LIMIT = 5;
 
 export const SHOP_PRICES = {
-  pokemon: 240,
   shiny: 180,
   delta: 220,
   tm: 1800,
   signatureMoves: 850,
 };
+
+// Gacha: solo con monedas ganadas jugando
+export const GACHA = {
+  price: { 1: 160, 10: 1440 },
+  odds: { comun: 0.62, raro: 0.27, epico: 0.08, legendario: 0.03 },
+  refund: { comun: 30, raro: 80, epico: 200, legendario: 500 }, // por uno repetido
+  pity: 60, // tiradas sin legendario hasta que sale uno seguro
+  shiny: 0.04,
+};
+
+const LINES_BY_RARITY = Object.fromEntries(
+  Object.keys(RARITIES).map((r) => [r, ALL_GAME_LINES.filter((l) => l.rarity === r)])
+);
 
 function randomInt(maxExclusive) {
   if (maxExclusive <= 1) return 0;
@@ -62,15 +73,6 @@ function getLocalDayString(date = new Date()) {
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
-}
-
-function shuffleArray(arr) {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1);
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
 }
 
 export function rollRandomDeltaTypeForPokemon(pokeData) {
@@ -148,6 +150,7 @@ class DailyAndEvolutionProgression {
   loadBuildsData() {
     const empty = {
       coins: 0, // PokéMonedas ganadas en Arcade / Modo Run
+      gachaPity: 0, // tiradas desde el último legendario
       rotomHackUnlocked: false, // Solo true tras introducir literalmente "FASO" en Rotom
       unlockedTms: [], // IDs de TM_CATALOG obtenidos jugando o en tienda
       shinyLines: {}, // { [lineId]: true }
@@ -162,8 +165,11 @@ class DailyAndEvolutionProgression {
         if (parsed && typeof parsed === 'object') {
           return {
             coins: Math.max(0, Math.floor(Number(parsed.coins) || 0)),
+            gachaPity: Math.max(0, Math.floor(Number(parsed.gachaPity) || 0)),
             rotomHackUnlocked: Boolean(parsed.rotomHackUnlocked),
-            unlockedTms: Array.isArray(parsed.unlockedTms) ? parsed.unlockedTms : [],
+            unlockedTms: parsed.rotomHackUnlocked
+              ? TM_CATALOG.map((t) => t.id)
+              : Array.isArray(parsed.unlockedTms) ? parsed.unlockedTms : [],
             shinyLines: parsed.shinyLines && typeof parsed.shinyLines === 'object' ? parsed.shinyLines : {},
             deltaLines: parsed.deltaLines && typeof parsed.deltaLines === 'object' ? parsed.deltaLines : {},
             altSkins: parsed.altSkins && typeof parsed.altSkins === 'object' ? parsed.altSkins : {},
@@ -192,7 +198,7 @@ class DailyAndEvolutionProgression {
         physical: 'default',
         special: 'default',
         useShiny: Boolean(this.buildsData.shinyLines[lineId]),
-        useDelta: Boolean(this.buildsData.deltaLines[lineId]),
+        useDelta: false,
         altSkin: 'none',
       };
     }
@@ -203,26 +209,34 @@ class DailyAndEvolutionProgression {
   }
 
   // --- MONEDAS ARCADE Y TIENDA ---
+  // Con el código FASO las monedas no se gastan ni se acaban
   getCoins() {
+    if (this.isRotomHackUnlocked()) return Infinity;
     return Math.max(0, Math.floor(Number(this.buildsData.coins) || 0));
   }
 
+  getCoinsLabel() {
+    const coins = this.getCoins();
+    return coins === Infinity ? '∞' : String(coins);
+  }
+
   addCoins(amount) {
-    const delta = Math.max(0, Math.floor(Number(amount) || 0));
-    this.buildsData.coins = this.getCoins() + delta;
+    this.buildsData.coins += Math.max(0, Math.floor(Number(amount) || 0));
     this.saveBuildsData();
-    return this.buildsData.coins;
+    return this.getCoinsLabel();
   }
 
   spendCoins(cost) {
+    if (this.isRotomHackUnlocked()) return true;
     const c = Math.max(0, Math.floor(Number(cost) || 0));
     if (this.getCoins() < c) return false;
-    this.buildsData.coins = this.getCoins() - c;
+    this.buildsData.coins -= c;
     this.saveBuildsData();
     return true;
   }
 
   getOwnedAltSkins(lineOrFormId) {
+    if (this.isRotomHackUnlocked()) return ALT_SKINS_CATALOG.map((s) => s.id);
     const lineId = getLineById(lineOrFormId).lineId;
     return Array.isArray(this.buildsData.altSkins[lineId]) ? this.buildsData.altSkins[lineId] : [];
   }
@@ -245,19 +259,63 @@ class DailyAndEvolutionProgression {
 
   buyPokemonWithCoins(lineId) {
     const line = getLineById(lineId);
-    if (!line || isLegendaryOrSecret(line.lineId)) {
-      return { ok: false, msg: 'Los Pokémon Legendarios solo son Jefes de Arcade y Modo Run.' };
-    }
     if (this.isUnlocked(line.lineId)) {
       return { ok: false, msg: 'Ya tienes desbloqueado este Pokémon.' };
     }
-    if (!this.spendCoins(SHOP_PRICES.pokemon)) {
-      return { ok: false, msg: `Necesitas ${SHOP_PRICES.pokemon} 🪙 Monedas Arcade.` };
+    const price = this.getPokemonPrice(line.lineId);
+    if (!this.spendCoins(price)) {
+      return { ok: false, msg: `Necesitas ${price} 🪙 Monedas Arcade.` };
     }
-    this.state.unlockedIds.push(line.lineId);
+    this.unlockLine(line.lineId);
+    return { ok: true, msg: `¡Desbloqueaste a ${line.basicForm.name}!` };
+  }
+
+  getPokemonPrice(lineId) {
+    return RARITIES[getLineById(lineId).rarity].price;
+  }
+
+  unlockLine(lineId) {
+    if (!this.state.unlockedIds.includes(lineId)) this.state.unlockedIds.push(lineId);
     this.saveUnlocks();
     this.syncWithToday();
-    return { ok: true, msg: `¡Desbloqueaste a ${line.basicForm.name}!` };
+  }
+
+  // --- GACHA ---
+  rollRarity(minRare) {
+    if (this.buildsData.gachaPity >= GACHA.pity - 1) return 'legendario';
+    let roll = randomFloat() * (minRare ? 1 - GACHA.odds.comun : 1);
+    for (const [rarity, odds] of Object.entries(GACHA.odds)) {
+      if (minRare && rarity === 'comun') continue;
+      if ((roll -= odds) < 0) return rarity;
+    }
+    return 'raro';
+  }
+
+  // Devuelve { ok, msg, pulls: [{ line, rarity, isNew, refund, shiny }] }
+  pullGacha(count) {
+    const price = GACHA.price[count];
+    if (!price) return { ok: false, msg: 'Tirada no válida.' };
+    if (!this.spendCoins(price)) return { ok: false, msg: `Necesitas ${price} 🪙 Monedas Arcade.` };
+    const pulls = [];
+    for (let i = 0; i < count; i++) {
+      // La tirada de diez asegura al menos un raro
+      const lastChance = count === 10 && i === 9 && pulls.every((p) => p.rarity === 'comun');
+      const rarity = this.rollRarity(lastChance);
+      this.buildsData.gachaPity = rarity === 'legendario' ? 0 : this.buildsData.gachaPity + 1;
+      const pool = LINES_BY_RARITY[rarity];
+      const line = pool[randomInt(pool.length)];
+      const isNew = !this.state.unlockedIds.includes(line.lineId);
+      const refund = isNew ? 0 : GACHA.refund[rarity];
+      const shiny = !this.hasShinyUnlocked(line.lineId) && randomFloat() < GACHA.shiny;
+      if (isNew) this.state.unlockedIds.push(line.lineId);
+      if (shiny) this.buildsData.shinyLines[line.lineId] = true;
+      this.buildsData.coins += refund;
+      pulls.push({ line, rarity, isNew, refund, shiny });
+    }
+    this.saveUnlocks();
+    this.syncWithToday();
+    this.saveBuildsData();
+    return { ok: true, msg: '', pulls };
   }
 
   buyShinyWithCoins(lineId) {
@@ -379,22 +437,17 @@ class DailyAndEvolutionProgression {
   }
 
   unlockEverythingViaRotomFaso() {
-    this.buildsData.rotomHackUnlocked = true;
+    if (!this.isRotomHackUnlocked()) return;
+    this.state.unlockedIds = [...new Set([...this.state.unlockedIds, ...ALL_GAME_LINES.map((l) => l.lineId)])];
     for (const line of ALL_GAME_LINES) {
-      if (!this.state.unlockedIds.includes(line.lineId)) {
-        this.state.unlockedIds.push(line.lineId);
-      }
       const entry = this.ensureEvoEntry(line.lineId);
       const maxThresh = line.xpThresholds[line.xpThresholds.length - 1] || 0;
       entry.xp = Math.max(entry.xp, maxThresh);
       entry.battles = Math.max(entry.battles, 18);
-      this.buildsData.shinyLines[line.lineId] = true;
       if (!this.buildsData.deltaLines[line.lineId]) {
         this.buildsData.deltaLines[line.lineId] = rollRandomDeltaTypeForPokemon(line.basicForm);
       }
-      this.buildsData.altSkins[line.lineId] = ALT_SKINS_CATALOG.map((s) => s.id);
     }
-    this.buildsData.unlockedTms = TM_CATALOG.map((t) => t.id);
     this.saveUnlocks();
     this.saveEvoProgress();
     this.saveBuildsData();
@@ -410,16 +463,17 @@ class DailyAndEvolutionProgression {
       };
     }
     this.buildsData.rotomHackUnlocked = true;
+    this.buildsData.unlockedTms = TM_CATALOG.map((t) => t.id);
     this.saveBuildsData();
     return {
       ok: true,
-      message: '⚡ ¡CÓDIGO FASO ACEPTADO! HackPanel Rotom desbloqueado.',
+      message: '⚡ ¡CÓDIGO FASO ACEPTADO! Monedas infinitas, todas las MT, todas las skins y todos los Shiny.',
     };
   }
 
   hasShinyUnlocked(lineOrFormId) {
     const lineId = getLineById(lineOrFormId).lineId;
-    return Boolean(this.buildsData.shinyLines[lineId]);
+    return this.isRotomHackUnlocked() || Boolean(this.buildsData.shinyLines[lineId]);
   }
 
   getDeltaType(lineOrFormId) {
@@ -449,7 +503,7 @@ class DailyAndEvolutionProgression {
     ];
 
     const lockedLearnset = [];
-    const learnList = (LINE_LEARNSETS[line.lineId] || []).filter((m) => m.slot === slot);
+    const learnList = getLearnset(line.lineId).filter((m) => m.slot === slot);
     for (const lm of learnList) {
       const meta = ELEMENT_META[lm.type] || ELEMENT_META.fighting;
       if (entry.battles >= lm.reqBattles) {
@@ -547,7 +601,6 @@ class DailyAndEvolutionProgression {
 
   // --- DESBLOQUEOS 100% ALEATORIOS POR JUGADOR ---
   loadOrInitUnlocks() {
-    const allLineIds = POKEMON_LINES.map((l) => l.lineId);
     let avoidStarter = null;
     try {
       const rawV3 = localStorage.getItem(UNLOCK_STORAGE_KEY);
@@ -556,26 +609,14 @@ class DailyAndEvolutionProgression {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed.unlockedIds)) {
-          const validPoolIds = ALL_GAME_LINES.map((l) => l.lineId);
           const unlockedIds = parsed.unlockedIds
-            .map((id) => getLineById(id)?.lineId)
-            .filter(
-              (id, idx, arr) =>
-                id &&
-                validPoolIds.includes(id) &&
-                (!isLegendaryOrSecret(id) || Boolean(this.buildsData?.rotomHackUnlocked)) &&
-                arr.indexOf(id) === idx
-            );
+            .map((id) => ALL_GAME_LINES.find((l) => l.lineId === id || l.stages.some((s) => s.id === id))?.lineId)
+            .filter((id, idx, arr) => id && arr.indexOf(id) === idx);
 
           const keepExisting = Boolean(rawV3) || unlockedIds.length > 1 || Number(parsed.matchesToday) > 0;
           if (keepExisting) {
-            // Re-barajar siempre los pendientes para que el orden futuro jamás sea predefinido
-            const remaining = shuffleArray(allLineIds.filter((id) => !unlockedIds.includes(id)));
-            if (unlockedIds.length === 0 && remaining.length > 0) {
-              unlockedIds.push(remaining.shift());
-            }
+            if (unlockedIds.length === 0) unlockedIds.push(this.rollStarter());
             const migrated = {
-              order: [...unlockedIds, ...remaining],
               unlockedIds,
               lastPlayDay: parsed.lastPlayDay || getLocalDayString(),
               unlockedToday: Number(parsed.unlockedToday) || 0,
@@ -592,13 +633,8 @@ class DailyAndEvolutionProgression {
       // crear nuevo perfil aleatorio
     }
 
-    const candidates = allLineIds.filter((id) => id !== 'mewtwo' && id !== avoidStarter);
-    const starterPool = shuffleArray(candidates.length > 0 ? candidates : allLineIds.filter((id) => id !== 'mewtwo'));
-    const starter = starterPool[0];
-    const rest = shuffleArray(allLineIds.filter((id) => id !== starter));
-
+    const starter = this.rollStarter(avoidStarter);
     const fresh = {
-      order: [starter, ...rest],
       unlockedIds: [starter],
       lastPlayDay: getLocalDayString(),
       unlockedToday: 0,
@@ -606,6 +642,11 @@ class DailyAndEvolutionProgression {
     };
     this.saveUnlocks(fresh);
     return fresh;
+  }
+
+  rollStarter(avoid = null) {
+    const pool = ALL_GAME_LINES.filter((l) => (l.isStarter || l.lineId === 'pikachu' || l.lineId === 'eevee') && l.lineId !== avoid);
+    return pool[randomInt(pool.length)].lineId;
   }
 
   saveUnlocks(data = this.state) {
@@ -645,7 +686,7 @@ class DailyAndEvolutionProgression {
       this.state.matchesToday = 0;
       this.saveUnlocks();
     }
-    this.unlockedSet = new Set(this.state.unlockedIds);
+    if (this.unlockedSet?.size !== this.state.unlockedIds.length) this.unlockedSet = new Set(this.state.unlockedIds);
   }
 
   isUnlocked(lineOrFormId) {
@@ -660,20 +701,18 @@ class DailyAndEvolutionProgression {
   }
 
   getFirstUnlockedId() {
-    return this.state.unlockedIds[0] || this.state.order[0];
+    return this.state.unlockedIds[0];
   }
 
   getRandomUnlockedId() {
     this.syncWithToday();
     const list = this.state.unlockedIds;
-    if (!list || list.length === 0) return this.state.order[0];
     return list[randomInt(list.length)];
   }
 
   getRemainingToday() {
     this.syncWithToday();
-    const normalUnlockedCount = this.state.unlockedIds.filter((id) => !isLegendaryOrSecret(id)).length;
-    const lockedCount = Math.max(0, POKEMON_LINES.length - normalUnlockedCount);
+    const lockedCount = LINES_BY_RARITY.comun.filter((l) => !this.unlockedSet.has(l.lineId)).length;
     return Math.min(lockedCount, Math.max(0, DAILY_UNLOCK_LIMIT - this.state.unlockedToday));
   }
 
@@ -687,16 +726,16 @@ class DailyAndEvolutionProgression {
 
   getNextUnlockCountdownText() {
     this.syncWithToday();
-    const total = POKEMON_LINES.length;
-    const cur = this.state.unlockedIds.filter((id) => !isLegendaryOrSecret(id)).length;
+    const total = ALL_GAME_LINES.length;
+    const cur = this.state.unlockedIds.length;
     const tmsCount = this.buildsData.unlockedTms.length;
-    const coins = this.getCoins();
+    const coins = this.getCoinsLabel();
     if (cur >= total) {
       return `🏆 ¡${total}/${total} Pokémon! • 💿 ${tmsCount}/${TM_CATALOG.length} MTs • 🪙 ${coins} Monedas`;
     }
     const remToday = this.getRemainingToday();
     if (remToday > 0) {
-      return `🎁 ${cur}/${total} Pokémon • 💿 ${tmsCount}/${TM_CATALOG.length} MTs • 🪙 ${coins} • ¡${remToday} más hoy jugando!`;
+      return `🎁 ${cur}/${total} Pokémon • 💿 ${tmsCount}/${TM_CATALOG.length} MTs • 🪙 ${coins} • ¡${remToday} comunes más hoy jugando!`;
     }
     const now = new Date();
     const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
@@ -704,26 +743,19 @@ class DailyAndEvolutionProgression {
     const totalMins = Math.ceil(diffMs / 60000);
     const hours = Math.floor(totalMins / 60);
     const mins = totalMins % 60;
-    return `🎁 ${cur}/${total} Pokémon • 🪙 ${coins} Monedas • Nuevos gratis en ${hours}h ${String(mins).padStart(2, '0')}m o en Tienda`;
+    return `🎁 ${cur}/${total} Pokémon • 🪙 ${coins} Monedas • Nuevos gratis en ${hours}h ${String(mins).padStart(2, '0')}m, o en el Gacha y la Tienda`;
   }
 
-  // Desbloquea 1 Pokémon 100% aleatorio entre todos los bloqueados + tirada rara de Shiny o Delta Species
+  // Jugando solo aparecen Pokémon comunes, uno por combate y hasta 5 por día
   tryUnlockFromBattle() {
     this.syncWithToday();
     if (this.state.unlockedToday >= DAILY_UNLOCK_LIMIT) return null;
-    const allLineIds = POKEMON_LINES.map((l) => l.lineId);
-    const locked = shuffleArray(allLineIds.filter((id) => !this.unlockedSet.has(id)));
+    const locked = LINES_BY_RARITY.comun.filter((l) => !this.unlockedSet.has(l.lineId));
     if (locked.length === 0) return null;
 
-    const pickedId = locked[randomInt(locked.length)];
-    this.state.unlockedIds.push(pickedId);
+    const pickedId = locked[randomInt(locked.length)].lineId;
     this.state.unlockedToday += 1;
-    this.state.order = [
-      ...this.state.unlockedIds,
-      ...shuffleArray(allLineIds.filter((id) => !this.state.unlockedIds.includes(id))),
-    ];
-    this.saveUnlocks();
-    this.syncWithToday();
+    this.unlockLine(pickedId);
     return getPokemonByLineAndStage(pickedId, 0);
   }
 
@@ -824,6 +856,7 @@ class DailyAndEvolutionProgression {
     const prevBattles = entry.battles;
 
     const xpGained = 40 + Math.min(35, (roundsWon + kos) * 10) + (won ? 25 : 0);
+    const prevXp = entry.xp;
     entry.xp += xpGained;
     entry.battles += 1;
 
@@ -834,8 +867,19 @@ class DailyAndEvolutionProgression {
     }
     this.saveEvoProgress();
 
+    // Con varias evoluciones posibles (Eevee, Tyrogue...), cada 200 XP se consigue una al azar
+    let branchForm = null;
+    if (line.finalForm.evoOptions && Math.floor(entry.xp / 200) > Math.floor(prevXp / 200)) {
+      const locked = line.finalForm.evoOptions.filter((id) => !this.isUnlocked(id));
+      if (locked.length > 0) {
+        const branch = getLineById(locked[randomInt(locked.length)]);
+        this.unlockLine(branch.lineId);
+        branchForm = branch.basicForm;
+      }
+    }
+
     // 1. Verificar nuevos ataques propios aprendidos por combates jugados
-    const newlyLearnedMoves = (LINE_LEARNSETS[line.lineId] || []).filter(
+    const newlyLearnedMoves = getLearnset(line.lineId).filter(
       (m) => prevBattles < m.reqBattles && entry.battles >= m.reqBattles
     );
 
@@ -848,7 +892,7 @@ class DailyAndEvolutionProgression {
       this.buildsData.unlockedTms.push(unlockedTm.id);
     }
 
-    // 3. Desbloqueo de Pokémon 100% aleatorio (hasta 5 por día)
+    // 3. Pokémon común nuevo (hasta 5 por día)
     this.syncWithToday();
     this.state.matchesToday += 1;
     this.saveUnlocks();
@@ -857,7 +901,7 @@ class DailyAndEvolutionProgression {
     // 4. Tirada aleatoria de Shiny (al estilo juegos Nintendo: ~10% por combate o si apareció Shiny salvaje)
     let unlockedShinyFor = null;
     const targetForShiny = unlockedNewPokemon ? unlockedNewPokemon.lineId : line.lineId;
-    if (!this.buildsData.shinyLines[targetForShiny] && (wildShinySeen || randomFloat() < 0.1)) {
+    if (!this.hasShinyUnlocked(targetForShiny) && (wildShinySeen || randomFloat() < 0.1)) {
       this.buildsData.shinyLines[targetForShiny] = true;
       const eq = this.ensureBuildEntry(targetForShiny);
       eq.useShiny = true;
@@ -891,6 +935,7 @@ class DailyAndEvolutionProgression {
       evolved,
       fromForm: line.stages[prevMaxStage],
       toForm: line.stages[newMaxStage],
+      branchForm,
       newlyLearnedMoves,
       unlockedTm,
       unlockedShinyFor,

@@ -62,7 +62,7 @@ export function recordResult(cup, match, winner, wins) {
 function strength(me, rival) {
   const p = getPokemonById(me.pokeId);
   const r = getPokemonById(rival.pokeId);
-  return (1 + 0.35 * (p.evoStage || 0)) * getTypeMultiplier(p.type, r.type, r.secondaryType);
+  return (1 + 0.35 * p.tier) * getTypeMultiplier(p.type, r.type, r.secondaryType);
 }
 
 // Cruce que nadie pelea ni mira: tiene ventaja el más evolucionado y el de mejor tipo, pero puede haber sorpresa

@@ -183,16 +183,17 @@
               </div>
 
               <div class="daily-unlock-banner" id="dailyUnlockBanner">
-                <span id="dailyUnlockText">🎁 1/16 Pokémon desbloqueados • 1 nuevo cada día</span>
+                <span id="dailyUnlockText"></span>
               </div>
 
               <div class="roster-tools">
                 <input id="inpRosterSearch" type="search" placeholder="Buscar Pokémon" aria-label="Buscar Pokémon" autocomplete="off" />
                 <select id="selRosterType" aria-label="Filtrar por tipo"><option value="">Todos los tipos</option></select>
+                <select id="selRosterRarity" aria-label="Filtrar por rareza"><option value="">Toda rareza</option></select>
                 <label class="roster-owned"><input id="chkRosterOwned" type="checkbox" /> Solo desbloqueados</label>
               </div>
               <div id="rosterGrid" class="roster-grid"></div>
-              <p id="rosterEmpty" class="roster-empty hidden">Ningún Pokémon coincide. Prueba con otro nombre o tipo.</p>
+            <p id="rosterEmpty" class="roster-empty hidden">Ningún Pokémon coincide. Prueba con otro nombre o tipo.</p>
 
               <div class="launch-bar">
                 <button id="btnStartFight" class="start-fight-btn" type="button">
@@ -814,7 +815,7 @@
           <div id="rotomHackPanel" class="rotom-hackpanel hidden">
             <div class="rotom-hack-toolbar">
               <button id="btnRotomUnlockAll" class="primary-btn gold-btn" type="button">
-                🔓 DESBLOQUEAR TODOS LOS POKÉMON (INCLUIDOS LEGENDARIOS)
+                🔓 DESBLOQUEAR TODO
               </button>
               <div class="rotom-hack-filters">
                 <div class="slot-switch-btns">
@@ -845,18 +846,25 @@
             <div class="shop-balance-pill">🪙 <strong id="lblShopCoins">0</strong> Monedas</div>
           </div>
           <p class="modal-sub">
-            Gana combates en <strong>Modo Arcade</strong> o derrota Jefes en <strong>Modo Run</strong> para conseguir monedas y desbloquear Pokémon, Skins alternativas, variantes Shiny/Delta y MTs.
+            Gana combates en <strong>Modo Arcade</strong> o derrota Jefes en <strong>Modo Run</strong> para conseguir monedas. Jugando aparecen los Pokémon comunes; los demás salen del Gacha o se compran.
           </p>
 
           <div class="shop-tabs">
-            <button class="slot-tab active" data-shop-tab="pokemon" type="button">🎭 Pokémon (240 🪙)</button>
+            <button class="slot-tab active" data-shop-tab="gacha" type="button">🎰 Gacha</button>
+            <button class="slot-tab" data-shop-tab="pokemon" type="button">🎭 Pokémon</button>
             <button class="slot-tab" data-shop-tab="skins" type="button">✨ Skins y Variantes</button>
             <button class="slot-tab" data-shop-tab="moves" type="button">💿 Ataques y MTs</button>
+          </div>
+
+          <div id="shopTools" class="roster-tools">
+            <input id="inpShopSearch" type="search" placeholder="Buscar por nombre" aria-label="Buscar en la tienda" />
+            <select id="selShopRarity" aria-label="Filtrar por rareza"><option value="">Toda rareza</option></select>
           </div>
 
           <p id="shopStatusMsg" class="shop-status-msg"></p>
           <div id="shopItemsContainer" class="shop-items-grid"></div>
 
+          <p class="asset-credit">Sprites animados: PMD SpriteCollab (sprites.pmdcollab.org), CC BY-NC 4.0. Datos e ilustraciones: PokeAPI. Juego de fans sin fines de lucro; Pokémon es de Nintendo, Game Freak y Creatures.</p>
           <div class="controls-footer-btns">
             <button id="btnCloseShop" class="primary-btn" type="button">← Volver</button>
           </div>
