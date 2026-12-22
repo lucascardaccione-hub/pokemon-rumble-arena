@@ -6,6 +6,11 @@ import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { pickHost, cleanReport } from './hostElection.js';
+import {
+  SECURITY_HEADERS, cleanId, cleanName, cleanSignal, contentPolicy, isPublicFile, linkMode, refreshTurn, sameOrigin,
+  serveMedia, turnServers,
+} from './netPrivacy.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -86,18 +91,19 @@ async function loadText(filePath, stats) {
 }
 
 const rooms = new Map();
+const PROBE_MS = 1500;
 
 function generateRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = '';
   for (let i = 0; i < 5; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
+    code += chars[crypto.randomInt(chars.length)];
   }
   return rooms.has(code) ? generateRoomCode() : code;
 }
 
 function generateClientId() {
-  return Math.random().toString(36).slice(2, 10);
+  return crypto.randomBytes(6).toString('hex');
 }
 
 function sendJson(ws, payload) {
@@ -109,7 +115,8 @@ function sendJson(ws, payload) {
 function serializeRoom(room) {
   return {
     code: room.code,
-    hostId: room.hostId,
+    hostId: room.hostId, // quien creó la sala: configura e inicia
+    simId: simOf(room), // en qué equipo corre el combate
     roomMode: room.roomMode || 'versus',
     bossId: room.bossId || 'rayquaza',
     teamSize: room.teamSize,
@@ -128,6 +135,51 @@ function serializeRoom(room) {
       isHost: m.clientId === room.hostId,
     })),
   };
+}
+
+function simOf(room) {
+  return room.members.some((m) => m.clientId === room.simId) ? room.simId : room.hostId;
+}
+
+// Reelige al anfitrión del combate con las últimas mediciones. Durante una pelea no cambia
+function electHost(room) {
+  if (room.started) return;
+  for (const m of room.members) m.rtt = m.ws.rtt;
+  room.simId = pickHost(room.members, room.hostId, simOf(room));
+}
+
+function broadcastHostPick(room) {
+  for (const m of room.members) sendJson(m.ws, { type: 'host_pick', simId: simOf(room) });
+}
+
+// Se fue quien hacía correr el combate: la sala sigue y todos vuelven al lobby
+function abortMatch(room, name) {
+  room.started = false;
+  electHost(room);
+  broadcastRoomState(room);
+  for (const m of room.members) sendJson(m.ws, { type: 'match_aborted', name });
+}
+
+// Mide la ida y vuelta hasta el juego del jugador. No sirve el ping propio de WebSocket: puede contestarlo un proxy
+// A cada jugador solo se le dice con quién se conecta y cómo, y solo si hostea o es invitado de esta pelea
+function peersFor(room, member) {
+  const sim = room.members.find((m) => m.clientId === simOf(room));
+  const others = member === sim ? room.members.filter((m) => m !== sim) : [sim];
+  return others.map((m) => ({ id: m.clientId, mode: linkMode(member, m) })).filter((p) => p.mode);
+}
+
+function probe(ws) {
+  sendJson(ws, { type: 'probe', t: performance.now() });
+}
+
+function recordProbe(ws, sent) {
+  const ms = performance.now() - sent;
+  if (!(ms >= 0 && ms < 10000)) return;
+  ws.rttSamples.push(ms);
+  if (ws.rttSamples.length > 9) ws.rttSamples.shift();
+  // Percentil 75: una conexión inestable cuenta como peor que una pareja
+  const sorted = [...ws.rttSamples].sort((a, b) => a - b);
+  ws.rtt = Math.round(sorted[Math.floor((sorted.length - 1) * 0.75)]);
 }
 
 function broadcastRoomState(room) {
@@ -150,14 +202,10 @@ function leaveCurrentRoom(ws) {
   const code = ws.roomCode;
   if (!code || !rooms.has(code)) return;
   const room = rooms.get(code);
+  const wasSim = simOf(room) === ws.clientId;
+  const name = room.members.find((m) => m.clientId === ws.clientId)?.name;
   room.members = room.members.filter((m) => m.clientId !== ws.clientId);
-
-  if (room.started && ws.clientId !== room.hostId) {
-    const hostMember = room.members.find((m) => m.clientId === room.hostId);
-    if (hostMember) {
-      sendJson(hostMember.ws, { type: 'player_left', clientId: ws.clientId });
-    }
-  }
+  if (room.started && !wasSim) notifySim(room, { type: 'player_left', clientId: ws.clientId });
 
   ws.roomCode = null;
   if (room.members.length === 0) {
@@ -166,15 +214,20 @@ function leaveCurrentRoom(ws) {
   }
 
   if (room.hostId === ws.clientId) {
+    // Si la pelea seguía en el equipo del creador anterior, abortMatch elige de nuevo
     room.hostId = room.members[0].clientId;
-    if (room.started) {
-      room.started = false;
-      for (const m of room.members) {
-        sendJson(m.ws, { type: 'host_disconnected' });
-      }
-    }
   }
+  if (room.started && wasSim) {
+    abortMatch(room, name);
+    return;
+  }
+  electHost(room);
   broadcastRoomState(room);
+}
+
+function notifySim(room, payload) {
+  const sim = room.members.find((m) => m.clientId === simOf(room));
+  if (sim) sendJson(sim.ws, payload);
 }
 
 const server = http.createServer((req, res) => {
@@ -194,12 +247,13 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (serveMedia(cleanUrl, res)) return;
+
   const filePath = path.join(__dirname, cleanUrl === '/' ? 'index.html' : cleanUrl);
-  // Nada fuera del proyecto ni archivos ocultos (.git, .env)
-  const hidden = path.relative(__dirname, filePath).split(path.sep).some((part) => part.startsWith('.'));
-  if (hidden) {
-    res.writeHead(403);
-    res.end('Forbidden');
+  // Solo lo que usa el juego: ni el código del servidor, ni la configuración, ni archivos ocultos
+  if (!isPublicFile(path.relative(__dirname, filePath))) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('404 Not Found');
     return;
   }
 
@@ -216,6 +270,7 @@ const server = http.createServer((req, res) => {
       'Content-Type': contentType,
       // Con versión en la dirección se guarda para siempre; sin ella se pregunta si cambió (304)
       'Cache-Control': query === `v=${ASSET_VERSION}` ? 'public, max-age=31536000, immutable' : 'no-cache',
+      ...SECURITY_HEADERS,
     };
 
     let text = null;
@@ -228,6 +283,13 @@ const server = http.createServer((req, res) => {
         return;
       }
       headers.Vary = 'Accept-Encoding';
+      if (ext === '.html') {
+        const inline = [...text.raw.toString('utf8').matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)];
+        headers['Content-Security-Policy'] = contentPolicy(
+          req.headers.host,
+          inline.map((m) => crypto.createHash('sha256').update(m[1]).digest('base64'))
+        );
+      }
     }
     headers.ETag = text ? text.etag : `"${stats.size.toString(36)}-${Math.round(stats.mtimeMs).toString(36)}"`;
     // Un proxy que recomprime puede devolver la etiqueta como débil (W/)
@@ -261,7 +323,7 @@ const server = http.createServer((req, res) => {
   });
 });
 
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ server, maxPayload: 128 * 1024, verifyClient: ({ req }) => sameOrigin(req) });
 
 wss.on('connection', (ws) => {
   ws.clientId = generateClientId();
@@ -273,12 +335,19 @@ wss.on('connection', (ws) => {
   ws.on('pong', () => {
     ws.isAlive = true;
   });
+  ws.rttSamples = [];
+  probe(ws);
 
   ws.on('message', (raw) => {
     let msg;
     try {
       msg = JSON.parse(raw.toString());
     } catch {
+      return;
+    }
+
+    if (msg.type === 'probe') {
+      recordProbe(ws, msg.t);
       return;
     }
 
@@ -291,9 +360,9 @@ wss.on('connection', (ws) => {
         code,
         hostId: ws.clientId,
         roomMode,
-        bossId: msg.bossId || 'rayquaza',
+        bossId: cleanId(msg.bossId) || 'rayquaza',
         teamSize,
-        stageId: msg.stageId || (roomMode === 'raid' ? 'skypillar' : 'indigo'),
+        stageId: cleanId(msg.stageId) || (roomMode === 'raid' ? 'skypillar' : 'indigo'),
         roundsToWin: Number(msg.roundsToWin) || (roomMode === 'raid' ? 1 : 2),
         timeLimit: Number(msg.timeLimit) || (roomMode === 'raid' ? 300 : 150),
         itemsEnabled: msg.itemsEnabled !== undefined ? Boolean(msg.itemsEnabled) : true,
@@ -302,11 +371,11 @@ wss.on('connection', (ws) => {
           {
             clientId: ws.clientId,
             ws,
-            name: String(msg.name || 'Anfitrión').slice(0, 14),
+            name: cleanName(msg.name, 'Anfitrión'),
             team: 0,
-            pokeId: msg.pokeId || 'charmander',
+            pokeId: cleanId(msg.pokeId) || 'charmander',
             isShiny: Boolean(msg.isShiny),
-            altSkin: msg.altSkin || null,
+            altSkin: cleanId(msg.altSkin || ''),
           },
         ],
       };
@@ -317,10 +386,16 @@ wss.on('connection', (ws) => {
     }
 
     if (msg.type === 'join_room') {
-      const code = String(msg.code || '').trim().toUpperCase();
+      const code = String(msg.code || '').trim().toUpperCase().slice(0, 8);
       const room = rooms.get(code);
       if (!room) {
-        sendJson(ws, { type: 'room_error', message: `La sala "${code}" no existe o ya cerró.` });
+        // Nadie puede ir probando códigos hasta caer en la sala de otros
+        ws.badCodes = (ws.badCodes || 0) + 1;
+        if (ws.badCodes > 12) {
+          ws.close();
+          return;
+        }
+        sendJson(ws, { type: 'room_error', message: `La sala ${cleanName(code, '')} no existe o ya cerró.` });
         return;
       }
       if (room.started) {
@@ -344,11 +419,11 @@ wss.on('connection', (ws) => {
       room.members.push({
         clientId: ws.clientId,
         ws,
-        name: String(msg.name || `Jugador ${room.members.length + 1}`).slice(0, 14),
+        name: cleanName(msg.name, `Jugador ${room.members.length + 1}`),
         team: pickBalancedTeam(room),
-        pokeId: msg.pokeId || 'squirtle',
+        pokeId: cleanId(msg.pokeId) || 'squirtle',
         isShiny: Boolean(msg.isShiny),
-        altSkin: msg.altSkin || null,
+        altSkin: cleanId(msg.altSkin || ''),
       });
       broadcastRoomState(room);
       return;
@@ -365,10 +440,10 @@ wss.on('connection', (ws) => {
     if (!member) return;
 
     if (msg.type === 'update_fighter') {
-      if (msg.pokeId) member.pokeId = msg.pokeId;
+      if (msg.pokeId) member.pokeId = cleanId(msg.pokeId) || member.pokeId;
       if (msg.isShiny !== undefined) member.isShiny = Boolean(msg.isShiny);
-      if (msg.altSkin !== undefined) member.altSkin = msg.altSkin || null;
-      if (msg.name) member.name = String(msg.name).slice(0, 14);
+      if (msg.altSkin !== undefined) member.altSkin = cleanId(msg.altSkin || '');
+      if (msg.name) member.name = cleanName(msg.name, member.name);
       broadcastRoomState(room);
     } else if (msg.type === 'set_team') {
       if (room.roomMode === 'raid') return;
@@ -382,13 +457,22 @@ wss.on('connection', (ws) => {
       if (msg.teamSize && room.roomMode !== 'raid') {
         room.teamSize = Math.min(3, Math.max(1, Number(msg.teamSize)));
       }
-      if (msg.bossId) room.bossId = String(msg.bossId);
-      if (msg.stageId) room.stageId = msg.stageId;
+      if (msg.bossId) room.bossId = cleanId(msg.bossId) || room.bossId;
+      if (msg.stageId) room.stageId = cleanId(msg.stageId) || room.stageId;
       if (msg.roundsToWin) room.roundsToWin = Number(msg.roundsToWin);
       if (msg.timeLimit) room.timeLimit = Number(msg.timeLimit);
       if (msg.itemsEnabled !== undefined) room.itemsEnabled = Boolean(msg.itemsEnabled);
       broadcastRoomState(room);
+    } else if (msg.type === 'net_report') {
+      member.net = cleanReport(msg);
+    } else if (msg.type === 'leave_match' && room.started) {
+      if (ws.clientId === simOf(room)) abortMatch(room, member.name);
+      else notifySim(room, { type: 'player_left', clientId: ws.clientId });
     } else if (msg.type === 'start_match' && ws.clientId === room.hostId) {
+      if (room.started) {
+        sendJson(ws, { type: 'room_error', message: 'Todavía hay un combate en curso en esta sala.' });
+        return;
+      }
       if (room.roomMode === 'raid' && room.members.length < 2) {
         sendJson(ws, {
           type: 'room_error',
@@ -396,6 +480,7 @@ wss.on('connection', (ws) => {
         });
         return;
       }
+      electHost(room);
       room.started = true;
       room.matchId = (room.matchId || 0) + 1;
       const startPkt = {
@@ -403,44 +488,41 @@ wss.on('connection', (ws) => {
         matchId: room.matchId,
         room: serializeRoom(room),
         lineup: msg.lineup,
+        settings: msg.settings, // reglas de quien creó la sala, sin importar en qué equipo corra
       };
+      const ice = turnServers();
       for (const m of room.members) {
-        sendJson(m.ws, startPkt);
+        const peers = peersFor(room, m);
+        sendJson(m.ws, { ...startPkt, peers, ice: peers.some((p) => p.mode === 'relay') ? ice : null });
       }
     } else if (msg.type === 'return_to_lobby' && ws.clientId === room.hostId) {
-      room.started = false;
+      if (room.started) return;
+      electHost(room);
       broadcastRoomState(room);
     } else if (msg.type === 'guest_input') {
-      const hostMember = room.members.find((m) => m.clientId === room.hostId);
-      if (hostMember && hostMember.clientId !== ws.clientId) {
-        sendJson(hostMember.ws, {
-          type: 'guest_input',
-          clientId: ws.clientId,
-          m: msg.m,
-          n: msg.n,
-          pkt: msg.pkt,
-        });
+      if (ws.clientId !== simOf(room)) {
+        notifySim(room, { type: 'guest_input', clientId: ws.clientId, m: msg.m, n: msg.n, pkt: msg.pkt });
       }
-    } else if (msg.type === 'host_state' && ws.clientId === room.hostId) {
+    } else if (msg.type === 'host_state' && ws.clientId === simOf(room)) {
       const pktStr = JSON.stringify({ type: 'host_state', m: msg.m, n: msg.n, pkt: msg.pkt });
       const direct = Array.isArray(msg.skip) ? msg.skip : []; // ya lo reciben directo del anfitrión
       for (const m of room.members) {
-        if (m.clientId !== room.hostId && m.ws.readyState === 1 && !direct.includes(m.clientId)) {
+        if (m !== member && m.ws.readyState === 1 && !direct.includes(m.clientId)) {
           m.ws.send(pktStr);
         }
       }
     } else if (msg.type === 'rtc') {
-      // Presentación para la conexión directa: solo entre el anfitrión y un invitado de la misma sala
+      // Presentación entre el que hostea y un invitado, solo durante la pelea y con las direcciones filtradas
       const target = room.members.find((m) => m.clientId === msg.to);
-      const withHost = ws.clientId === room.hostId || msg.to === room.hostId;
-      if (target && target !== member && withHost && raw.length < 20000) {
-        sendJson(target.ws, { type: 'rtc', from: ws.clientId, data: msg.data });
-      }
-    } else if (msg.type === 'match_end' && ws.clientId === room.hostId) {
+      const sim = simOf(room);
+      if (!room.started || !target || target === member || (msg.to !== sim && ws.clientId !== sim)) return;
+      const data = raw.length < 20000 && cleanSignal(msg.data, linkMode(member, target));
+      if (data) sendJson(target.ws, { type: 'rtc', from: ws.clientId, data });
+    } else if (msg.type === 'match_end' && ws.clientId === simOf(room) && room.started) {
       room.started = false;
       const endStr = JSON.stringify({ type: 'match_end', result: msg.result });
       for (const m of room.members) {
-        if (m.clientId !== room.hostId && m.ws.readyState === 1) {
+        if (m !== member && m.ws.readyState === 1) {
           m.ws.send(endStr);
         }
       }
@@ -451,6 +533,17 @@ wss.on('connection', (ws) => {
     leaveCurrentRoom(ws);
   });
 });
+
+// Mientras esperan en la sala se mide a cada jugador y se elige quién hace correr el combate
+setInterval(() => {
+  if (rooms.size) refreshTurn();
+  for (const room of rooms.values()) {
+    if (room.started) continue;
+    for (const m of room.members) probe(m.ws);
+    electHost(room);
+    broadcastHostPick(room);
+  }
+}, PROBE_MS);
 
 // Latido para limpiar conexiones muertas en producción
 setInterval(() => {

@@ -48,14 +48,14 @@ export class VFXManager {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     const primaryUrl = dexNum
-      ? `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${isShiny ? 'shiny/' : ''}${dexNum}.png`
+      ? `./media/art/${isShiny ? 'shiny/' : ''}${dexNum}.png`
       : `./assets/pokemon/${poke.id}_3d.png`;
     img.onerror = () => {
       if (!overrideApiId && !img.dataset.fallbackTried) {
         img.dataset.fallbackTried = '1';
         const baseDex = Number(String(poke.dex || '').replace(/\D/g, '')) || 0;
         img.src = baseDex
-          ? `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${baseDex}.png`
+          ? `./media/art/${baseDex}.png`
           : `./assets/pokemon/${poke.id}_3d.png`;
       }
     };

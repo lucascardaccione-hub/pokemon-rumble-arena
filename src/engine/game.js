@@ -148,6 +148,7 @@ export class RumbleGame {
     this.p2Shiny = Boolean(config.p2Shiny);
     this.p2Build = config.p2Build || null;
     this.customP2Picked = Boolean(config.customP2Picked);
+    this.spectate = Boolean(config.spectate); // Arcade jugado por la CPU, para mirar
 
     this.remoteInputs.clear();
     this.remoteDisconnected.clear();
@@ -315,9 +316,10 @@ export class RumbleGame {
         pokeId: this.p1Id,
         isShiny: this.p1Shiny,
         buildConfig: this.p1Build,
-        label: 'J1',
-        control: 'local0',
-        isLocalPlayer: true,
+        label: this.spectate ? 'RETADOR' : 'J1',
+        control: this.spectate ? 'cpu' : 'local0',
+        isLocalPlayer: !this.spectate,
+        aiDiff: 'hard',
       },
       {
         team: 1,
@@ -379,7 +381,7 @@ export class RumbleGame {
       this.slotControls.push({
         type: entry.control || 'cpu',
         clientId: entry.clientId || null,
-        ai: new AIController(aiDiff),
+        ai: new AIController(entry.aiDiff || aiDiff),
       });
     });
 

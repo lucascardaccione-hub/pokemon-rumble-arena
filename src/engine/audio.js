@@ -481,7 +481,7 @@ class ArcadeAudio {
 
     const entry = { buffer: null, failed: false };
     this.cryBufferCache.set(dexNum, entry);
-    const url = `https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/${dexNum}.ogg`;
+    const url = `./media/cry/${dexNum}.ogg`;
     fetch(url)
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('404'))))
       .then((ab) => this.ctx.decodeAudioData(ab))

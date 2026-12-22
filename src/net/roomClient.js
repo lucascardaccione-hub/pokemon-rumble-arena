@@ -10,6 +10,7 @@ export class RoomClient {
     this.room = null;
     this.connected = false;
     this.pendingQueue = [];
+    this.shareIp = false;
 
     this.links = new PeerLinks({
       signal: (to, data) => this.send({ type: 'rtc', to, data }),
@@ -27,45 +28,53 @@ export class RoomClient {
     this.sequencer = new StateSequencer();
     this.viaDirect = null;
     this.directIds = new Set();
+    this.away = false; // volvió al lobby con la pelea en curso
   }
 
   // Estados y controles llegan igual por el servidor o por la conexión directa
   receiveGame(from, msg, direct) {
     if (msg.type === 'guest_input') {
-      if (!this.isHost() || msg.m !== this.matchId || msg.n <= (this.inputSeen.get(from) ?? -1)) return;
+      if (!this.isSim() || msg.m !== this.matchId || msg.n <= (this.inputSeen.get(from) ?? -1)) return;
       this.inputSeen.set(from, msg.n);
       this.handlers.onGuestInput?.(from, msg.pkt);
-    } else if (msg.type === 'host_state' && !this.isHost()) {
+    } else if (msg.type === 'host_state') {
       // Por el camino directo el combate puede empezar a llegar antes que el aviso de inicio
       if (msg.m > this.matchId) this.early.push([from, msg, direct]);
-      if (msg.m !== this.matchId) return;
+      if (msg.m !== this.matchId || this.away || this.isSim() || (direct && from !== this.room?.simId)) return;
       if (this.viaDirect !== null && this.viaDirect !== direct) this.handlers.onPathChange?.();
       this.viaDirect = direct;
       for (const pkt of this.sequencer.push(msg.n, msg.pkt, performance.now())) this.handlers.onHostState?.(pkt);
     }
   }
 
-  syncLinks() {
-    const { room } = this;
-    const others = !room ? [] : room.members.map((m) => m.clientId).filter((id) => id !== this.clientId);
-    this.links.sync(this.isHost() ? others : others.filter((id) => id === room.hostId), this.isHost());
+  otherIds() {
+    return (this.room?.members || []).map((m) => m.clientId).filter((id) => id !== this.clientId);
   }
 
+  // Estado de este equipo, para que el servidor elija al anfitrión del combate
+  report(device) {
+    if (!this.room || this.room.started || !this.connected) return;
+    this.send({ type: 'net_report', direct: this.shareIp, ...device });
+  }
+
+  // Al terminar la pelea no queda ningún enlace abierto (un instante después, para que llegue el último cuadro)
+  dropLinks() {
+    const match = this.matchId;
+    setTimeout(() => {
+      if (this.matchId === match && !this.room?.started) this.links.closeAll();
+    }, 1500);
+  }
+
+  // Permiso del jugador para la conexión directa. Se usa solo con quien también lo haya dado
   setDirect(on) {
-    this.links.setEnabled(on);
-    if (!on || !this.room) return;
-    if (this.isHost()) this.syncLinks();
-    else this.send({ type: 'rtc', to: this.room.hostId, data: { call: true } });
+    this.shareIp = Boolean(on);
+    if (!on) for (const id of this.otherIds()) if (this.links.modeOf(id) === 'direct') this.links.keepOnly([]);
   }
 
   receiveSignal(from, data) {
-    if (!this.room || !data) return;
-    if (this.isHost()) {
-      if (data.call) this.links.call(from);
-      else if (data.sdp?.type !== 'offer') this.links.receive(from, data);
-    } else if (from === this.room.hostId) {
-      this.links.receive(from, data);
-    }
+    if (!data || !this.room?.started || this.away) return;
+    // Llama siempre quien hostea: un invitado solo acepta su llamada
+    if (this.isSim() ? data.sdp?.type !== 'offer' : from === this.room.simId) this.links.receive(from, data);
   }
 
   connect() {
@@ -101,7 +110,9 @@ export class RoomClient {
         return;
       }
 
-      if (msg.type === 'welcome') {
+      if (msg.type === 'probe') {
+        this.ws.send(event.data);
+      } else if (msg.type === 'welcome') {
         this.clientId = msg.clientId;
       } else if (msg.type === 'room_state') {
         if (this.room?.code !== msg.room.code) {
@@ -109,14 +120,15 @@ export class RoomClient {
           this.beginMatch(0);
         }
         this.room = msg.room;
-        this.syncLinks();
+        this.links.keepOnly(this.otherIds());
         if (this.handlers.onRoomState) this.handlers.onRoomState(msg.room);
       } else if (msg.type === 'room_error') {
         if (this.handlers.onRoomError) this.handlers.onRoomError(msg.message);
       } else if (msg.type === 'match_started') {
         this.room = msg.room;
         this.beginMatch(msg.matchId);
-        if (this.handlers.onMatchStarted) this.handlers.onMatchStarted(msg.room, msg.lineup);
+        if (this.handlers.onMatchStarted) this.handlers.onMatchStarted(msg.room, msg.lineup, msg.settings);
+        this.links.allow(msg.peers || [], msg.ice, this.isSim());
         for (const args of this.early.splice(0)) this.receiveGame(...args);
       } else if (msg.type === 'guest_input') {
         this.receiveGame(msg.clientId, msg, false);
@@ -124,12 +136,19 @@ export class RoomClient {
         this.receiveGame(null, msg, false);
       } else if (msg.type === 'rtc') {
         this.receiveSignal(msg.from, msg.data);
+      } else if (msg.type === 'host_pick') {
+        if (!this.room || this.room.started) return;
+        this.room.simId = msg.simId;
+        this.handlers.onLinksChange?.();
       } else if (msg.type === 'match_end') {
-        if (this.handlers.onMatchEnd) this.handlers.onMatchEnd(msg.result);
+        if (this.room) this.room.started = false;
+        this.dropLinks();
+        if (this.handlers.onMatchEnd && !this.away) this.handlers.onMatchEnd(msg.result);
       } else if (msg.type === 'player_left') {
         if (this.handlers.onPlayerLeft) this.handlers.onPlayerLeft(msg.clientId);
-      } else if (msg.type === 'host_disconnected') {
-        if (this.handlers.onHostDisconnected) this.handlers.onHostDisconnected();
+      } else if (msg.type === 'match_aborted') {
+        this.links.closeAll();
+        this.handlers.onMatchAborted?.(msg.name, this.away);
       }
     };
   }
@@ -147,6 +166,11 @@ export class RoomClient {
 
   isHost() {
     return Boolean(this.room && this.clientId && this.room.hostId === this.clientId);
+  }
+
+  // ¿El combate corre en este equipo? No depende de quién creó la sala
+  isSim() {
+    return Boolean(this.room && this.clientId && this.room.simId === this.clientId);
   }
 
   createRoom(opts) {
@@ -177,8 +201,16 @@ export class RoomClient {
     if (this.room && this.isHost()) this.send({ type: 'update_room_config', ...cfg });
   }
 
-  startMatch(lineup) {
-    if (this.room && this.isHost()) this.send({ type: 'start_match', lineup });
+  startMatch(lineup, settings) {
+    if (this.room && this.isHost()) this.send({ type: 'start_match', lineup, settings });
+  }
+
+  // Vuelve al lobby sin salir de la sala
+  leaveMatch() {
+    if (!this.room?.started) return;
+    this.away = true;
+    this.links.closeAll();
+    this.send({ type: 'leave_match' });
   }
 
   returnToLobby() {
@@ -187,14 +219,14 @@ export class RoomClient {
 
   sendGuestInput(pkt) {
     const msg = { type: 'guest_input', m: this.matchId, n: this.sent++, pkt };
-    if (this.room && this.links.send(this.room.hostId, JSON.stringify(msg))) return;
+    if (this.room && this.links.send(this.room.simId, JSON.stringify(msg))) return;
     this.send(msg);
   }
 
   sendHostState(pkt) {
     const msg = { type: 'host_state', m: this.matchId, n: this.sent++, pkt };
     const json = JSON.stringify(msg);
-    const guests = (this.room?.members || []).map((m) => m.clientId).filter((id) => id !== this.clientId);
+    const guests = this.otherIds();
     const direct = guests.filter((id) => this.links.send(id, json));
     // Si un enlace cayó pudo perderse algo en el camino: el próximo estado va completo
     if ([...this.directIds].some((id) => guests.includes(id) && !direct.includes(id))) this.handlers.onNeedKeyframe?.();
@@ -203,6 +235,8 @@ export class RoomClient {
   }
 
   sendMatchEnd(result) {
+    if (this.room) this.room.started = false;
+    this.dropLinks();
     this.send({ type: 'match_end', result });
   }
 }

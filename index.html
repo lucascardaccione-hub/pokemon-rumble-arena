@@ -66,6 +66,10 @@
               <span class="mode-name">Combate libre</span>
               <span class="mode-desc">Tú contra la CPU, 1v1 hasta 3v3</span>
             </button>
+            <button class="mode-card" data-mode="cup" type="button">
+              <span class="mode-name">Modo Cup</span>
+              <span class="mode-desc">Torneo de ocho por cruces</span>
+            </button>
             <button class="mode-card raid-card" data-mode="raid" type="button">
               <span class="mode-name">Modo Run</span>
               <span class="mode-desc">De 2 a 4 jugadores contra un jefe</span>
@@ -80,7 +84,7 @@
             </button>
             <button class="mode-card " data-mode="spectate" type="button">
               <span class="mode-name">Espectador</span>
-              <span class="mode-desc">CPU contra CPU</span>
+              <span class="mode-desc">Mira combates, Arcade, Run o Cup</span>
             </button>
             </nav>
           </div>
@@ -244,6 +248,24 @@
         </div>
       </section>
 
+      <!-- PANTALLA: CUADRO DEL MODO CUP -->
+      <section id="screenCup" class="screen">
+        <div class="cup-layout">
+          <div class="select-header">
+            <button id="btnBackFromCup" class="ghost-btn" type="button">← Abandonar</button>
+            <div class="select-title-block">
+              <h2>CUADRO DE LA COPA</h2>
+            </div>
+          </div>
+          <div id="cupBoard" class="cup-board"></div>
+          <p id="cupStatus" class="cup-status" aria-live="polite"></p>
+          <div class="launch-bar cup-actions">
+            <button id="btnCupSkip" class="secondary-btn" type="button">Saltar este combate</button>
+            <button id="btnCupFight" class="start-fight-btn" type="button">¡A pelear!</button>
+          </div>
+        </div>
+      </section>
+
       <!-- PANTALLA 3: ARENA DE COMBATE 2.5D LIMPIA -->
       <section id="screenBattle" class="screen">
         <div class="battle-stage-wrapper">
@@ -338,6 +360,7 @@
             <div class="skill-chip" id="chipSp">
               <kbd id="dockSpecKey">Z</kbd>
               <span id="lblSpec">Especial</span>
+              <em id="cdSpec"></em>
             </div>
             <div class="skill-chip">
               <kbd id="dockPhysKey">X</kbd>
@@ -345,7 +368,8 @@
             </div>
             <div class="skill-chip sig-chip" id="chipSig">
               <kbd id="dockSigKey">A</kbd>
-              <span id="lblSig">Habilidad (30s)</span>
+              <span id="lblSig">Habilidad</span>
+              <em id="cdSig"></em>
             </div>
             <div class="skill-chip">
               <kbd id="dockGrabKey">C</kbd>
@@ -355,7 +379,7 @@
               <kbd id="dockGuardKey">V</kbd>
               <span>Cubrirse</span>
             </div>
-            <div class="skill-chip trans-chip hidden" id="chipTrans">
+            <div class="skill-chip trans-chip off" id="chipTrans">
               <kbd id="dockTransKey">S</kbd>
               <span id="lblTrans">Mega / Dinamax</span>
             </div>
@@ -453,6 +477,33 @@
             <button id="btnVictoryToSelect" class="secondary-btn" type="button">🎭 Cambiar Pokémon / Estadio</button>
             <button id="btnVictoryToTitle" class="ghost-btn" type="button">🏠 Menú Principal</button>
           </div>
+        </div>
+      </div>
+
+      <!-- MODAL: QUÉ MIRAR COMO ESPECTADOR -->
+      <div id="modalSpectate" class="modal-backdrop hidden">
+        <div class="modal-card spectate-modal">
+          <h2>¿QUÉ QUIERES MIRAR?</h2>
+          <p class="modal-sub">Pelea la CPU. No suma experiencia ni monedas.</p>
+          <div class="spectate-list">
+            <button class="secondary-btn" data-spectate="duel" type="button">
+              <strong>Combate</strong><span>Un duelo de 1v1 hasta 3v3</span>
+            </button>
+            <button class="secondary-btn" data-spectate="arcade" type="button">
+              <strong>Arcade</strong><span>Un retador contra cinco rivales, el último legendario</span>
+            </button>
+            <button class="secondary-btn" data-spectate="cup" type="button">
+              <strong>Cup</strong><span>Un torneo de ocho, cruce por cruce</span>
+            </button>
+            <button class="secondary-btn" data-spectate="run" type="button">
+              <strong>Run</strong><span>Cuatro Pokémon contra un jefe legendario</span>
+            </button>
+          </div>
+          <div class="online-field-row">
+            <label for="selWatchBoss">Jefe de la Run:</label>
+            <select id="selWatchBoss"></select>
+          </div>
+          <button id="btnCloseSpectate" class="ghost-btn" type="button">← Volver al menú</button>
         </div>
       </div>
 
@@ -597,11 +648,12 @@
             </div>
 
             <div class="lobby-link-row">
-              <label title="Los datos del combate van directo entre los equipos. Si no se puede conectar, siguen por el servidor.">
-                <input type="checkbox" id="chkDirectLink" checked />
-                Conexión directa: menos demora. El otro jugador podría ver tu IP.
+              <label title="Apagada, los datos del combate pasan por un intermediario y nadie ve tu IP.">
+                <input type="checkbox" id="chkDirectLink" />
+                Conexión directa (opcional): menos demora, pero comparte tu IP con quien también la active.
               </label>
-              <span id="lobbyLinkMsg" aria-live="polite"></span>
+              <span id="lobbySimMsg"></span>
+              <span id="lobbyLinkMsg"></span>
             </div>
 
             <div class="lobby-picker-bar">

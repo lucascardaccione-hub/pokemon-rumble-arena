@@ -33,6 +33,10 @@ import { ACTION_LABELS, formatKeyCode, formatGamepadBinding } from './engine/inp
 import { progression, SHOP_PRICES } from './engine/progression.js';
 import { RumbleGame } from './engine/game.js';
 import { createStageObjects } from './engine/stageObjects.js';
+import {
+  CUP_COINS, CUP_ROUNDS, CUP_SIZE, createCup, cupChampion, difficultyOf, isPlayerOut, nextMatch, recordResult, resolveOthers,
+  roundOf, simulateMatch, stageOf,
+} from './engine/cup.js';
 import { RoomClient } from './net/roomClient.js';
 import { audio } from './engine/audio.js';
 import { FighterSpriteAnimator, getStillFrame, preloadSprites } from './render/spriteAnimator.js';
@@ -222,7 +226,9 @@ const initialCpuPick = pickRandomCpuRival(starterLineId, 0);
 
 const state = {
   screen: 'title',
-  mode: 'cpu', // 'arcade' | 'cpu' | 'pvp' | 'spectate' | 'online' | 'raid_local'
+  mode: 'cpu', // 'arcade' | 'cpu' | 'cup' | 'pvp' | 'spectate' | 'online' | 'raid_local'
+  spectateKind: 'duel', // qué se mira en 'spectate': 'duel' | 'arcade' | 'run' | 'cup'
+  cup: null, // torneo en curso
   activePickSlot: 1,
   p1Id: starterLineId, // lineId
   p2Id: initialCpuPick.lineId, // lineId
@@ -248,6 +254,7 @@ const screens = {
   title: document.getElementById('screenTitle'),
   select: document.getElementById('screenSelect'),
   stage: document.getElementById('screenStage'),
+  cup: document.getElementById('screenCup'),
   battle: document.getElementById('screenBattle'),
 };
 
@@ -262,6 +269,7 @@ const modals = {
   rotom: document.getElementById('modalRotom'),
   shop: document.getElementById('modalShop'),
   raid: document.getElementById('modalRaid'),
+  spectate: document.getElementById('modalSpectate'),
   audio: document.getElementById('modalAudio'),
 };
 
@@ -330,7 +338,11 @@ const roomClient = new RoomClient({
       msgEl.textContent = '⚠️ Conexión con el servidor interrumpida. Reintentando...';
     }
   },
-  onRoomState: (room) => renderOnlineLobby(room),
+  onRoomState: (room) => {
+    // Alguien salió en plena pelea: los que siguen peleando no tienen que ver el lobby encima
+    if (room.started && state.screen === 'battle' && game.running) return;
+    renderOnlineLobby(room);
+  },
   onRoomError: (errMsg) => {
     document.getElementById('onlineStatusMsg').textContent = `❌ ${errMsg}`;
     const raidMsg = document.getElementById('raidStatusMsg');
@@ -338,7 +350,7 @@ const roomClient = new RoomClient({
     const lobbyMsg = document.getElementById('lobbyHintMsg');
     if (lobbyMsg && roomClient.room) lobbyMsg.textContent = `❌ ${errMsg}`;
   },
-  onMatchStarted: (room, lineup) => startOnlineMatchFromRoom(room, lineup),
+  onMatchStarted: (room, lineup, settings) => startOnlineMatchFromRoom(room, lineup, settings),
   onGuestInput: (clientId, pkt) => game.receiveRemoteGuestInput(clientId, pkt),
   onHostState: (pkt) => game.receiveNetState(pkt),
   onPathChange: () => game.netTimeline?.resetTiming(),
@@ -351,15 +363,13 @@ const roomClient = new RoomClient({
     game.markRemoteClientDisconnected(clientId);
     game.vfx.spawnText(640, 180, 'Un jugador salió (CPU toma control)', '#fde047', 0.9);
   },
-  onHostDisconnected: () => {
-    if (state.screen === 'battle') {
-      game.stop();
-      showScreen('title');
-      modals.online.classList.remove('hidden');
-      document.getElementById('onlineConnectView').classList.remove('hidden');
-      document.getElementById('onlineLobbyView').classList.add('hidden');
-      document.getElementById('onlineStatusMsg').textContent = '⚠️ El anfitrión cerró la sala.';
-    }
+  onMatchAborted: (name, away) => {
+    if (away) return;
+    game.stop();
+    showScreen('title');
+    renderOnlineLobby(roomClient.room);
+    document.getElementById('lobbyHintMsg').textContent =
+      `⚠️ ${name || 'El anfitrión'} salió y el combate corría en su equipo. La sala sigue abierta: ya se puede iniciar otro.`;
   },
 });
 
@@ -374,14 +384,16 @@ const game = new RumbleGame(
     onNetGuestInput: (pkt) => roomClient.sendGuestInput(pkt),
     onNetMatchEnd: (res) => roomClient.sendMatchEnd(res),
     onArcadeAdvance: (info) => {
-      const gained = Number(info.coinsEarned) || 0;
+      const watching = state.mode === 'spectate';
+      const gained = watching ? 0 : Number(info.coinsEarned) || 0;
+      const prize = gained ? ` (+${gained} 🪙)` : '';
       if (gained > 0) {
         progression.addCoins(gained);
         syncCoinLabels();
       }
       document.getElementById('arcadeNextTitle').textContent = info.isBoss
-        ? `⚠️ ¡JEFE LEGENDARIO FINAL! (+${gained} 🪙)`
-        : `¡VICTORIA! +${gained} 🪙 • COMBATE ${info.nextFight} DE ${info.totalFights}`;
+        ? `⚠️ ¡JEFE LEGENDARIO FINAL!${prize}`
+        : `¡VICTORIA!${prize} • COMBATE ${info.nextFight} DE ${info.totalFights}`;
       document.getElementById('arcadeNextDesc').textContent = `Siguiente rival: ${info.nextOpponent.name}${info.isBoss ? ' (LEGENDARIO)' : ''}`;
       modals.arcadeNext.classList.remove('hidden');
       setTimeout(() => {
@@ -389,6 +401,7 @@ const game = new RumbleGame(
       }, 1850);
     },
     onMatchEnd: (result) => {
+      if (state.cup?.current) finishCupMatch(result);
       showVictoryModal(result);
     },
   }
@@ -419,12 +432,13 @@ function showVictoryModal(result) {
   triggerSpriteCanvasFlair(document.getElementById('victorySpriteImg'), 'attack2', 0.75);
 
   if (audio.playAnnouncer) {
-    const celebrates = result.localWon || result.mode === 'pvp' || result.mode === 'spectate';
+    const watching = state.mode === 'spectate';
+    const celebrates = result.localWon || result.mode === 'pvp' || watching;
     let clip = 'lose_match';
-    if (result.isArcadeChampion) clip = 'win_champion';
+    if (result.isArcadeChampion || result.isCupChampion) clip = 'win_champion';
     else if (result.mode === 'raid') clip = result.winnerTeam === 0 ? 'win_raid' : 'lose_match';
     else if (result.teamSize > 1) clip = result.winnerTeam === 0 ? 'win_blue' : 'win_red';
-    else if (result.mode === 'pvp' || result.mode === 'spectate') clip = null; // ya lo cerró "¡K.O.!"
+    else if (result.mode === 'pvp' || watching) clip = null; // ya lo cerró "¡K.O.!"
     else if (result.localWon) clip = 'win_player';
     audio.setBattleIntensity(0);
     audio.playTheme(celebrates ? 'victory' : 'defeat', { restart: true });
@@ -439,10 +453,17 @@ function showVictoryModal(result) {
   if (result.isArcadeChampion) {
     tagEl.textContent = '🏆 ¡CAMPEÓN DEL MODO ARCADE! 🏆';
     titleEl.textContent = `¡${result.winnerFighter.data.name.toUpperCase()} DERROTÓ AL JEFE LEGENDARIO!`;
+  } else if (result.cupRound !== undefined) {
+    const phase = CUP_ROUNDS[result.cupRound].toUpperCase();
+    tagEl.textContent = result.isCupChampion ? '🏆 ¡CAMPEÓN DE LA COPA! 🏆' : `🏆 COPA • ${phase}`;
+    titleEl.textContent =
+      result.isCupChampion || result.localWon || state.mode === 'spectate'
+        ? `¡${result.winnerFighter.data.name.toUpperCase()} ${result.isCupChampion ? 'GANA LA COPA' : 'AVANZA'}!`
+        : `${result.winnerFighter.data.name.toUpperCase()} TE DEJÓ AFUERA`;
   } else if (result.mode === 'raid') {
     tagEl.textContent =
       result.winnerTeam === 0
-        ? `🐉 ¡JEFE LEGENDARIO DERROTADO (${result.raidPlayers || 2} JUGADORES)! 🐉`
+        ? `🐉 ¡JEFE LEGENDARIO DERROTADO (${result.raidPlayers || 2} ${state.mode === 'spectate' ? 'CPU' : 'JUGADORES'})! 🐉`
         : '💀 ¡EL JEFE LEGENDARIO ARRASÓ A LA INCURSIÓN!';
     titleEl.textContent =
       result.winnerTeam === 0
@@ -537,7 +558,13 @@ function showVictoryModal(result) {
     evoBanner.classList.add('hidden');
   }
 
-  document.getElementById('btnRematch').classList.toggle('hidden', state.isOnlineMatch);
+  const inCup = Boolean(state.cup);
+  const rematchBtn = document.getElementById('btnRematch');
+  rematchBtn.classList.toggle('hidden', state.isOnlineMatch);
+  rematchBtn.textContent = inCup ? '🏆 Ver el cuadro' : state.mode === 'spectate' ? '⚡ Ver otra vez' : '⚡ Revancha Inmediata';
+  // En la copa se sigue siempre por el cuadro: así nadie la abandona sin querer
+  document.getElementById('btnVictoryToSelect').classList.toggle('hidden', inCup);
+  document.getElementById('btnVictoryToTitle').classList.toggle('hidden', inCup);
   modals.victory.classList.remove('hidden');
 }
 
@@ -558,13 +585,14 @@ function handleRemoteMatchEnd(res) {
   });
 }
 
-const SCREEN_THEMES = { title: 'menu', select: 'select', stage: 'select' };
+const SCREEN_THEMES = { title: 'menu', select: 'select', stage: 'select', cup: 'select' };
 
 function showScreen(name) {
   if (name !== 'stage') {
     stopStagePreviewLoop();
   }
   state.screen = name;
+  if (name !== 'cup' && name !== 'battle') state.cup = null; // volver a los menús abandona el torneo
   if (SCREEN_THEMES[name]) audio.playTheme(SCREEN_THEMES[name]);
   document.body.classList.toggle('in-battle', name === 'battle');
   Object.entries(screens).forEach(([key, el]) => {
@@ -670,7 +698,7 @@ function initRosterFilter() {
 }
 
 function initRaidBossLists() {
-  for (const id of ['selRaidBoss', 'selLobbyBoss']) {
+  for (const id of ['selRaidBoss', 'selLobbyBoss', 'selWatchBoss']) {
     const sel = document.getElementById(id);
     LEGENDARY_BOSSES.forEach((b) => sel.add(new Option(`${b.name} (${b.typeLabel})`, b.id)));
     sel.add(new Option('Al azar', 'random'));
@@ -1511,32 +1539,41 @@ function refreshSelectionUI() {
     pvp: '🎮 1J VS 2J LOCAL',
     spectate: '🍿 CPU VS CPU',
     online: '🌐 SALA ONLINE',
+    cup: '🏆 MODO CUP',
   };
-  document.getElementById('selectModeBadge').textContent = modeNames[state.mode] || '⚔️ COMBATE';
+  const watchNames = { arcade: '🍿 MIRAR ARCADE', run: '🍿 MIRAR RUN', cup: '🍿 MIRAR CUP' };
 
-  const isArcade = state.mode === 'arcade';
+  const isSpectate = state.mode === 'spectate';
+  const watched = isSpectate ? state.spectateKind : null;
+  const isCup = state.mode === 'cup' || watched === 'cup';
+  const isRunWatch = watched === 'run';
+  const isArcade = state.mode === 'arcade' || watched === 'arcade';
   const isRaidLocal = state.mode === 'raid_local';
   const isPvp = state.mode === 'pvp' || isRaidLocal;
-  const isSpectate = state.mode === 'spectate';
   const isOnlinePick = Boolean(roomClient.room);
 
   document.getElementById('slotLabelP2').textContent = isRaidLocal
     ? 'JUGADOR 2 (ALIADO RUN)'
-    : isArcade
-      ? '1.er RIVAL CPU'
+    : isArcade || isCup
+      ? isSpectate
+        ? '1.er RIVAL'
+        : '1.er RIVAL CPU'
       : isPvp
         ? 'JUGADOR 2'
         : isSpectate
-          ? 'CPU ROJO'
+          ? isRunWatch
+            ? 'CPU ALIADO'
+            : 'CPU ROJO'
           : 'RIVAL CPU';
 
   const pickP2Btn = document.getElementById('btnPickForP2');
   pickP2Btn.classList.toggle('hidden', isOnlinePick);
   pickP2Btn.textContent = isRaidLocal ? 'J2 Aliado' : isPvp ? 'J2' : isSpectate ? 'CPU 2' : 'Rival CPU';
 
-  document.getElementById('optTeamSizeWrap').classList.toggle('hidden', isArcade || isRaidLocal || isOnlinePick);
-  document.getElementById('optDiffWrap').classList.toggle('hidden', isPvp || isArcade || isOnlinePick);
-  document.getElementById('optRoundsWrap').classList.toggle('hidden', isArcade || isRaidLocal || isOnlinePick);
+  document.getElementById('optTeamSizeWrap').classList.toggle('hidden', isArcade || isRaidLocal || isRunWatch || isCup || isOnlinePick);
+  document.getElementById('optDiffWrap').classList.toggle('hidden', isPvp || isArcade || isRunWatch || isOnlinePick);
+  document.getElementById('optRoundsWrap').classList.toggle('hidden', isArcade || isRaidLocal || isRunWatch || isOnlinePick);
+  document.getElementById('selectModeBadge').textContent = watchNames[watched] || modeNames[state.mode] || '⚔️ COMBATE';
 
   if (isOnlinePick) {
     state.activePickSlot = 1;
@@ -1552,8 +1589,10 @@ function refreshSelectionUI() {
   );
   document.getElementById('btnStartFight').textContent = isOnlinePick
     ? '✔ CONFIRMAR POKÉMON'
-    : isRaidLocal
-      ? `🐉 INICIAR RUN VS ${state.raidBossId === 'random' ? 'JEFE LEGENDARIO' : raidBossForm.name.toUpperCase()} →`
+    : isCup
+      ? '🏆 SORTEAR EL CUADRO →'
+    : isRaidLocal || isRunWatch
+      ? `🐉 ${isRunWatch ? 'VER' : 'INICIAR'} RUN VS ${state.raidBossId === 'random' ? 'JEFE LEGENDARIO' : raidBossForm.name.toUpperCase()} →`
       : '🏟️ ELEGIR ESTADIO →';
 
   document.getElementById('btnPickForP1').classList.toggle('active', state.activePickSlot === 1);
@@ -1696,43 +1735,65 @@ function openOnlineModal(prefillRoomCode = '') {
   modals.online.classList.remove('hidden');
 }
 
-// Por dónde viajan los datos con cada jugador y cuánto tardan en ir y volver
+// Quién va a hostear y qué pasa con la IP de cada uno
 function renderLinkStatus() {
-  const el = document.getElementById('lobbyLinkMsg');
-  const { room, links } = roomClient;
-  if (!el || !room) return;
-  const describe = (id) => {
-    const ms = links.rtt(id);
-    return links.isUp(id) ? `directa${ms === null ? '' : `, ${Math.max(1, Math.round(ms))} ms`}` : 'por el servidor';
-  };
-  const others = room.members.filter((m) => m.clientId !== roomClient.clientId);
-  const shown = roomClient.isHost() ? others : others.filter((m) => m.isHost);
-  el.textContent = shown.length
-    ? `Conexión: ${shown.map((m) => `${m.name} (${describe(m.clientId)})`).join(' • ')}`
-    : '';
+  const { room } = roomClient;
+  if (!room) return;
+  const alone = room.members.length < 2;
+  const sim = room.members.find((m) => m.clientId === room.simId);
+  document.getElementById('lobbySimMsg').textContent =
+    !alone && sim
+      ? `🏠 El combate va a correr en ${sim.clientId === roomClient.clientId ? 'tu equipo' : `el equipo de ${sim.name}`}, el mejor conectado.`
+      : '';
+  document.getElementById('lobbyLinkMsg').textContent = roomClient.shareIp
+    ? '⚠️ Tu IP la puede ver solo quien también active esta opción.'
+    : '🔒 Nadie de la sala puede ver tu IP.';
 }
+
+// Fluidez de este equipo, para no elegir como anfitrión a uno que no da abasto
+let lobbyFrames = 0;
+const countFrame = () => {
+  lobbyFrames++;
+  requestAnimationFrame(countFrame);
+};
+requestAnimationFrame(countFrame);
+let reportedAt = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  const fps = Math.round((lobbyFrames * 1000) / (now - reportedAt));
+  lobbyFrames = 0;
+  reportedAt = now;
+  // Con la pestaña oculta no se dibuja: eso no dice nada de la potencia del equipo
+  roomClient.report({ fps: document.hidden ? 60 : fps, touch: matchMedia('(pointer: coarse)').matches, hidden: document.hidden });
+}, 1500);
 
 // Durante la pelea: por dónde viajan los datos y cuánto tardan. Se mide con las órdenes reales del combate
 function renderBattlePing() {
   const el = document.getElementById('hudPing');
   const online = state.screen === 'battle' && game.running && game.netRole !== 'offline' && roomClient.room;
   let ms = null;
-  let direct = false;
+  let direct = null; // 'direct' | 'relay' | null (por el servidor)
   if (online && game.netRole === 'guest') {
     ms = game.prediction?.ping ?? null;
-    direct = Boolean(roomClient.viaDirect);
+    direct = roomClient.viaDirect ? roomClient.links.modeOf(roomClient.room.simId) : null;
   } else if (online) {
     const guests = roomClient.room.members.map((m) => m.clientId).filter((id) => id !== roomClient.clientId);
-    direct = guests.length > 0 && guests.every((id) => roomClient.links.isUp(id));
+    const up = guests.length > 0 && guests.every((id) => roomClient.links.isUp(id));
+    direct = up ? roomClient.links.modeOf(guests[0]) : null;
     if (direct) ms = Math.max(...guests.map((id) => roomClient.links.rtt(id) || 0));
   }
   el.classList.toggle('hidden', !online);
   if (!online) return;
-  el.textContent = `${direct ? 'Directa' : 'Servidor'}${ms === null ? '' : ` ${Math.max(1, Math.round(ms))} ms`}`;
+  el.textContent = `${direct === 'direct' ? 'Directa' : direct ? 'Protegida' : 'Servidor'}${ms === null ? '' : ` ${Math.max(1, Math.round(ms))} ms`}`;
   el.classList.toggle('mid', ms > 120 && ms <= 280);
   el.classList.toggle('bad', ms > 280);
 }
 setInterval(renderBattlePing, 500);
+
+// Texto escrito por otra persona: nunca se interpreta como código de la página
+function escapeHtml(text) {
+  return String(text ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
 
 function renderOnlineLobby(room) {
   if (!room) return;
@@ -1801,7 +1862,7 @@ function renderOnlineLobby(room) {
         hunterItems.push(`
           <div class="lobby-slot-item">
             <img src="${getGbaPortraitUrl(pf.id, m.isShiny)}" alt="${pf.name}" />
-            <span><strong>${m.name}${hostTag}${meTag}</strong> — ${pf.name}${m.isShiny ? ' ✨' : ''}</span>
+            <span><strong>${escapeHtml(m.name)}${hostTag}${meTag}</strong> — ${pf.name}${m.isShiny ? ' ✨' : ''}</span>
           </div>
         `);
       } else {
@@ -1843,7 +1904,7 @@ function renderOnlineLobby(room) {
         items.push(`
           <div class="lobby-slot-item">
             <img src="${getGbaPortraitUrl(pf.id, m.isShiny)}" alt="${pf.name}" />
-            <span><strong>${m.name}${hostTag}${meTag}</strong> — ${pf.name}${m.isShiny ? ' ✨' : ''}</span>
+            <span><strong>${escapeHtml(m.name)}${hostTag}${meTag}</strong> — ${pf.name}${m.isShiny ? ' ✨' : ''}</span>
           </div>
         `);
       } else {
@@ -1936,13 +1997,13 @@ function buildOnlineLineup(room) {
   return lineup;
 }
 
-function startOnlineMatchFromRoom(room, rawLineup) {
+function startOnlineMatchFromRoom(room, rawLineup, settings) {
   const isRaid = room.roomMode === 'raid';
   state.mode = isRaid ? 'raid' : 'online';
   state.isOnlineMatch = true;
-  const isHost = room.hostId === roomClient.clientId;
   const lineup = rawLineup.map((entry) => ({
     ...entry,
+    control: !entry.clientId ? 'cpu' : entry.clientId === room.simId ? 'local0' : 'remote',
     isLocalPlayer: entry.clientId === roomClient.clientId,
   }));
 
@@ -1951,7 +2012,7 @@ function startOnlineMatchFromRoom(room, rawLineup) {
 
   game.startMatch({
     mode: isRaid ? 'raid' : 'online',
-    netRole: isHost ? 'host' : 'guest',
+    netRole: roomClient.isSim() ? 'host' : 'guest',
     localClientId: roomClient.clientId,
     teamSize: isRaid ? Math.max(2, room.members.length) : room.teamSize,
     stageId: room.stageId,
@@ -1959,7 +2020,7 @@ function startOnlineMatchFromRoom(room, rawLineup) {
     roundsToWin: isRaid ? 1 : room.roundsToWin || 2,
     itemsEnabled: room.itemsEnabled !== undefined ? room.itemsEnabled : true,
     timeLimit: room.timeLimit || (isRaid ? 300 : 150),
-    combatSettings: progression.getCombatSettings(),
+    combatSettings: settings || progression.getCombatSettings(),
     lineup,
   });
 }
@@ -2004,38 +2065,16 @@ function refreshDockKeyLabels() {
   const hasGp = game.input.getConnectedGamepads().length > 0;
 
   document.getElementById('dockMoveKeys').textContent = hasGp
-    ? `${formatKeyCode(c1.left)}${formatKeyCode(c1.up)}${formatKeyCode(c1.down)}${formatKeyCode(c1.right)} / 🎮 Stick`
-    : `${formatKeyCode(c1.left)} ${formatKeyCode(c1.up)} ${formatKeyCode(c1.down)} ${formatKeyCode(c1.right)}`;
-  document.getElementById('dockPhysKey').textContent = hasGp
-    ? `${formatKeyCode(c1.physical)} / 🎮 ${formatGamepadBinding(g1.physical)}`
-    : formatKeyCode(c1.physical);
-  document.getElementById('dockSpecKey').textContent = hasGp
-    ? `${formatKeyCode(c1.special)} / 🎮 ${formatGamepadBinding(g1.special)}`
-    : formatKeyCode(c1.special);
-  const grabEl = document.getElementById('dockGrabKey');
-  if (grabEl) {
-    grabEl.textContent = hasGp
-      ? `${formatKeyCode(c1.grab)} / 🎮 ${formatGamepadBinding(g1.grab)}`
-      : formatKeyCode(c1.grab);
+    ? '🎮 Stick'
+    : [c1.left, c1.up, c1.down, c1.right].map(formatKeyCode).join(' ');
+  // Con mando conectado se muestran sus botones; las dos cosas juntas no entran en una barra discreta
+  const docks = {
+    dockPhysKey: 'physical', dockSpecKey: 'special', dockGrabKey: 'grab', dockGuardKey: 'guard',
+    dockSigKey: 'signature', dockTransKey: 'transform', dockUltKey: 'ultimate',
+  };
+  for (const [id, action] of Object.entries(docks)) {
+    document.getElementById(id).textContent = hasGp ? formatGamepadBinding(g1[action]) : formatKeyCode(c1[action]);
   }
-  document.getElementById('dockGuardKey').textContent = hasGp
-    ? `${formatKeyCode(c1.guard)} / 🎮 ${formatGamepadBinding(g1.guard)}`
-    : formatKeyCode(c1.guard);
-  const sigEl = document.getElementById('dockSigKey');
-  if (sigEl) {
-    sigEl.textContent = hasGp
-      ? `${formatKeyCode(c1.signature)} / 🎮 ${formatGamepadBinding(g1.signature)}`
-      : formatKeyCode(c1.signature);
-  }
-  const transEl = document.getElementById('dockTransKey');
-  if (transEl) {
-    transEl.textContent = hasGp
-      ? `${formatKeyCode(c1.transform)} / 🎮 ${formatGamepadBinding(g1.transform)}`
-      : formatKeyCode(c1.transform);
-  }
-  document.getElementById('dockUltKey').textContent = hasGp
-    ? `${formatKeyCode(c1.ultimate)} / 🎮 ${formatGamepadBinding(g1.ultimate)}`
-    : formatKeyCode(c1.ultimate);
 }
 
 function launchBattle() {
@@ -2075,6 +2114,41 @@ function launchBattle() {
   const p2Build = progression.getFighterBuildConfig(p2Form.id, {
     forCpu: state.mode !== 'pvp' && state.mode !== 'raid_local',
   });
+
+  if (state.mode === 'spectate' && state.spectateKind === 'run') {
+    // Run para mirar: cuatro CPU contra el jefe; las dos que faltan salen al azar
+    const bossForm = resolveRaidBossForm(state.raidBossId);
+    const extras = pickCupRivals([state.p1Id, state.p2Id], p1Form.evoStage || 0, 2);
+    const squad = [
+      { pokeId: p1Form.id, isShiny: p1Build.isShiny, buildConfig: p1Build },
+      { pokeId: p2Form.id, isShiny: p2Build.isShiny, buildConfig: p2Build },
+      ...extras,
+    ];
+    game.startMatch({
+      mode: 'raid',
+      teamSize: squad.length,
+      combatSettings,
+      stageId: state.stageId,
+      difficulty: 'hard',
+      roundsToWin: 1,
+      itemsEnabled: document.getElementById('selItems').value === 'true',
+      timeLimit: 300,
+      lineup: [
+        ...squad.map((f, i) => ({ team: 0, ...f, label: `CPU ${i + 1}`, control: 'cpu', isLocalPlayer: false })),
+        {
+          team: 1,
+          pokeId: bossForm.id,
+          isShiny: Math.random() < 0.35,
+          isBoss: true,
+          raidPlayers: squad.length,
+          label: `JEFE ${bossForm.name.toUpperCase()}`,
+          control: 'cpu',
+          isLocalPlayer: false,
+        },
+      ],
+    });
+    return;
+  }
 
   if (state.mode === 'raid_local') {
     // Modo Run Cooperativo Local: 2 Jugadores (J1 + J2 en Equipo 0) vs Jefe Legendario (Equipo 1, escalado Dúo)
@@ -2123,9 +2197,11 @@ function launchBattle() {
     return;
   }
 
+  const watchArcade = state.mode === 'spectate' && state.spectateKind === 'arcade';
   game.startMatch({
-    mode: state.mode,
-    teamSize: state.mode === 'arcade' ? 1 : Number(document.getElementById('selTeamSize').value) || 1,
+    mode: watchArcade ? 'arcade' : state.mode,
+    spectate: watchArcade,
+    teamSize: state.mode === 'arcade' || watchArcade ? 1 : Number(document.getElementById('selTeamSize').value) || 1,
     p1Id: p1Form.id,
     p2Id: p2Form.id,
     p1Shiny: p1Build.isShiny,
@@ -2140,6 +2216,165 @@ function launchBattle() {
     itemsEnabled: document.getElementById('selItems').value === 'true',
     timeLimit: Number(document.getElementById('selTime').value),
   });
+}
+
+// ============================================================================
+// MODO CUP: TORNEO POR CRUCES
+// ============================================================================
+// Rivales de nivel parejo al del jugador, sin repetir línea evolutiva
+function pickCupRivals(usedLineIds, evoStage, count) {
+  const lines = POKEMON_LINES.filter((l) => !usedLineIds.includes(l.lineId) && l.lineId !== 'mewtwo');
+  return lines
+    .sort(() => Math.random() - 0.5)
+    .slice(0, count)
+    .map((line) => {
+      const min = Math.max(0, evoStage - 1);
+      const max = Math.min(line.stages.length - 1, evoStage + 1, 2);
+      const stage = Math.min(max, min + Math.floor(Math.random() * (max - min + 1)));
+      return { pokeId: getPokemonByLineAndStage(line.lineId, stage).id, isShiny: Math.random() < 0.08, build: null };
+    });
+}
+
+function startCup() {
+  ensureValidUnlockedSelections();
+  const playing = state.mode === 'cup';
+  if (playing) setPref('fighter', state.p1Id);
+  const own = state.p1ExactFormOverride;
+  const p1Form = own && getLineById(own.id).lineId === state.p1Id ? own : progression.getCurrentForm(state.p1Id);
+  const p1Build = progression.getFighterBuildConfig(state.p1Id, { forCpu: !playing });
+  const rival = state.p2FormOverride;
+  const p2Form = rival && getLineById(rival.id).lineId === state.p2Id
+    ? rival
+    : getPokemonByLineAndStage(state.p2Id, Math.min(getLineById(state.p2Id).stages.length - 1, p1Form.evoStage || 0));
+  const cup = createCup(
+    [
+      { pokeId: p1Form.id, isShiny: p1Build.isShiny, build: p1Build, isPlayer: playing },
+      { pokeId: p2Form.id, isShiny: false, build: null },
+      ...pickCupRivals([state.p1Id, state.p2Id], p1Form.evoStage || 0, CUP_SIZE - 2),
+    ],
+    STAGES.map((s) => s.id)
+  );
+  game.stop();
+  showScreen('cup');
+  state.cup = cup;
+  renderCup();
+}
+
+const cupRoundsToWin = () => Number(document.getElementById('selRounds').value) || 2;
+
+function renderCup() {
+  const { cup } = state;
+  const next = nextMatch(cup);
+  const champion = cupChampion(cup);
+  const row = (entrant, match, side) => {
+    const el = document.createElement('div');
+    el.className = 'cup-row';
+    if (!entrant) {
+      el.classList.add('empty');
+      el.textContent = 'Por definir';
+      return el;
+    }
+    if (match.winner !== null) el.classList.add(match.winner === side ? 'won' : 'lost');
+    if (entrant.isPlayer) el.classList.add('mine');
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = getGbaPortraitUrl(entrant.pokeId, entrant.isShiny);
+    const name = document.createElement('span');
+    name.textContent = getPokemonById(entrant.pokeId).name;
+    const score = document.createElement('strong');
+    score.textContent = match.winner === null ? '' : String(match.wins[side]);
+    el.append(img, name, score);
+    return el;
+  };
+  const board = document.getElementById('cupBoard');
+  board.textContent = '';
+  // Media copa a cada lado y la final en el centro
+  const columns = [
+    [cup.rounds[0].slice(0, 2), 0],
+    [cup.rounds[1].slice(0, 1), 1],
+    [cup.rounds[2], 2],
+    [cup.rounds[1].slice(1), 1],
+    [cup.rounds[0].slice(2), 0],
+  ];
+  for (const [matches, round] of columns) {
+    const col = document.createElement('div');
+    col.className = `cup-col round-${round}`;
+    const title = document.createElement('h3');
+    title.textContent = CUP_ROUNDS[round];
+    col.append(title);
+    for (const m of matches) {
+      const box = document.createElement('div');
+      box.className = 'cup-match';
+      box.classList.toggle('next', m === next);
+      box.append(row(m.a, m, 0), row(m.b, m, 1));
+      col.append(box);
+    }
+    board.append(col);
+  }
+
+  const status = document.getElementById('cupStatus');
+  const fightBtn = document.getElementById('btnCupFight');
+  const skipBtn = document.getElementById('btnCupSkip');
+  const names = next && [next.a, next.b].map((e) => getPokemonById(e.pokeId).name);
+  skipBtn.classList.toggle('hidden', Boolean(cup.player) || !next);
+  if (champion) {
+    const champName = getPokemonById(champion.pokeId).name;
+    status.textContent = champion.isPlayer ? `🏆 ¡${champName} y tú ganaron la copa!` : `🏆 ${champName} es el campeón de la copa`;
+    if (cup.player && isPlayerOut(cup)) status.textContent += '. Esta vez quedaste afuera.';
+    fightBtn.textContent = 'Jugar otra copa';
+    if (!cup.player) fightBtn.textContent = 'Mirar otra copa';
+  } else {
+    status.textContent = `${CUP_ROUNDS[roundOf(cup, next)]}: ${names[0]} contra ${names[1]} en ${STAGES.find((s) => s.id === stageOf(cup, next)).name}`;
+    fightBtn.textContent = cup.player ? '¡A pelear!' : 'Ver este combate';
+  }
+}
+
+function playCupMatch() {
+  const { cup } = state;
+  const match = nextMatch(cup);
+  if (!match) {
+    startCup();
+    return;
+  }
+  const round = roundOf(cup, match);
+  // El jugador pelea siempre del lado azul, esté donde esté en el cuadro
+  const swap = match.b === cup.player && Boolean(cup.player);
+  cup.current = { match, swap };
+  state.isOnlineMatch = false;
+  refreshDockKeyLabels();
+  showScreen('battle');
+  const toEntry = (e, team) => ({
+    team,
+    pokeId: e.pokeId,
+    isShiny: e.isShiny,
+    buildConfig: e.build,
+    label: e.isPlayer ? 'J1' : cup.player ? 'CPU' : `CPU ${team ? 'R' : 'A'}1`,
+    control: e.isPlayer ? 'local0' : 'cpu',
+    isLocalPlayer: Boolean(e.isPlayer),
+  });
+  game.startMatch({
+    mode: state.mode,
+    teamSize: 1,
+    combatSettings: progression.getCombatSettings(),
+    stageId: stageOf(cup, match),
+    difficulty: difficultyOf(round, document.getElementById('selDifficulty').value),
+    roundsToWin: cupRoundsToWin(),
+    itemsEnabled: document.getElementById('selItems').value === 'true',
+    timeLimit: Number(document.getElementById('selTime').value),
+    lineup: [toEntry(swap ? match.b : match.a, 0), toEntry(swap ? match.a : match.b, 1)],
+  });
+}
+
+function finishCupMatch(result) {
+  const { cup } = state;
+  const { match, swap } = cup.current;
+  cup.current = null;
+  const round = roundOf(cup, match);
+  recordResult(cup, match, swap ? 1 - result.winnerTeam : result.winnerTeam, swap ? [...result.wins].reverse() : result.wins);
+  resolveOthers(cup, cupRoundsToWin());
+  result.cupRound = round;
+  result.isCupChampion = round === CUP_ROUNDS.length - 1 && (!cup.player || result.localWon);
+  result.coinsBonus = CUP_COINS[round];
 }
 
 let lastPortraitKeyP1 = '';
@@ -2167,14 +2402,16 @@ function updateBattleHud(snap) {
   renderTeamMiniStrip('teamStripP2', snap.team1);
 
   const localF = snap.local || lead0;
+  // La barra de ataques no cambia de tamaño: los nombres quedan fijos y los segundos van en su propio lugar
+  document.getElementById('skillsDock').classList.toggle('hidden', !localF.isLocalPlayer);
   const moveDockSpan = document.querySelector('#dockMoveKeys')?.nextElementSibling;
   if (moveDockSpan) {
-    moveDockSpan.textContent = localF.canFlyNow ? 'Volar (libre)' : 'Mover';
+    moveDockSpan.textContent = localF.canFlyNow ? 'Volar' : 'Mover';
     document.getElementById('lblTouchJump').textContent = localF.canFlyNow ? 'Volar' : 'Salto';
   }
   document.getElementById('lblPhys').textContent = localF.physName;
-  document.getElementById('lblSpec').textContent =
-    localF.spCd > 0 ? `${localF.spName} (${localF.spCd.toFixed(1)}s)` : localF.spName;
+  document.getElementById('lblSpec').textContent = localF.spName;
+  document.getElementById('cdSpec').textContent = localF.spCd > 0 ? Math.ceil(localF.spCd) : '';
   document.getElementById('chipSp').classList.toggle('cooldown', localF.spCd > 0);
 
   const chipSig = document.getElementById('chipSig');
@@ -2182,9 +2419,8 @@ function updateBattleHud(snap) {
   if (chipSig && lblSig) {
     const onSigCd = (localF.sigCd || 0) > 0;
     chipSig.classList.toggle('cooldown', onSigCd);
-    lblSig.textContent = onSigCd
-      ? `${localF.sigName} (${Math.ceil(localF.sigCd)}s)`
-      : `${localF.sigIcon || '✦'} ${localF.sigName}`;
+    lblSig.textContent = localF.sigName;
+    document.getElementById('cdSig').textContent = onSigCd ? Math.ceil(localF.sigCd) : '';
   }
 
   const touchBtnSig = document.getElementById('touchBtnSig');
@@ -2198,10 +2434,8 @@ function updateBattleHud(snap) {
   const chipTrans = document.getElementById('chipTrans');
   const lblTrans = document.getElementById('lblTrans');
   if (chipTrans && lblTrans) {
-    chipTrans.classList.toggle('hidden', !localF.transformReady);
-    if (localF.transformReady) {
-      lblTrans.textContent = `¡${localF.transformBadge}!`;
-    }
+    chipTrans.classList.toggle('off', !localF.transformReady);
+    lblTrans.textContent = localF.transformReady ? localF.transformBadge.replace(/^[^\s]+\s*/, '') || 'Mega' : 'Transformar';
   }
 
   const touchBtnTrans = document.getElementById('touchBtnTrans');
@@ -2215,11 +2449,8 @@ function updateBattleHud(snap) {
 
   const ultChip = document.getElementById('chipUlt');
   ultChip.classList.toggle('ready', localF.ultReady);
-  document.getElementById('lblUlt').textContent = localF.ultReady
-    ? `¡LISTA: ${localF.ultName}!`
-    : localF.ultUsed
-      ? 'Ultimate usada'
-      : 'Ultimate (1/4 HP)';
+  ultChip.classList.toggle('off', !localF.ultReady);
+  document.getElementById('lblUlt').textContent = localF.ultReady ? localF.ultName : 'Ultimate';
 }
 
 function renderTeamMiniStrip(elId, teamList) {
@@ -2235,7 +2466,7 @@ function renderTeamMiniStrip(elId, teamList) {
       const pct = Math.max(0, Math.round((f.hp / f.maxHp) * 100));
       return `
         <div class="team-mini-chip ${f.isFainted ? 'fainted' : ''}">
-          <span>${f.isLocalPlayer ? '★' : ''}${f.name}</span>
+          <span>${f.isLocalPlayer ? '★' : ''}${escapeHtml(f.name)}</span>
           <div class="team-mini-bar"><div style="width:${pct}%"></div></div>
         </div>
       `;
@@ -2852,10 +3083,20 @@ function bindEvents() {
         openRaidModal();
         return;
       }
+      if (m === 'spectate') {
+        modals.spectate.classList.remove('hidden');
+        return;
+      }
+      openSelectFor(m);
+    });
+  });
+
+  const openSelectFor = (m, spectateKind = 'duel') => {
       roomClient.leaveRoom();
       state.mode = m;
+      state.spectateKind = spectateKind;
       state.activePickSlot = 1;
-      state.cpuRandomRival = m === 'cpu' || m === 'spectate';
+      state.cpuRandomRival = m === 'cpu' || m === 'spectate' || m === 'cup';
       if (state.cpuRandomRival) {
         const p1Stage = progression.getCurrentForm(state.p1Id).evoStage || 0;
         const randPick = pickRandomCpuRival(state.p1Id, p1Stage);
@@ -2864,8 +3105,22 @@ function bindEvents() {
       }
       refreshSelectionUI();
       showScreen('select');
+  };
+
+  document.querySelectorAll('[data-spectate]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.raidBossId = document.getElementById('selWatchBoss').value;
+      openSelectFor('spectate', btn.dataset.spectate);
     });
   });
+  document.getElementById('btnCloseSpectate').addEventListener('click', () => modals.spectate.classList.add('hidden'));
+
+  document.getElementById('btnCupFight').addEventListener('click', playCupMatch);
+  document.getElementById('btnCupSkip').addEventListener('click', () => {
+    simulateMatch(state.cup, nextMatch(state.cup), cupRoundsToWin());
+    renderCup();
+  });
+  document.getElementById('btnBackFromCup').addEventListener('click', () => showScreen('select'));
 
   // Eventos Terminal Rotom (FASO), Tienda Arcade y Modo Run
   document.getElementById('btnRotomTerminal').addEventListener('click', openRotomModal);
@@ -3044,7 +3299,7 @@ function bindEvents() {
       return;
     }
     const lineup = buildOnlineLineup(roomClient.room);
-    roomClient.startMatch(lineup);
+    roomClient.startMatch(lineup, progression.getCombatSettings());
   });
 
   document.getElementById('btnHomeLogo').addEventListener('click', () => {
@@ -3163,6 +3418,10 @@ function bindEvents() {
       launchBattle();
       return;
     }
+    if (state.mode === 'cup' || (state.mode === 'spectate' && state.spectateKind === 'cup')) {
+      startCup();
+      return;
+    }
     openStageSelectScreen();
   });
 
@@ -3233,7 +3492,7 @@ function bindEvents() {
   bindPref(document.getElementById('chkRosterOwned'), 'rosterOwned');
 
   const directChk = document.getElementById('chkDirectLink');
-  bindPref(directChk, 'directLink');
+  bindPref(directChk, 'shareIp');
   roomClient.setDirect(directChk.checked);
   directChk.addEventListener('change', () => {
     roomClient.setDirect(directChk.checked);
@@ -3298,6 +3557,8 @@ function bindEvents() {
 
   const togglePauseModal = () => {
     if (state.screen !== 'battle' || !modals.victory.classList.contains('hidden')) return;
+    document.getElementById('btnRestartMatch').classList.toggle('hidden', state.isOnlineMatch || Boolean(state.cup));
+    document.getElementById('btnPauseToSelect').textContent = state.cup ? '🏳️ Abandonar la copa' : '🎭 Cambiar Pokémon / Estadio';
     if (state.isOnlineMatch) {
       modals.pause.classList.toggle('hidden');
       return;
@@ -3336,6 +3597,7 @@ function bindEvents() {
   document.getElementById('btnPauseToSelect').addEventListener('click', () => {
     game.stop();
     if (roomClient.room) {
+      roomClient.leaveMatch();
       showScreen('title');
       modals.online.classList.remove('hidden');
       return;
@@ -3351,6 +3613,12 @@ function bindEvents() {
 
   document.getElementById('btnRematch').addEventListener('click', () => {
     modals.victory.classList.add('hidden');
+    if (state.cup) {
+      game.stop();
+      showScreen('cup');
+      renderCup();
+      return;
+    }
     launchBattle();
   });
 
@@ -3416,6 +3684,7 @@ function goBackInMenu() {
   else if (open.includes('pause')) togglePauseModalFn();
   else if (open.length > 0) modals[open[0]].classList.add('hidden');
   else if (state.screen === 'stage') document.getElementById('btnBackToSelect').click();
+  else if (state.screen === 'cup') document.getElementById('btnBackFromCup').click();
   else if (state.screen === 'select') document.getElementById('btnBackToTitle').click();
   else return;
   audio.play('uiBack');

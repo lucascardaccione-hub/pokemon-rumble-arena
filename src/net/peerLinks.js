@@ -1,8 +1,10 @@
-// Conexión directa entre el anfitrión y cada invitado (WebRTC).
+// Enlace rápido (WebRTC) entre quien hostea el combate y cada invitado, solo mientras dura la pelea.
+// Modo 'relay': pasa por un puente que oculta las IP. Modo 'direct': de equipo a equipo, y cada uno puede ver
+// la IP del otro; por eso solo se usa si los dos lo activaron.
 // El servidor solo presenta a los jugadores; si el enlace no se logra o se corta, todo sigue yendo por él.
 
-// Servidores STUN públicos: le dicen a cada equipo cuál es su dirección en internet. No reciben datos del juego
-const ICE_SERVERS = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+// Le dice a cada equipo cuál es su dirección en internet; solo se consulta en modo directo. No recibe datos del juego
+const STUN = [{ urls: 'stun:stun.cloudflare.com:3478' }];
 const BEAT_MS = 250;
 const SILENCE_MS = 1000; // sin noticias en este tiempo, el enlace se da por caído
 const MAX_BUFFERED = 64 * 1024;
@@ -15,7 +17,8 @@ export class PeerLinks {
     this.onMessage = onMessage;
     this.onChange = onChange;
     this.links = new Map(); // clientId -> enlace
-    this.enabled = true;
+    this.modes = new Map(); // clientId -> 'relay' | 'direct', lo decide el servidor
+    this.ice = null;
     this.beat = null;
   }
 
@@ -23,9 +26,16 @@ export class PeerLinks {
     return typeof RTCPeerConnection !== 'undefined';
   }
 
-  setEnabled(on) {
-    this.enabled = on;
-    if (!on) this.closeAll();
+  // Con quién se puede conectar este equipo en esta pelea
+  allow(peers, ice, isCaller) {
+    this.closeAll();
+    this.ice = ice;
+    for (const p of peers) this.modes.set(p.id, p.mode);
+    if (isCaller) for (const p of peers) this.call(p.id);
+  }
+
+  modeOf(id) {
+    return this.modes.get(id) || null;
   }
 
   isUp(id) {
@@ -49,15 +59,22 @@ export class PeerLinks {
     }
   }
 
-  // El anfitrión llama a cada invitado; quien ya no está en la sala se desconecta
-  sync(ids, isHost) {
-    for (const id of [...this.links.keys()]) if (!ids.includes(id)) this.close(id);
-    if (isHost) for (const id of ids) if (!this.links.has(id)) this.call(id);
+  // Quien ya no está en la sala se desconecta
+  keepOnly(ids) {
+    for (const id of [...this.modes.keys()]) {
+      if (ids.includes(id)) continue;
+      this.modes.delete(id);
+      this.close(id);
+    }
   }
 
   create(id, sid, tries = 0) {
     this.close(id);
-    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    const relay = this.modes.get(id) !== 'direct';
+    const pc = new RTCPeerConnection({
+      iceServers: relay ? this.ice || [] : STUN,
+      iceTransportPolicy: relay ? 'relay' : 'all',
+    });
     const link = { id, sid, tries, pc, channel: null, seenAt: 0, rtt: null, early: [] };
     this.links.set(id, link);
     pc.onicecandidate = (e) => {
@@ -68,7 +85,7 @@ export class PeerLinks {
   }
 
   async call(id, tries = 0) {
-    if (!this.enabled || !this.supported) return;
+    if (!this.modes.has(id) || !this.supported) return;
     const link = this.create(id, Math.random().toString(36).slice(2, 10), tries);
     this.attach(link, link.pc.createDataChannel('game'));
     link.pc.onconnectionstatechange = () => {
@@ -84,7 +101,7 @@ export class PeerLinks {
   }
 
   async receive(id, data) {
-    if (!data || !this.enabled || !this.supported) return;
+    if (!data || !this.modes.has(id) || !this.supported) return;
     let link = this.links.get(id);
     try {
       if (data.sdp?.type === 'offer') {
@@ -161,6 +178,8 @@ export class PeerLinks {
   }
 
   closeAll() {
+    this.modes.clear();
+    this.ice = null;
     for (const id of [...this.links.keys()]) this.close(id);
   }
 }
