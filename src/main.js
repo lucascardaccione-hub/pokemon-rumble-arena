@@ -1711,6 +1711,8 @@ function refreshSelectionUI() {
   const p2HasShiny = isPvp ? progression.hasShinyUnlocked(state.p2Id) : false;
   state.p1Shiny = p1HasShiny ? Boolean(progression.ensureBuildEntry(state.p1Id).useShiny) : false;
   state.p2Shiny = p2HasShiny ? Boolean(progression.ensureBuildEntry(state.p2Id).useShiny) : false;
+  // Con la misma línea evolutiva, la vista previa del rival ya muestra una skin distinta
+  if (getLineById(state.p1Id).lineId === getLineById(state.p2FormOverride?.id || state.p2Id).lineId) state.p2Shiny = !state.p1Shiny;
 
   const remToday = progression.getRemainingToday();
   document.querySelectorAll('.poke-card').forEach((card) => {

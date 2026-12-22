@@ -20,7 +20,7 @@ import { InputManager } from './input.js';
 import { audio } from './audio.js';
 import { isSpriteReady, preloadSprites } from '../render/spriteAnimator.js';
 import { createStageObjects, updateStageObjects, hitStageObjects, packObjects, unpackObjects } from './stageObjects.js';
-import { getFormSpecBySpriteId } from '../data/movesCatalog.js';
+import { getFormSpecBySpriteId, assignDistinctSkins } from '../data/movesCatalog.js';
 
 export class RumbleGame {
   constructor(webglCanvas, overlayCanvas, callbacks = {}) {
@@ -369,6 +369,8 @@ export class RumbleGame {
         ai: new AIController(entry.aiDiff || aiDiff),
       });
     });
+
+    assignDistinctSkins(this.fighters.map((fighter) => ({ fighter, cpu: Boolean(fighter.isCpuTag) })));
 
     this.teamSize = Math.max(teamCounts[0], teamCounts[1], 1);
     audio.startBattleMusic({ boss: this.fighters.some((f) => f.isBoss) });

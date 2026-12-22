@@ -678,6 +678,30 @@ export const DELTA_SPRITE_FILTERS = {
   fairy: 'sepia(0.72) hue-rotate(282deg) saturate(2.15) brightness(1.12)',
 };
 
+// Si dos rivales comparten línea evolutiva nunca se ven igual. Los jugadores conservan su skin y
+// cambia la del otro. Sin azar, para que en online todos lleguen al mismo resultado.
+export function assignDistinctSkins(entries) {
+  const lineOf = (f) => f.data.lineId || f.data.id;
+  const lookOf = (f) => [Boolean(f.isShiny), f.altSkin || '', f.data.isDelta ? f.data.type : ''].join('|');
+  const done = [];
+  for (const { fighter } of [...entries].sort((a, b) => Number(a.cpu) - Number(b.cpu))) {
+    const taken = new Set(done.filter((o) => o.team !== fighter.team && lineOf(o) === lineOf(fighter)).map(lookOf));
+    const shiny = Boolean(fighter.isShiny);
+    const options = [
+      [shiny, fighter.altSkin],
+      [!shiny, fighter.altSkin],
+      ...ALT_SKINS_CATALOG.map((s) => [shiny, s.id]),
+    ];
+    for (const [isShiny, altSkin] of options) {
+      fighter.isShiny = isShiny;
+      fighter.altSkin = altSkin || null;
+      if (!taken.has(lookOf(fighter))) break;
+    }
+    fighter.altSkinMeta = getAltSkinMeta(fighter.altSkin);
+    done.push(fighter);
+  }
+}
+
 export function composeVisualFilter({
   altSkin = null,
   deltaType = null,
