@@ -987,8 +987,8 @@ function renderStagePreview(stageObj = null) {
   const p2Form = isHumanP2
     ? progression.getCurrentForm(state.p2Id)
     : state.p2FormOverride || progression.getCurrentForm(state.p2Id);
-  const p1PreviewFilter = getBuildVisualFilterForLine(p1Form.id, state.mode !== 'spectate');
-  const p2PreviewFilter = getBuildVisualFilterForLine(p2Form.id, isHumanP2);
+  const p1PreviewFilter = getBuildVisualFilterForLine(p1Form.id, state.mode !== 'spectate' || equipsInSpectate(p1Form.id));
+  const p2PreviewFilter = getBuildVisualFilterForLine(p2Form.id, isHumanP2 || equipsInSpectate(p2Form.id));
 
   if (!stagePreviewState || stagePreviewState.stage.id !== st.id) {
     game.renderer3D.buildStage(st);
@@ -1244,12 +1244,12 @@ function openStageSelectScreen() {
     bindAnimatedSpriteCanvas(document.getElementById('matchupSpriteP1'), p1Form.id, state.p1Shiny, {
       action: 'walk',
       zoom: 1.36,
-      cssFilter: getBuildVisualFilterForLine(p1Form.id, state.mode !== 'spectate'),
+      cssFilter: getBuildVisualFilterForLine(p1Form.id, state.mode !== 'spectate' || equipsInSpectate(p1Form.id)),
     });
     bindAnimatedSpriteCanvas(document.getElementById('matchupSpriteP2'), p2Form.id, state.p2Shiny, {
       action: 'walk',
       zoom: 1.36,
-      cssFilter: getBuildVisualFilterForLine(p2Form.id, isHumanP2),
+      cssFilter: getBuildVisualFilterForLine(p2Form.id, isHumanP2 || equipsInSpectate(p2Form.id)),
     });
   }
   stagePreviewState = null;
@@ -1293,6 +1293,9 @@ function statRadar(bs, hp) {
   <div class="stat-radar-foot">Total base <strong>${total}</strong> · Vida en combate <strong>${hp}</strong></div>`;
 }
 
+// En Espectador los luchadores son de la CPU, pero igual usan lo que equipaste en los Pokémon que tienes
+const equipsInSpectate = (id) => state.mode === 'spectate' && progression.isUnlocked(getLineById(id).lineId);
+
 function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isShiny = false, allowPlayerBuild = true) {
   const evoStatus = progression.getEvolutionStatus(lineOrFormId);
   const isCpuSlot = !allowPlayerBuild;
@@ -1308,8 +1311,9 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
   const ultStyleTag =
     poke.moves.ultimate.style === 'melee' ? '⚔️ Cuerpo a Cuerpo' : '✨ Largo Alcance';
 
-  const ownedDelta = allowPlayerBuild ? progression.getDeltaType(evoStatus.lineId) : null;
-  const eq = allowPlayerBuild ? progression.ensureBuildEntry(evoStatus.lineId) : null;
+  const canEquip = (allowPlayerBuild && progression.isUnlocked(evoStatus.lineId)) || equipsInSpectate(evoStatus.lineId);
+  const ownedDelta = allowPlayerBuild || canEquip ? progression.getDeltaType(evoStatus.lineId) : null;
+  const eq = allowPlayerBuild || canEquip ? progression.ensureBuildEntry(evoStatus.lineId) : null;
   const activeDelta = ownedDelta && eq?.useDelta ? ownedDelta : null;
   const deltaMeta = activeDelta ? getElementMeta(activeDelta) : null;
   const primaryType = activeDelta || poke.type;
@@ -1348,13 +1352,13 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
         : `XP ${evoStatus.xpCurrentTier}/${evoStatus.xpTargetTier} → ${evoStatus.nextForm.name}`;
 
   
-  const altType = allowPlayerBuild && eq?.useAltUlt ? progression.getAltUltType(evoStatus.lineId) : null;
+  const altType = eq?.useAltUlt ? progression.getAltUltType(evoStatus.lineId) : null;
   const ult = (altType && altType !== poke.type && getAltUltimate(poke.moves.ultimate, altType)) || poke.moves.ultimate;
 
   let builderHtml = '';
   if (allowPlayerBuild && !progression.isUnlocked(evoStatus.lineId)) {
     builderHtml = `<div class="builder-box"><span class="builder-hint">🔒 Desbloquea este Pokémon para equiparle MT, Ultimate y skin.</span></div>`;
-  } else if (allowPlayerBuild) {
+  } else if (canEquip) {
     const physAvail = progression.getAvailableMovesForSlot(evoStatus.lineId, 'physical');
     const specAvail = progression.getAvailableMovesForSlot(evoStatus.lineId, 'special');
     const ownedSkins = progression.getOwnedAltSkins(evoStatus.lineId);
@@ -1392,10 +1396,20 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
       .join('');
     const buyRow = `<div class="builder-row"><label>＋</label><select data-ult-type>${typeOpts}</select></div>
         <button type="button" class="ult-buy-btn" data-buy-ult="${evoStatus.lineId}">Comprar Ultimate alternativa · ${ALT_ULT_PRICE} 🪙</button>`;
-    const ultHtml = `<div class="builder-row"><label>★</label><select data-ult-line="${evoStatus.lineId}">
+    // Con FASO ya está todo desbloqueado: cualquier tipo se elige directo de la lista
+    const freeUlts = progression.isRotomHackUnlocked();
+    const ultHtml = freeUlts
+      ? `<div class="builder-row"><label>★</label><select data-ult-line="${evoStatus.lineId}">
+          <option value="0">${poke.moves.ultimate.name} (Original)</option>
+          ${Object.keys(ALT_ULT_NAMES)
+            .filter((t) => t !== evoStatus.line.basicForm.type && t !== poke.type)
+            .map((t) => `<option value="${t}" ${eq.useAltUlt && ownedAlt === t ? 'selected' : ''}>${getElementMeta(t).icon} ${ALT_ULT_NAMES[t]} (${getElementMeta(t).label})</option>`)
+            .join('')}
+        </select></div>`
+      : `<div class="builder-row"><label>★</label><select data-ult-line="${evoStatus.lineId}">
           <option value="0">${poke.moves.ultimate.name} (Original)</option>
           ${ownedAlt ? `<option value="1" ${eq.useAltUlt ? 'selected' : ''}>${getElementMeta(ownedAlt).icon} ${ALT_ULT_NAMES[ownedAlt]} (Alternativa)</option>` : ''}
-        </select></div>${!ownedAlt || progression.isRotomHackUnlocked() ? buyRow : ''}`;
+        </select></div>${ownedAlt ? '' : buyRow}`;
 
     const deltaChipHtml = ownedDelta
       ? `<button type="button" class="delta-toggle-chip ${eq.useDelta ? '' : 'off'}" data-delta-line="${evoStatus.lineId}" title="Activar/Desactivar Especie Delta">${getElementMeta(ownedDelta).icon} δ ${getElementMeta(ownedDelta).label}: ${eq.useDelta ? 'ON' : 'OFF'}</button>`
@@ -1499,7 +1513,8 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
   el.querySelectorAll('select[data-ult-line]').forEach((sel) => {
     sel.addEventListener('change', (e) => {
       e.stopPropagation();
-      progression.setUseAltUlt(sel.dataset.ultLine, sel.value === '1');
+      if (sel.value === '0' || sel.value === '1') progression.setUseAltUlt(sel.dataset.ultLine, sel.value === '1');
+      else progression.buyAltUlt(sel.dataset.ultLine, sel.value);
       shareLoadout(sel.dataset.ultLine);
       refreshSelectionUI();
     });
@@ -1761,8 +1776,8 @@ function refreshSelectionUI() {
       ? getElementMeta(progression.getDeltaType(state.p1Id)).color
       : p1AltMeta?.auraColor || p1Form.color;
 
-  const p1PreviewCssFilter = getBuildVisualFilterForLine(p1Form.id, !isSpectate);
-  const p2PreviewCssFilter = getBuildVisualFilterForLine(p2Form.id, isPvp);
+  const p1PreviewCssFilter = getBuildVisualFilterForLine(p1Form.id, !isSpectate || equipsInSpectate(p1Form.id));
+  const p2PreviewCssFilter = getBuildVisualFilterForLine(p2Form.id, isPvp || equipsInSpectate(p2Form.id));
 
   bindAnimatedSpriteCanvas(document.getElementById('previewSpriteP1'), p1Form.id, state.p1Shiny, {
     action: 'idle',
@@ -1783,6 +1798,7 @@ function refreshSelectionUI() {
     cssFilter: p2PreviewCssFilter,
   });
 
+  document.querySelector('#slotCardP1 .slot-pill').textContent = isSpectate ? 'CPU 1' : 'JUGADOR 1';
   renderFighterInfoPanel('previewInfoP1', state.p1Id, 'p1', state.p1Shiny, !isSpectate);
   renderFighterInfoPanel('previewInfoP2', p2Form.id, isPvp ? 'p2' : 'cpu', state.p2Shiny, isPvp);
 }
@@ -2210,9 +2226,9 @@ function launchBattle() {
   }
 
   const combatSettings = progression.getCombatSettings();
-  const p1Build = progression.getFighterBuildConfig(state.p1Id, { forCpu: state.mode === 'spectate' });
+  const p1Build = progression.getFighterBuildConfig(state.p1Id, { forCpu: state.mode === 'spectate' && !equipsInSpectate(state.p1Id) });
   const p2Build = progression.getFighterBuildConfig(p2Form.id, {
-    forCpu: state.mode !== 'pvp' && state.mode !== 'raid_local',
+    forCpu: state.mode !== 'pvp' && state.mode !== 'raid_local' && !equipsInSpectate(p2Form.id),
   });
 
   if (state.mode === 'spectate' && state.spectateKind === 'run') {
