@@ -1507,6 +1507,13 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
         state.p2StageOverride = idx;
         state.p2FormOverride = getPokemonByLineAndStage(lId, idx);
       } else {
+        if (btn.classList.contains('locked')) {
+          // Sin este aviso, tocar una fase bloqueada parecía no hacer nada
+          const st = getLineById(lId).stages[idx];
+          const label = btn.closest('.evo-box').querySelector('.evo-xp-label');
+          label.textContent = `🔒 ${st.name} se desbloquea con ${st.xpRequired} XP (tenés ${progression.getEvolutionStatus(lId).xp}). Se gana peleando.`;
+          return;
+        }
         state.p1ExactFormOverride = null;
         progression.setSelectedStage(lId, idx);
         if (roomClient.room) {

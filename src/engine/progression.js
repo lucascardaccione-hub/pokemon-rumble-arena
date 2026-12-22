@@ -505,7 +505,7 @@ class DailyAndEvolutionProgression {
     this.saveBuildsData();
     return {
       ok: true,
-      message: '⚡ ¡CÓDIGO FASO ACEPTADO! Monedas infinitas, todas las MT, todas las skins y todos los Shiny.',
+      message: '⚡ ¡CÓDIGO FASO ACEPTADO! Monedas infinitas, todas las MT, skins, Shiny y fases evolutivas.',
     };
   }
 
@@ -808,6 +808,8 @@ class DailyAndEvolutionProgression {
   getMaxUnlockedStage(lineOrFormId) {
     const line = getLineById(lineOrFormId);
     const entry = this.ensureEvoEntry(line.lineId);
+    // Con el código FASO todas las fases se pueden elegir sin juntar XP
+    if (this.isRotomHackUnlocked()) return line.stages.length - 1;
     let maxIdx = 0;
     for (let i = 0; i < line.xpThresholds.length; i++) {
       if (entry.xp >= line.xpThresholds[i]) {

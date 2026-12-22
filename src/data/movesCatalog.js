@@ -149,10 +149,8 @@ export function resolveTransformationForForm(pokeData, combatSettings = {}) {
     : null;
 
   if (pref === 'gigamax') {
-    if (gigaSpec) return gigaSpec;
-    if (dynaSpec) return dynaSpec;
-    if (megaSpec) return megaSpec;
-    return null;
+    // El Dinamax genérico nunca le gana a una Mega propia: solo un Gigamax real tiene prioridad
+    return gigaSpec || megaSpec || dynaSpec;
   }
   if (pref === 'mega') {
     if (megaSpec) return megaSpec;
