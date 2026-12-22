@@ -29,7 +29,10 @@ const BUILD_STORAGE_KEY = 'pokemon_rumble_builds_v1';
 const SETTINGS_STORAGE_KEY = 'pokemon_rumble_combat_settings_v1';
 const NICK_STORAGE_KEY = 'pokemon_rumble_player_nick_v1';
 
-export const DAILY_UNLOCK_LIMIT = 5;
+// Pokémon básicos que se consiguen solo jugando (contando el inicial); después se compran o salen del Gacha
+export const FREE_SLOTS = 10;
+// Monedas por cada combate terminado
+export const MATCH_COINS = { win: 60, loss: 25 };
 
 export const SHOP_PRICES = {
   shiny: 180,
@@ -50,6 +53,10 @@ export const GACHA = {
 const LINES_BY_RARITY = Object.fromEntries(
   Object.keys(RARITIES).map((r) => [r, ALL_GAME_LINES.filter((l) => l.rarity === r)])
 );
+
+// Las evoluciones ramificadas (Vileplume, Vaporeon...) son líneas aparte: no cuentan como Pokémon básicos
+const BRANCH_IDS = new Set(ALL_GAME_LINES.flatMap((l) => l.finalForm.evoOptions || []));
+const BASIC_LINES = LINES_BY_RARITY.comun.filter((l) => !BRANCH_IDS.has(l.basicForm.id));
 
 function randomInt(maxExclusive) {
   if (maxExclusive <= 1) return 0;
@@ -686,7 +693,7 @@ class DailyAndEvolutionProgression {
   }
 
   rollStarter(avoid = null) {
-    const pool = ALL_GAME_LINES.filter((l) => (l.isStarter || l.lineId === 'pikachu' || l.lineId === 'eevee') && l.lineId !== avoid);
+    const pool = BASIC_LINES.filter((l) => l.lineId !== avoid);
     return pool[randomInt(pool.length)].lineId;
   }
 
@@ -751,18 +758,10 @@ class DailyAndEvolutionProgression {
     return list[randomInt(list.length)];
   }
 
-  getRemainingToday() {
+  getRemainingFree() {
     this.syncWithToday();
-    const lockedCount = LINES_BY_RARITY.comun.filter((l) => !this.unlockedSet.has(l.lineId)).length;
-    return Math.min(lockedCount, Math.max(0, DAILY_UNLOCK_LIMIT - this.state.unlockedToday));
-  }
-
-  getDaysUntilUnlock(lineOrFormId) {
-    this.syncWithToday();
-    if (this.isUnlocked(lineOrFormId)) return 0;
-    const remToday = this.getRemainingToday();
-    if (remToday > 0) return 0;
-    return 1;
+    const lockedCount = BASIC_LINES.filter((l) => !this.unlockedSet.has(l.lineId)).length;
+    return Math.min(lockedCount, Math.max(0, FREE_SLOTS - this.state.unlockedIds.length));
   }
 
   getNextUnlockCountdownText() {
@@ -774,30 +773,34 @@ class DailyAndEvolutionProgression {
     if (cur >= total) {
       return `🏆 ¡${total}/${total} Pokémon! • 💿 ${tmsCount}/${TM_CATALOG.length} MTs • 🪙 ${coins} Monedas`;
     }
-    const remToday = this.getRemainingToday();
-    if (remToday > 0) {
-      return `🎁 ${cur}/${total} Pokémon • 💿 ${tmsCount}/${TM_CATALOG.length} MTs • 🪙 ${coins} • ¡${remToday} comunes más hoy jugando!`;
+    if (this.getRemainingFree() > 0) {
+      return `🎁 ${cur}/${FREE_SLOTS} Pokémon • 🪙 ${coins} • Cada combate, ganes o pierdas, te da un Pokémon básico nuevo`;
     }
-    const now = new Date();
-    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
-    const diffMs = Math.max(0, tomorrow.getTime() - now.getTime());
-    const totalMins = Math.ceil(diffMs / 60000);
-    const hours = Math.floor(totalMins / 60);
-    const mins = totalMins % 60;
-    return `🎁 ${cur}/${total} Pokémon • 🪙 ${coins} Monedas • Nuevos gratis en ${hours}h ${String(mins).padStart(2, '0')}m, o en el Gacha y la Tienda`;
+    return '¡Ya desbloqueaste 10 Pokémon de distintas especies! Ahora puedes combatir para ganar monedas y adquirirlos en Tienda o por Gacha.';
   }
 
-  // Jugando solo aparecen Pokémon comunes, uno por combate y hasta 5 por día
+  // Cada combate regala un Pokémon básico (común) hasta completar los espacios gratis
   tryUnlockFromBattle() {
-    this.syncWithToday();
-    if (this.state.unlockedToday >= DAILY_UNLOCK_LIMIT) return null;
-    const locked = LINES_BY_RARITY.comun.filter((l) => !this.unlockedSet.has(l.lineId));
-    if (locked.length === 0) return null;
-
+    if (this.getRemainingFree() <= 0) return null;
+    const locked = BASIC_LINES.filter((l) => !this.unlockedSet.has(l.lineId));
     const pickedId = locked[randomInt(locked.length)].lineId;
-    this.state.unlockedToday += 1;
     this.unlockLine(pickedId);
     return getPokemonByLineAndStage(pickedId, 0);
+  }
+
+  // Alcanzar una fase peleando la deja elegible para siempre
+  reachFormInBattle(formId) {
+    const line = getLineById(formId);
+    const idx = line.stages.findIndex((s) => s.id === formId);
+    if (idx < 0) return null;
+    const isNewLine = !this.isUnlocked(line.lineId);
+    if (!isNewLine && this.getMaxUnlockedStage(line.lineId) >= idx) return null;
+    if (isNewLine) this.unlockLine(line.lineId);
+    const entry = this.ensureEvoEntry(line.lineId);
+    entry.xp = Math.max(entry.xp, line.xpThresholds[idx] || 0);
+    entry.selectedStage = idx;
+    this.saveEvoProgress();
+    return line.stages[idx];
   }
 
   ensureEvoEntry(lineId) {
@@ -935,7 +938,10 @@ class DailyAndEvolutionProgression {
       this.buildsData.unlockedTms.push(unlockedTm.id);
     }
 
-    // 3. Pokémon común nuevo (hasta 5 por día)
+    const coinsEarned = won ? MATCH_COINS.win : MATCH_COINS.loss;
+    this.addCoins(coinsEarned);
+
+    // 3. Pokémon básico gratis
     this.syncWithToday();
     this.state.matchesToday += 1;
     this.saveUnlocks();
@@ -984,8 +990,8 @@ class DailyAndEvolutionProgression {
       unlockedShinyFor,
       unlockedDeltaInfo,
       unlockedNewPokemon,
-      unlockedToday: this.state.unlockedToday,
-      dailyLimit: DAILY_UNLOCK_LIMIT,
+      coinsEarned,
+      slots: this.state.unlockedIds.length,
       status: this.getEvolutionStatus(line.lineId),
     };
   }

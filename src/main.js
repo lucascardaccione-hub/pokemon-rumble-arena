@@ -36,7 +36,7 @@ import {
   composeVisualFilter,
 } from './data/movesCatalog.js';
 import { ACTION_LABELS, formatKeyCode, formatGamepadBinding } from './engine/input.js';
-import { progression, GACHA, SHOP_PRICES } from './engine/progression.js';
+import { progression, GACHA, SHOP_PRICES, FREE_SLOTS } from './engine/progression.js';
 import { RumbleGame } from './engine/game.js';
 import { createStageObjects } from './engine/stageObjects.js';
 import {
@@ -406,6 +406,10 @@ const game = new RumbleGame(
         modals.arcadeNext.classList.add('hidden');
       }, 1850);
     },
+    onLocalEvolved: (formId) => {
+      const form = progression.reachFormInBattle(formId);
+      if (form) (state.reachedForms ||= []).push(form.name);
+    },
     onMatchEnd: (result) => {
       if (state.cup?.current) finishCupMatch(result);
       showVictoryModal(result);
@@ -532,6 +536,14 @@ function showVictoryModal(result) {
     if (xpRes.branchForm) {
       parts.push(`✨ <strong>¡NUEVA EVOLUCIÓN!</strong> ${xpRes.status.currentForm.name} te consiguió a <strong>${xpRes.branchForm.name}</strong>`);
     }
+    if (state.reachedForms?.length) {
+      parts.push(`🧬 <strong>¡FASE DESBLOQUEADA!</strong> Ya puedes elegir a <strong>${state.reachedForms.join(', ')}</strong>`);
+      state.reachedForms = [];
+    }
+    if (!progression.isRotomHackUnlocked()) {
+      parts.push(`🪙 <strong>+${xpRes.coinsEarned} Monedas</strong> por el combate`);
+      syncCoinLabels();
+    }
     if (xpRes.newlyLearnedMoves && xpRes.newlyLearnedMoves.length > 0) {
       const mNames = xpRes.newlyLearnedMoves.map((m) => `<strong>${m.name}</strong>`).join(', ');
       parts.push(`⚔️ <strong>¡NUEVO ATAQUE APRENDIDO!</strong> Desbloqueaste ${mNames} para equipar.`);
@@ -554,10 +566,8 @@ function showVictoryModal(result) {
     }
     if (xpRes.unlockedNewPokemon) {
       parts.push(
-        `🎉 <strong>¡NUEVO POKÉMON COMÚN!</strong> Conseguiste a <strong>${xpRes.unlockedNewPokemon.name}</strong> (${xpRes.unlockedToday}/${xpRes.dailyLimit} de hoy)`
+        `🎉 <strong>¡NUEVO POKÉMON!</strong> Conseguiste a <strong>${xpRes.unlockedNewPokemon.name}</strong> (${xpRes.slots}/${FREE_SLOTS})`
       );
-    } else if (progression.getRemainingToday() > 0) {
-      parts.push(`🎁 Te quedan ${progression.getRemainingToday()} desbloqueos de Pokémon hoy.`);
     }
 
     evoBanner.innerHTML = parts.join('<br/>');
@@ -799,15 +809,15 @@ function flashLockedNotice(form) {
   const txt = document.getElementById('dailyUnlockText');
   if (!banner || !txt) return;
 
-  const remToday = progression.getRemainingToday();
+  const remFree = progression.getRemainingFree();
   const line = getLineById(form.lineId);
   const buyTxt = `sale en el Gacha o se compra por ${progression.getPokemonPrice(line.lineId)} 🪙`;
   const whenTxt =
     line.rarity !== 'comun'
       ? `${RARITIES[line.rarity].label}: ${buyTxt}`
-      : remToday > 0
-        ? `puede aparecer jugando (te quedan ${remToday} hoy), ${buyTxt}`
-        : `vuelve a aparecer jugando mañana, ${buyTxt}`;
+      : remFree > 0
+        ? `puede tocarte jugando (te quedan ${remFree} gratis), ${buyTxt}`
+        : buyTxt;
   banner.classList.remove('new-unlock');
   banner.classList.add('warn-lock');
   txt.textContent = `🔒 ${form.name} bloqueado — ${whenTxt}`;
@@ -1829,7 +1839,7 @@ function refreshSelectionUI() {
   // Con la misma línea evolutiva, la vista previa del rival ya muestra una skin distinta
   if (getLineById(state.p1Id).lineId === getLineById(state.p2FormOverride?.id || state.p2Id).lineId) state.p2Shiny = !state.p1Shiny;
 
-  const remToday = progression.getRemainingToday();
+  const remFree = progression.getRemainingFree();
   document.querySelectorAll('.poke-card').forEach((card) => {
     const lineId = card.dataset.id;
     const form = progression.getCurrentForm(lineId);
@@ -1840,7 +1850,7 @@ function refreshSelectionUI() {
     // Con cientos de tarjetas, solo se rehace la que cambió
     const eq = progression.buildsData.equipped[lineId];
     const stamp = [
-      form.id, unlocked, canPickHere, isP1, isP2, isP1 && state.p1Shiny, isP2 && state.p2Shiny, isPvp, isSpectate, remToday > 0,
+      form.id, unlocked, canPickHere, isP1, isP2, isP1 && state.p1Shiny, isP2 && state.p2Shiny, isPvp, isSpectate, remFree > 0,
       progression.hasShinyUnlocked(lineId), progression.getDeltaType(lineId), eq?.altSkin, eq?.useDelta, eq?.useAltUlt,
     ].join('|');
     if (card.dataset.stamp === stamp) return;
@@ -1864,7 +1874,7 @@ function refreshSelectionUI() {
       });
     }
 
-    const lockPillTxt = remToday > 0 && getLineById(lineId).rarity === 'comun' ? '🔒 Juega' : `🔒 ${progression.getPokemonPrice(lineId)}🪙`;
+    const lockPillTxt = remFree > 0 && getLineById(lineId).rarity === 'comun' ? '🔒 Juega' : `🔒 ${progression.getPokemonPrice(lineId)}🪙`;
     const metaWrap = document.getElementById(`meta-${lineId}`);
     if (metaWrap) {
       const hasD = progression.getDeltaType(lineId);

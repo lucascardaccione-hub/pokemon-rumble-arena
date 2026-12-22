@@ -529,6 +529,7 @@ export class RumbleGame {
   }
 
   triggerBattleEvolutionCutscene(fighter, prevName = '', newName = '', prevSpriteId = null, fromNet = false) {
+    if (fighter?.isLocalPlayer) this.callbacks.onLocalEvolved?.(fighter.data.id);
     if (!fighter || (this.activeCutscene && this.activeCutscene.kind === 'ultHit')) return;
     audio.play('passiveAwaken');
     if (audio.playPokemonCry) {
