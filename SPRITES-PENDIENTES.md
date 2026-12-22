@@ -1,4 +1,4 @@
-# Sprites para redibujar (83)
+# Sprites para redibujar (82)
 
 ## Cómo entregarlos
 
@@ -8,11 +8,10 @@
 - Cuadros: `reposo` (2), `caminar` (4), `ataque` (3: preparar, golpear, volver), `disparo` (3), `dano` (1).
 - Versión shiny opcional: mismo nombre con `_shiny` antes de la acción.
 
-## Mega (50)
+## Mega (49)
 
 | Pokémon | id |
 |---|---|
-| Mega Venusaur | `venusaur_mega` |
 | Mega Blastoise | `blastoise_mega` |
 | Mega Beedrill | `beedrill_mega` |
 | Mega Pidgeot | `pidgeot_mega` |

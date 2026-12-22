@@ -14,7 +14,7 @@ const { getSpriteFit } = await import('../src/data/movesCatalog.js');
 const art = JSON.parse(fs.readFileSync(path.join(root, 'scripts/transform-art.json'), 'utf8'));
 
 // Dibujadas aparte (sin SpriteCollab) más las generadas a partir de un dibujo quieto
-const HAND = ['venusaur_mega', 'blastoise_mega', 'scizor_mega', 'blaziken_mega', 'metagross_mega', 'garchomp_mega',
+const HAND = ['blastoise_mega', 'scizor_mega', 'blaziken_mega', 'metagross_mega', 'garchomp_mega',
   'greninja_ash', 'swampert_mega', 'salamence_mega', 'gyarados_mega', 'ampharos_mega', 'aggron_mega', 'pikachu_gmax',
   'charizard_gmax', 'venusaur_gmax', 'blastoise_gmax', 'machamp_gmax', 'gengar_gmax'];
 const ids = [...HAND, ...art.filter((a) => !a.folder).map((a) => a.id)];
