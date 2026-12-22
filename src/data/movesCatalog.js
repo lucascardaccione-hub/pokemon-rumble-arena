@@ -106,12 +106,12 @@ export const GIGAMAX_CAPABLE_LINES = new Set(Object.keys(GIGAMAX_FORMS_BY_ID));
 // Mega Scizor se veía 3 veces más alto que Scizor. Llevan cada forma al tamaño de su Pokémon base
 // (raíz del cociente entre las áreas visibles de ambos); el aumento real es el `scale` de arriba.
 const SPRITE_FIT = {
-  venusaur_mega: 0.37, charizard_mega: 0.95, blastoise_mega: 0.35, alakazam_mega: 0.84, gengar_mega: 0.83,
-  mewtwo_mega: 0.91, scizor_mega: 0.33, sceptile_mega: 0.82, blaziken_mega: 0.36, gardevoir_mega: 0.92,
-  metagross_mega: 0.44, rayquaza_mega: 0.81, garchomp_mega: 0.46, lucario_mega: 1.1, greninja_ash: 0.34,
-  swampert_mega: 0.42, tyranitar_mega: 0.39, salamence_mega: 0.6, gyarados_mega: 0.8, ampharos_mega: 0.38,
-  aggron_mega: 0.43, kyogre_primal: 1, groudon_primal: 0.98, pikachu_gmax: 0.37, charizard_gmax: 0.35,
-  venusaur_gmax: 0.35, blastoise_gmax: 0.35, machamp_gmax: 0.3, gengar_gmax: 0.34,
+  charizard_mega: 0.95, alakazam_mega: 0.84, gengar_mega: 0.83,
+  mewtwo_mega: 0.91, sceptile_mega: 0.82, gardevoir_mega: 0.92,
+  lucario_mega: 1.1, 
+  gyarados_mega: 0.8, 
+  kyogre_primal: 1, groudon_primal: 0.98, 
+  
 };
 
 export function getSpriteFit(atlasKey) {
