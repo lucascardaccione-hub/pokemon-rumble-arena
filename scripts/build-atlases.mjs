@@ -1,6 +1,7 @@
 // Arma las hojas de animación, miniaturas e íconos de las especies de src/data/species.js.
 // Paleta indexada y cuadros repetidos guardados una sola vez: una hoja ocupa unos 10 KB en vez de 80.
 // Uso: node scripts/build-atlases.mjs <SpriteCollab/sprite> <íconos PokéAPI (n/ y s/)> <parte> <partes>
+//      node scripts/build-atlases.mjs transforms <SpriteCollab/sprite> <íconos> <parte> <partes>   (Mega, Primigenias, Gigamax)
 //      node scripts/build-atlases.mjs front <SpriteCollab/sprite> <id> ...   (público de los estadios, mirando al frente)
 //      node scripts/build-atlases.mjs merge            (une los manifiestos parciales)
 //      node scripts/build-atlases.mjs recompress       (recomprime sin pérdida lo que ya existía)
@@ -308,16 +309,24 @@ function fitFor(still, cell, stage, isStatic) {
 
 const FORM_ART = { lycanroc_night: ['0745/0001', 10126], lycanroc_dusk: ['0745/0002', 10152] };
 
-async function build(spriteDir, iconSrc, part, parts) {
+async function build(spriteDir, iconSrc, part, parts, transforms = false) {
   const { ALL_POKEMON_FORMS } = await import(`file:///${path.join(root, 'src/data/pokemon.js').replace(/\\/g, '/')}`);
-  const todo = ALL_POKEMON_FORMS.filter((f) => f.generated).filter((_, i) => i % parts === part);
+  // Cada forma lleva su carpeta de arte; las Mega y Gigamax usan el tamaño de su Pokémon base
+  const art4 = (n) => String(n).padStart(4, '0');
+  const todo = (transforms
+    ? JSON.parse(fs.readFileSync(path.join(root, 'scripts/transform-art.json'), 'utf8')).map((t) => {
+        const base = ALL_POKEMON_FORMS.find((f) => f.id === t.baseId);
+        return { id: t.id, height: base.height, meters: base.meters || 1, folderPath: t.folder ? `${art4(t.dex)}/${t.folder}` : null, artId: t.api };
+      })
+    : ALL_POKEMON_FORMS.filter((f) => f.generated)
+  ).filter((_, i) => i % parts === part);
   const manifest = {};
   const statics = [];
   for (const form of todo) {
-    const dex = Number(form.dex.slice(1));
-    const [folder, artId] = FORM_ART[form.id] || [String(dex).padStart(4, '0'), dex];
+    const dex = transforms ? 0 : Number(form.dex.slice(1));
+    const [folder, artId] = transforms ? [form.folderPath || 'sin-animacion', form.artId] : FORM_ART[form.id] || [String(dex).padStart(4, '0'), dex];
     const normalDir = path.join(spriteDir, folder);
-    const shinyDir = path.join(normalDir, FORM_ART[form.id] ? '0001' : '0000/0001');
+    const shinyDir = path.join(normalDir, FORM_ART[form.id] || transforms ? (transforms ? '0000/0001' : '0001') : '0000/0001');
     const art = { n: readPng(path.join(iconSrc, 'n', `${artId}.png`)), s: readPng(path.join(iconSrc, 's', `${artId}.png`)) };
     art.s ||= art.n;
     const animated = fs.existsSync(path.join(normalDir, 'AnimData.xml')) && collectAnimated(normalDir, normalDir);
@@ -400,5 +409,5 @@ if (mode === 'merge') {
   }
   console.log(`recomprimido: ${(before / 1e6).toFixed(1)} MB -> ${(after / 1e6).toFixed(1)} MB`);
 } else {
-  await build(mode, rest[0], +rest[1] || 0, +rest[2] || 1);
+  await build(mode === 'transforms' ? rest[0] : mode, mode === 'transforms' ? rest[1] : rest[0], +(mode === 'transforms' ? rest[2] : rest[1]) || 0, +(mode === 'transforms' ? rest[3] : rest[2]) || 1, mode === 'transforms');
 }

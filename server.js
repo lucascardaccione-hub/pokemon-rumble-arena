@@ -323,6 +323,9 @@ const server = http.createServer((req, res) => {
   });
 });
 
+// Unos 200 ms de combate sin entregar
+const MAX_QUEUED_STATE_BYTES = 24 * 1024;
+
 const wss = new WebSocketServer({ server, maxPayload: 128 * 1024, verifyClient: ({ req }) => sameOrigin(req) });
 
 wss.on('connection', (ws) => {
@@ -508,6 +511,11 @@ wss.on('connection', (ws) => {
       const direct = Array.isArray(msg.skip) ? msg.skip : []; // ya lo reciben directo del anfitrión
       for (const m of room.members) {
         if (m !== member && m.ws.readyState === 1 && !direct.includes(m.clientId)) {
+          // Si la bajada de un jugador no da abasto se saltean estados hasta el próximo completo,
+          // en lugar de encolarlos y que se vea cada vez más atrasado
+          if (m.ws.bufferedAmount > MAX_QUEUED_STATE_BYTES) m.ws.stale = true;
+          if (m.ws.stale && (!msg.pkt?.kf || m.ws.bufferedAmount > MAX_QUEUED_STATE_BYTES)) continue;
+          m.ws.stale = false;
           m.ws.send(pktStr);
         }
       }

@@ -792,7 +792,8 @@ export class Fighter {
   }
 
   // Cambia a la fase siguiente en plena pelea (sola, al llenar la barra, o con el botón de transformación)
-  evolveInBattle(match, nextFormId) {
+  // catchUp: evolución entre rondas para igualar al rival; no cuenta como la evolución propia del combate
+  evolveInBattle(match, nextFormId, { catchUp = false } = {}) {
     const nextBase = getPokemonById(nextFormId);
     const prevName = this.name;
     const prevSpriteId = this.data.id;
@@ -800,9 +801,10 @@ export class Fighter {
     this.releaseAllGrabs();
     this.transformReady = false;
     this.transformSpec = null;
-    this.inBattleEvolved = true;
+    this.inBattleEvolved = !catchUp;
     this.canBattleEvolve = false;
-    this.battleEvoCharge = 100;
+    if (catchUp) this.startedAsBasic = false;
+    this.battleEvoCharge = catchUp ? 0 : 100;
     this.chargeKind = null;
     this.chargeTime = 0;
     this.chargeRatio = 0;
@@ -1560,7 +1562,7 @@ export class Fighter {
     const baseInterval = this.data.physInterval || 0.32;
     const stepCdMult = isFinisher ? 1.85 : this.comboStep >= 2 ? 0.88 : 0.92;
     this.physicalCooldown = baseInterval * stepCdMult * cdBoost;
-    this.attackAnimTimer = (isFinisher ? 0.36 : isSpinFlurry ? 0.28 : 0.24) / Math.max(0.8, this.getAttackSpeedMultiplier() * 0.9);
+    this.attackAnimTimer = (isFinisher ? 0.36 : isSpinFlurry ? 0.28 : 0.24) / Math.max(0.6, this.getAttackSpeedMultiplier() * 0.9);
 
     // Alternar poses reales del sprite (attack1 -> attack2 -> attack1 con giro -> attack2 remate)
     this.state = this.comboStep % 2 === 0 ? 'attack2' : 'attack1';
@@ -1744,7 +1746,7 @@ export class Fighter {
         ? 0.65
         : 1.0) * raidCdMult;
     this.specialCooldown = move.cooldown * spCdMult;
-    this.attackAnimTimer = 0.22 / Math.max(0.85, this.getAttackSpeedMultiplier() * 0.9);
+    this.attackAnimTimer = 0.22 / Math.max(0.6, this.getAttackSpeedMultiplier() * 0.9);
     this.state = 'shoot';
     this.visualAnimState = 'shoot';
     this.visualAnimTimer = 0.3;
@@ -2675,7 +2677,7 @@ export class Fighter {
       this.vy = (attackInfo.knockY || -100) / weightDiv;
       if (this.vy < -50) this.onGround = false;
 
-      this.hitstunTimer = attackInfo.hitstun || 0.22;
+      this.hitstunTimer = (attackInfo.hitstun || 0.22) * (this.data.hitRecovery || 1);
 
       const isBig = attackInfo.heavy || finalDmg >= 85 || incomingPoise >= 4;
       audio.play(isBig ? 'hitHeavy' : 'poiseBreak');

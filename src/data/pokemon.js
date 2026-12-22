@@ -161,10 +161,13 @@ export function getTypeMatchupSummary(primaryType, secondaryType = null) {
 function withDerivedStats(poke) {
   const s = poke.baseStats;
   const hp = Math.round(1380 + s.hp * 6.8);
-  const speed = Math.round(226 + s.spe * 1.38);
-  const atkSpeed = Number((0.46 + (s.spe / 95) * 0.64).toFixed(2));
-  const physInterval = Number(Math.max(0.26, 0.36 / atkSpeed).toFixed(3));
-  const specCooldown = Number(Math.max(0.5, (poke.moves.special.baseCd * 0.72) / (0.7 + s.spe / 260)).toFixed(2));
+  // La Velocidad base manda el ritmo: cuánto corre, cada cuánto ataca, cuánto tarda en recargar y en reponerse
+  const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+  const speed = Math.round(clamp(190 + s.spe * 1.75, 215, 470));
+  const atkSpeed = Number(clamp(0.48 + s.spe * 0.0078, 0.62, 1.45).toFixed(2));
+  const physInterval = Number(clamp(0.36 / atkSpeed, 0.25, 0.58).toFixed(3));
+  const specCooldown = Number(clamp((poke.moves.special.baseCd * 0.72) / atkSpeed, 0.45, 1.1).toFixed(2));
+  const hitRecovery = Number(clamp(1.16 - s.spe * 0.0022, 0.88, 1.1).toFixed(2));
 
   const estPhysDmg = Math.round(poke.moves.physical.power * 0.88 * (s.atk / 92));
   const estSpecDmg = Math.round(
@@ -182,6 +185,7 @@ function withDerivedStats(poke) {
     hp,
     speed,
     atkSpeed,
+    hitRecovery,
     physInterval,
     estPhysDmg,
     estSpecDmg,

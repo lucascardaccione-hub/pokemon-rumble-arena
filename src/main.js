@@ -1263,6 +1263,32 @@ function formatTypeIconsList(typeList = []) {
     .join(', ');
 }
 
+// Gráfico hexagonal con las seis estadísticas base (el borde exterior equivale a 160)
+function statRadar(bs, hp) {
+  const axes = [['PS', bs.hp], ['Ataque', bs.atk], ['Defensa', bs.def], ['Veloc.', bs.spe], ['Def. Esp.', bs.spd], ['At. Esp.', bs.spa]];
+  const at = (i, r) => {
+    const a = (Math.PI / 3) * i - Math.PI / 2;
+    return [(120 + Math.cos(a) * r).toFixed(1), (74 + Math.sin(a) * r).toFixed(1)];
+  };
+  const ring = (r) => axes.map((_, i) => at(i, r).join(',')).join(' ');
+  const shape = axes.map(([, v], i) => at(i, 52 * Math.min(1, Math.max(0.06, v / 160))).join(',')).join(' ');
+  const labels = axes
+    .map(([name, v], i) => {
+      const [x, y] = at(i, 63);
+      const anchor = i === 0 || i === 3 ? 'middle' : i < 3 ? 'start' : 'end';
+      const dy = i === 0 ? -1 : i === 3 ? 8 : 3;
+      return `<text x="${x}" y="${Number(y) + dy}" text-anchor="${anchor}">${name} <tspan>${v}</tspan></text>`;
+    })
+    .join('');
+  const total = axes.reduce((n, [, v]) => n + v, 0);
+  return `<svg class="stat-radar" viewBox="0 0 240 150" role="img" aria-label="Estadísticas base: ${axes.map(([n, v]) => n + ' ' + v).join(', ')}">
+    <polygon class="grid" points="${ring(52)}" /><polygon class="grid" points="${ring(26)}" />
+    ${axes.map((_, i) => `<line class="grid" x1="120" y1="74" x2="${at(i, 52)[0]}" y2="${at(i, 52)[1]}" />`).join('')}
+    <polygon class="shape" points="${shape}" />${labels}
+  </svg>
+  <div class="stat-radar-foot">Total base <strong>${total}</strong> · Vida en combate <strong>${hp}</strong></div>`;
+}
+
 function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isShiny = false, allowPlayerBuild = true) {
   const evoStatus = progression.getEvolutionStatus(lineOrFormId);
   const isCpuSlot = !allowPlayerBuild;
@@ -1317,13 +1343,7 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
         ? poke.evoOptions ? `Cada 200 XP te consigue una evolución al azar (${evoStatus.xp % 200}/200)` : '⭐ Fase Evolutiva Final'
         : `XP ${evoStatus.xpCurrentTier}/${evoStatus.xpTargetTier} → ${evoStatus.nextForm.name}`;
 
-  const hpPct = Math.min(100, Math.round((poke.hp / 2250) * 100));
-  const atkPct = Math.min(100, Math.round((bs.atk / 150) * 100));
-  const spaPct = Math.min(100, Math.round((bs.spa / 154) * 100));
-  const defAvg = Math.round((bs.def + bs.spd) * 0.5);
-  const defPct = Math.min(100, Math.round((defAvg / 140) * 100));
-  const spePct = Math.min(100, Math.round((bs.spe / 130) * 100));
-
+  
   let builderHtml = '';
   if (allowPlayerBuild && progression.isUnlocked(evoStatus.lineId)) {
     const physAvail = progression.getAvailableMovesForSlot(evoStatus.lineId, 'physical');
@@ -1397,33 +1417,7 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
       <div><strong>⚠️ Débil contra:</strong> ${weakTxt}</div>
     </div>
 
-    <div class="tactical-stats-box">
-      <div class="t-stat-row" title="Puntos de salud totales en combate">
-        <span>❤️ VIDA</span>
-        <div class="stat-meter"><div style="width:${hpPct}%"></div></div>
-        <span class="t-stat-val">${poke.hp}</span>
-      </div>
-      <div class="t-stat-row" title="Potencia de tus combos cuerpo a cuerpo con [X]">
-        <span>⚔️ FÍSICO</span>
-        <div class="stat-meter"><div class="bar-phys" style="width:${atkPct}%"></div></div>
-        <span class="t-stat-val">${bs.atk}</span>
-      </div>
-      <div class="t-stat-row" title="Potencia de tus disparos elementales a distancia con [Z]">
-        <span>✨ ESPECIAL</span>
-        <div class="stat-meter"><div class="bar-spec" style="width:${spaPct}%"></div></div>
-        <span class="t-stat-val">${bs.spa}</span>
-      </div>
-      <div class="t-stat-row" title="Resistencia frente a golpes físicos y especiales">
-        <span>🛡️ DEFENSA</span>
-        <div class="stat-meter"><div style="width:${defPct}%"></div></div>
-        <span class="t-stat-val">${defAvg}</span>
-      </div>
-      <div class="t-stat-row" title="Velocidad de movimiento, cadencia de combos y proyectiles">
-        <span>⚡ VELOC.</span>
-        <div class="stat-meter"><div class="bar-spd" style="width:${spePct}%"></div></div>
-        <span class="t-stat-val">${bs.spe}</span>
-      </div>
-    </div>
+    <div class="tactical-stats-box">${statRadar(bs, poke.hp)}</div>
 
     ${builderHtml}
 
@@ -1753,7 +1747,30 @@ function renderLinkStatus() {
       : '';
   document.getElementById('lobbyLinkMsg').textContent = roomClient.shareIp
     ? '⚠️ Tu IP la puede ver solo quien también active esta opción.'
-    : '🔒 Nadie de la sala puede ver tu IP.';
+    : serverDelayMs > 90
+      ? `🔒 Nadie ve tu IP. Por el servidor tardás ${serverDelayMs} ms: para jugar fluido entre amigos, activen todos la conexión directa.`
+      : '🔒 Nadie de la sala puede ver tu IP.';
+  if (!serverDelayMs) measureServerDelay();
+}
+
+// Ida y vuelta real hasta el servidor (un ping al dominio solo mide hasta el nodo de entrada más cercano)
+let serverDelayMs = 0;
+let measuringDelay = false;
+async function measureServerDelay() {
+  if (measuringDelay) return;
+  measuringDelay = true;
+  const times = [];
+  for (let i = 0; i < 4; i++) {
+    const from = performance.now();
+    try {
+      await fetch('/api/health', { cache: 'no-store' });
+      times.push(performance.now() - from);
+    } catch {}
+  }
+  measuringDelay = false;
+  if (!times.length) return;
+  serverDelayMs = Math.max(1, Math.round(Math.min(...times)));
+  renderLinkStatus();
 }
 
 // Fluidez de este equipo, para no elegir como anfitrión a uno que no da abasto

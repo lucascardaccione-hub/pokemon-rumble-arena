@@ -2,6 +2,7 @@
 // Máquinas Técnicas (MT) desbloqueables jugando, Especies Delta (δ) y Transformaciones (Mega / Gigamax).
 
 import { SPECIES_LINES } from './species.js';
+import { OFFICIAL_TRANSFORMS } from './transforms.js';
 
 export const ELEMENT_META = {
   normal: { label: 'Normal', icon: '⚪', color: '#e7e5d8', core: '#ffffff', projKind: 'aura', sfx: 'aura' },
@@ -82,6 +83,16 @@ export const GIGAMAX_FORMS_BY_ID = {
   machamp: { kind: 'gigamax', title: 'Machamp Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'machamp_gmax', pokeApiId: 10201, scale: 1.26 },
   gengar: { kind: 'gigamax', title: 'Gengar Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'gengar_gmax', pokeApiId: 10202, scale: 1.26 },
 };
+
+// El resto de las Mega, Primigenias y Gigamax oficiales salen de transforms.js; las de arriba están ajustadas a mano.
+// Greninja usa su Mega oficial en lugar de la forma Ash.
+delete MEGA_FORMS_BY_ID.greninja;
+for (const [formId, kind, spriteId, pokeApiId, title] of OFFICIAL_TRANSFORMS) {
+  const table = kind === 'gigamax' ? GIGAMAX_FORMS_BY_ID : kind === 'primal' ? PRIMAL_FORMS_BY_ID : MEGA_FORMS_BY_ID;
+  if (table[formId]) continue;
+  const badge = kind === 'gigamax' ? '🌩️ GIGAMAX' : kind === 'primal' ? '🌊 PRIMIGENIO' : '🧬 MEGA';
+  table[formId] = { kind, title, badge, spriteId, pokeApiId, scale: kind === 'gigamax' ? 1.26 : 1.14 };
+}
 
 // Sets exportados por ID exacto de forma (no por línea) para compatibilidad limpia
 export const MEGA_CAPABLE_LINES = new Set([

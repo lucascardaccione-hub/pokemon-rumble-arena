@@ -18,7 +18,7 @@ import { AIController } from './ai.js';
 import { VFXManager } from './vfx.js';
 import { InputManager } from './input.js';
 import { audio } from './audio.js';
-import { isSpriteReady } from '../render/spriteAnimator.js';
+import { isSpriteReady, preloadSprites } from '../render/spriteAnimator.js';
 import { createStageObjects, updateStageObjects, hitStageObjects, packObjects, unpackObjects } from './stageObjects.js';
 import { getFormSpecBySpriteId } from '../data/movesCatalog.js';
 
@@ -435,6 +435,11 @@ export class RumbleGame {
         this.vfx.spawnSoulReturn(f, 0.92);
       }
     });
+    // Entre rondas, quien va en una fase menor que su rival evoluciona una fase hasta ponerse a la par
+    if (this.roundNumber > 1 && this.netRole !== 'guest') this.catchUpEvolutions();
+    for (const f of this.fighters) {
+      if (f.data.nextEvoId) preloadSprites([f.data.nextEvoId], f.isShiny);
+    }
     this.vfx.preloadHdSprites(this.fighters);
     if (audio.preloadCries) audio.preloadCries(this.fighters);
     if (audio.preloadAnnouncer) audio.preloadAnnouncer();
@@ -467,6 +472,14 @@ export class RumbleGame {
     if (this.callbacks.onRoundStart) {
       this.callbacks.onRoundStart(this.getHudSnapshot());
     }
+  }
+
+  catchUpEvolutions() {
+    const behind = (f) =>
+      !f.isBoss && f.data.nextEvoId &&
+      this.getEnemiesOf(f).some((e) => (e.data.evoStage || 0) > (f.data.evoStage || 0) || (e.data.tier || 0) > (f.data.tier || 0));
+    // Primero se decide quién evoluciona y después se aplica, para que dos no se persigan entre sí
+    for (const f of this.fighters.filter(behind)) f.evolveInBattle(this, f.data.nextEvoId, { catchUp: true });
   }
 
   startIntroForSlot(slot, fromNet = false) {
@@ -1024,6 +1037,7 @@ export class RumbleGame {
         tr: f.transformReady ? 1 : 0,
         tm: f.transformedMode || '',
         as: f.activeSpriteId || f.data.id,
+        nx: f.data.nextEvoId || null,
         fid: f.data.id,
         mhp: f.maxHp,
         evc: Math.round(f.battleEvoCharge || 0),
@@ -1170,6 +1184,11 @@ export class RumbleGame {
           if (f.inBattleEvolved) f.canBattleEvolve = false;
         }
         f.activeSpriteId = sf.as || f.data.id;
+      // La evolución que sigue la decide el anfitrión (con varias opciones es al azar)
+      if (sf.nx !== undefined && (f.data.nextEvoId || null) !== sf.nx) {
+        f.data.nextEvoId = sf.nx;
+        f.data.nextEvoName = sf.nx ? getPokemonById(sf.nx).name : null;
+      }
         if (sf.vs) f.visualScaleMult = sf.vs;
         f.paralyzeTimer = sf.pz || 0;
         if (sf.pzs) f.paralyzeStyle = sf.pzs;

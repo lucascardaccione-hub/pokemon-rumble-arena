@@ -81,7 +81,8 @@ export class AIController {
 
     this.decisionTimer -= dt;
     if (this.decisionTimer <= 0) {
-      this.decisionTimer = this.reactionInterval * (0.8 + Math.random() * 0.4);
+      // Los lentos también tardan más en decidir
+      this.decisionTimer = this.reactionInterval * (self.data.hitRecovery || 1) ** 2 * (0.8 + Math.random() * 0.4);
       this.choosePlan(self, match);
     }
 

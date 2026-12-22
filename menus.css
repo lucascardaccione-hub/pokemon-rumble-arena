@@ -1166,3 +1166,12 @@ h2,
   left: 6px;
   font-size: 0.66rem;
 }
+
+/* Gráfico de estadísticas de la selección */
+.stat-radar { display: block; width: 100%; max-width: 300px; margin: 0 auto; overflow: visible; }
+.stat-radar .grid { fill: none; stroke: rgba(255, 255, 255, 0.16); stroke-width: 1; }
+.stat-radar .shape { fill: rgba(56, 189, 248, 0.28); stroke: #38bdf8; stroke-width: 2; stroke-linejoin: round; }
+.stat-radar text { fill: #cbd5e1; font-size: 9px; font-weight: 700; }
+.stat-radar tspan { fill: #fff; }
+.stat-radar-foot { text-align: center; font-size: 0.72rem; color: #cbd5e1; margin-top: 2px; }
+.stat-radar-foot strong { color: #fff; }
