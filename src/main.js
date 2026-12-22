@@ -1349,7 +1349,7 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
       const active = st.id === poke.id;
       // La fase que ya trae el rival se muestra abierta aunque no la tengas
       const unlocked = idx <= evoStatus.maxStage ? progression.isUnlocked(evoStatus.lineId) || active : active;
-      return `<button type="button" class="evo-stage-chip ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-evo-line="${evoStatus.lineId}" data-evo-idx="${idx}" data-cpu-slot="${isCpuSlot ? '1' : '0'}" title="${unlocked ? `Usar ${st.name}` : `Desbloquea con ${st.xpRequired} XP`}">${unlocked ? '' : '🔒 '}${st.name}</button>`;
+      return `<button type="button" class="evo-stage-chip ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-evo-line="${evoStatus.lineId}" data-evo-idx="${idx}" data-side="${slotRole === 'p1' ? 1 : 2}" title="${unlocked ? `Usar ${st.name}` : `Desbloquea con ${st.xpRequired} XP`}">${unlocked ? '' : '🔒 '}${st.name}</button>`;
     })
     .join('');
 
@@ -1503,13 +1503,17 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
         label.textContent = `🔒 ${st.name} se desbloquea con ${st.xpRequired} XP (tenés ${progression.getEvolutionStatus(lId).xp}). Se gana peleando.`;
         return;
       }
-      if (btn.dataset.cpuSlot === '1') {
+      // Cada botón cambia a su propio peleador, sea de un jugador o de la CPU
+      const side = Number(btn.dataset.side);
+      const human = state.mode === 'pvp' || state.mode === 'raid_local';
+      if (side === 2 && !human) {
         state.cpuRandomRival = false;
         state.p2StageOverride = idx;
         state.p2FormOverride = getPokemonByLineAndStage(lId, idx);
       } else {
-        state.p1ExactFormOverride = null;
-        progression.setSelectedStage(lId, idx);
+        // En Espectador la fase elegida vale para esta pelea, sin tocar la de tus otros modos
+        state.p1ExactFormOverride = state.mode === 'spectate' ? getPokemonByLineAndStage(lId, idx) : null;
+        if (state.mode !== 'spectate') progression.setSelectedStage(lId, idx);
         if (roomClient.room) {
           roomClient.updateFighter({ pokeId: progression.getCurrentForm(lId).id, isShiny: state.p1Shiny });
         }
@@ -1813,7 +1817,7 @@ function refreshSelectionUI() {
   });
 
   document.querySelector('#slotCardP1 .slot-pill').textContent = isSpectate ? 'CPU 1' : 'JUGADOR 1';
-  renderFighterInfoPanel('previewInfoP1', state.p1Id, 'p1', state.p1Shiny, !isSpectate);
+  renderFighterInfoPanel('previewInfoP1', isSpectate ? p1Form.id : state.p1Id, 'p1', state.p1Shiny, !isSpectate);
   renderFighterInfoPanel('previewInfoP2', p2Form.id, isPvp ? 'p2' : 'cpu', state.p2Shiny, isPvp);
 }
 
