@@ -173,12 +173,17 @@ export class RoomClient {
     return Boolean(this.room && this.clientId && this.room.simId === this.clientId);
   }
 
+  // Ataques y ultimate equipados viajan con el Pokémon elegido (main.js indica cómo leerlos)
+  withLoadout(data) {
+    return data?.pokeId && this.loadoutFor ? { ...data, ...this.loadoutFor(data.pokeId) } : data;
+  }
+
   createRoom(opts) {
-    this.send({ type: 'create_room', ...opts });
+    this.send({ type: 'create_room', ...this.withLoadout(opts) });
   }
 
   joinRoom(code, opts = {}) {
-    this.send({ type: 'join_room', code, ...opts });
+    this.send({ type: 'join_room', code, ...this.withLoadout(opts) });
   }
 
   leaveRoom() {
@@ -190,7 +195,7 @@ export class RoomClient {
   }
 
   updateFighter(data) {
-    if (this.room) this.send({ type: 'update_fighter', ...data });
+    if (this.room) this.send({ type: 'update_fighter', ...this.withLoadout(data) });
   }
 
   setTeam(team) {

@@ -132,10 +132,19 @@ function serializeRoom(room) {
       pokeId: m.pokeId,
       isShiny: m.isShiny,
       altSkin: m.altSkin || null,
+      physical: m.physical || null,
+      special: m.special || null,
+      altUlt: m.altUlt || null,
       isHost: m.clientId === room.hostId,
     })),
   };
 }
+
+const cleanLoadout = (msg) => ({
+  physical: cleanId(msg.physical || ''),
+  special: cleanId(msg.special || ''),
+  altUlt: cleanId(msg.altUlt || ''),
+});
 
 function simOf(room) {
   return room.members.some((m) => m.clientId === room.simId) ? room.simId : room.hostId;
@@ -379,6 +388,7 @@ wss.on('connection', (ws) => {
             pokeId: cleanId(msg.pokeId) || 'charmander',
             isShiny: Boolean(msg.isShiny),
             altSkin: cleanId(msg.altSkin || ''),
+            ...cleanLoadout(msg),
           },
         ],
       };
@@ -427,6 +437,7 @@ wss.on('connection', (ws) => {
         pokeId: cleanId(msg.pokeId) || 'squirtle',
         isShiny: Boolean(msg.isShiny),
         altSkin: cleanId(msg.altSkin || ''),
+        ...cleanLoadout(msg),
       });
       broadcastRoomState(room);
       return;
@@ -446,6 +457,7 @@ wss.on('connection', (ws) => {
       if (msg.pokeId) member.pokeId = cleanId(msg.pokeId) || member.pokeId;
       if (msg.isShiny !== undefined) member.isShiny = Boolean(msg.isShiny);
       if (msg.altSkin !== undefined) member.altSkin = cleanId(msg.altSkin || '');
+      if (msg.physical !== undefined) Object.assign(member, cleanLoadout(msg));
       if (msg.name) member.name = cleanName(msg.name, member.name);
       broadcastRoomState(room);
     } else if (msg.type === 'set_team') {

@@ -16,6 +16,8 @@ import {
   DELTA_CANDIDATE_TYPES,
   ELEMENT_META,
   ALT_SKINS_CATALOG,
+  ALT_ULT_PRICE,
+  ALT_ULT_NAMES,
   getMoveById,
   getAltSkinMeta,
 } from '../data/movesCatalog.js';
@@ -156,7 +158,8 @@ class DailyAndEvolutionProgression {
       shinyLines: {}, // { [lineId]: true }
       deltaLines: {}, // { [lineId]: 'electric' | 'fire' | ... }
       altSkins: {}, // { [lineId]: ['shadow', 'crystal', ...] }
-      equipped: {}, // { [lineId]: { physical, special, useShiny, useDelta, altSkin } }
+      altUlts: {}, // { [lineId]: 'ice' | ... } una sola ultimate alternativa comprada por Pokémon
+      equipped: {}, // { [lineId]: { physical, special, useShiny, useDelta, altSkin, useAltUlt } }
     };
     try {
       const raw = localStorage.getItem(BUILD_STORAGE_KEY);
@@ -173,6 +176,7 @@ class DailyAndEvolutionProgression {
             shinyLines: parsed.shinyLines && typeof parsed.shinyLines === 'object' ? parsed.shinyLines : {},
             deltaLines: parsed.deltaLines && typeof parsed.deltaLines === 'object' ? parsed.deltaLines : {},
             altSkins: parsed.altSkins && typeof parsed.altSkins === 'object' ? parsed.altSkins : {},
+            altUlts: parsed.altUlts && typeof parsed.altUlts === 'object' ? parsed.altUlts : {},
             equipped: parsed.equipped && typeof parsed.equipped === 'object' ? parsed.equipped : {},
           };
         }
@@ -233,6 +237,40 @@ class DailyAndEvolutionProgression {
     this.buildsData.coins -= c;
     this.saveBuildsData();
     return true;
+  }
+
+  getAltUltType(lineOrFormId) {
+    return this.buildsData.altUlts[getLineById(lineOrFormId).lineId] || null;
+  }
+
+  // Solo se puede tener una; con el código FASO se puede cambiar de tipo
+  buyAltUlt(lineOrFormId, type) {
+    const line = getLineById(lineOrFormId);
+    if (!this.isUnlocked(line.lineId)) return { ok: false, msg: 'Primero debes desbloquear a este Pokémon.' };
+    if (!ALT_ULT_NAMES[type] || type === line.basicForm.type) return { ok: false, msg: 'Elige un tipo distinto al suyo.' };
+    if (this.buildsData.altUlts[line.lineId] && !this.isRotomHackUnlocked()) {
+      return { ok: false, msg: 'Ya tiene su Ultimate alternativa.' };
+    }
+    if (!this.spendCoins(ALT_ULT_PRICE)) return { ok: false, msg: `Necesitas ${ALT_ULT_PRICE} 🪙 Monedas Arcade.` };
+    this.buildsData.altUlts[line.lineId] = type;
+    this.ensureBuildEntry(line.lineId).useAltUlt = true;
+    this.saveBuildsData();
+    return { ok: true, msg: `¡Aprendió ${ALT_ULT_NAMES[type]}!` };
+  }
+
+  setUseAltUlt(lineOrFormId, on) {
+    this.ensureBuildEntry(lineOrFormId).useAltUlt = Boolean(on);
+    this.saveBuildsData();
+  }
+
+  // Lo equipado, en ids, para mandarlo a los demás jugadores de la sala
+  getLoadoutIds(lineOrFormId) {
+    const eq = this.ensureBuildEntry(lineOrFormId);
+    return {
+      physical: eq.physical,
+      special: eq.special,
+      altUlt: (eq.useAltUlt && this.getAltUltType(lineOrFormId)) || '',
+    };
   }
 
   getOwnedAltSkins(lineOrFormId) {
@@ -570,6 +608,7 @@ class DailyAndEvolutionProgression {
       wildShinyProc: !ownedShiny && activeShiny,
       deltaType: activeDelta,
       altSkin: activeAltSkin,
+      altUlt: eq.useAltUlt ? this.getAltUltType(line.lineId) : null,
     };
   }
 

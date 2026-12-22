@@ -1182,6 +1182,22 @@ export function getMoveById(moveId) {
   return null;
 }
 
+// Ultimate alternativa: una por Pokémon, de otro tipo y con la misma potencia que la original
+export const ALT_ULT_PRICE = 6000;
+export const ALT_ULT_NAMES = {
+  normal: 'Carrera Arrolladora', fire: 'Hecatombe Pírica', water: 'Hidrovórtice Abisal', electric: 'Gigavoltio Destructor',
+  grass: 'Megatón Floral', ice: 'Crioaliento Despiadado', fighting: 'Ráfaga Demoledora', poison: 'Diluvio Corrosivo',
+  ground: 'Barrena Telúrica', flying: 'Picado Supersónico', psychic: 'Disruptor Psíquico', bug: 'Guadaña Sedosa',
+  rock: 'Aplastamiento Gigalítico', ghost: 'Presa Espectral', dragon: 'Dracoaliento Devastador', dark: 'Agujero Negro',
+  steel: 'Hélice Trepanadora', fairy: 'Arrumaco Sideral',
+};
+
+export function getAltUltimate(baseUltimate, type) {
+  if (!ALT_ULT_NAMES[type] || !ELEMENT_META[type]) return null;
+  const meta = ELEMENT_META[type];
+  return { ...baseUltimate, name: ALT_ULT_NAMES[type], type, color: meta.color, desc: `Ultimate alternativa de tipo ${meta.label}.` };
+}
+
 export function getElementMeta(type) {
   return ELEMENT_META[type] || ELEMENT_META.fighting;
 }

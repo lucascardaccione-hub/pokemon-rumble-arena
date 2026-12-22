@@ -11,6 +11,7 @@ import {
   getSignatureSkillForPokemon,
   getElementMeta,
   getAltSkinMeta,
+  getAltUltimate,
   composeVisualFilter,
 } from '../data/movesCatalog.js';
 import { audio } from './audio.js';
@@ -46,6 +47,10 @@ export class Fighter {
       clonedData.color = dMeta.color;
       clonedData.isDelta = true;
       clonedData.deltaIcon = dMeta.icon;
+    }
+
+    if (build?.altUlt && build.altUlt !== pokemonData.type) {
+      clonedMoves.ultimate = getAltUltimate(clonedMoves.ultimate, build.altUlt) || clonedMoves.ultimate;
     }
 
     if (build?.physicalMove) {
@@ -2176,6 +2181,9 @@ export class Fighter {
     this.ultimateCharge = 0;
 
     const move = this.data.moves.ultimate;
+    // La alternativa trae su propio tipo y color
+    const ultType = move.type || this.data.type;
+    const ultColor = move.color || this.data.color;
     const ultCat = move.category || 'special';
     const rival = match.getOpponent(this);
     const id = this.data.lineId || this.data.id;
@@ -2206,7 +2214,7 @@ export class Fighter {
       const normalPunchRadius = 52;
 
       match.vfx.spawnSlash(this.x + dir * 26, hitY, dir, 56, '#fde047', -0.18);
-      match.vfx.spawnShockwave(hitX, hitY, 64, this.data.color, 5, 0.2);
+      match.vfx.spawnShockwave(hitX, hitY, 64, ultColor, 5, 0.2);
 
       const ultPayload = {
         damage: move.power,
@@ -2217,8 +2225,8 @@ export class Fighter {
         hitstun: 0.4,
         heavy: true,
         poiseDamage: 4,
-        burn: id === 'blaziken' ? 3.0 : 0,
-        type: this.data.type,
+        burn: (move.type ? ultType === 'fire' : id === 'blaziken') ? 3.0 : 0,
+        type: ultType,
       };
 
       const enemies = match.getEnemiesOf ? match.getEnemiesOf(this) : [];
@@ -2253,7 +2261,7 @@ export class Fighter {
       const ox = this.x + dir * (this.width * 0.66);
       const oy = this.y - (this.data.muzzleY || this.height * 0.58);
       match.vfx.spawnShockwave(ox, oy, 72, '#fde047', 5, 0.22);
-      match.vfx.spawnBurst(ox, oy, 14, { color: this.data.color, speedMax: 230 });
+      match.vfx.spawnBurst(ox, oy, 14, { color: ultColor, speedMax: 230 });
 
       const kindByLine = {
         pikachu: 'electric',
@@ -2275,7 +2283,7 @@ export class Fighter {
         metagross: 'steel',
         lucario: 'aura',
       };
-      const ultProjKind = kindByLine[id] || getElementMeta(this.data.type).projKind;
+      const ultProjKind = (!move.type && kindByLine[id]) || getElementMeta(ultType).projKind;
 
       const ultPayload = {
         damage: move.power,
@@ -2285,8 +2293,8 @@ export class Fighter {
         hitstun: 0.38,
         heavy: true,
         poiseDamage: 4,
-        burn: this.data.type === 'fire' ? 3.0 : 0,
-        type: this.data.type,
+        burn: ultType === 'fire' ? 3.0 : 0,
+        type: ultType,
       };
 
       match.spawnProjectile(this, {
@@ -2300,7 +2308,8 @@ export class Fighter {
         homing: 0.5,
         radius: 25,
         damage: move.power,
-        color: this.data.color,
+        color: ultColor,
+        elemType: ultType,
         coreColor: '#fde047',
         knockX: ultPayload.knockX,
         knockY: ultPayload.knockY,

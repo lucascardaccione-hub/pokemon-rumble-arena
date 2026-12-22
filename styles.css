@@ -2816,3 +2816,6 @@ kbd {
   .tactical-ability-card.sig-card {
     border-color: rgba(52, 211, 153, 0.52);
   }
+
+.ult-buy-btn { width: 100%; margin-top: 4px; padding: 6px 8px; border: 1px solid #facc15; border-radius: 8px; background: rgba(250, 204, 21, 0.12); color: #fde047; font-weight: 800; font-size: 0.72rem; cursor: pointer; }
+.builder-row select { min-width: 0; }

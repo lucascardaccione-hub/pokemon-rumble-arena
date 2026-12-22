@@ -24,6 +24,10 @@ import {
   ELEMENT_META,
   TM_CATALOG,
   ALT_SKINS_CATALOG,
+  ALT_ULT_PRICE,
+  ALT_ULT_NAMES,
+  getAltUltimate,
+  getMoveById,
   resolveTransformationForForm,
   getSignatureSkillForPokemon,
   getElementMeta,
@@ -1344,8 +1348,13 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
         : `XP ${evoStatus.xpCurrentTier}/${evoStatus.xpTargetTier} → ${evoStatus.nextForm.name}`;
 
   
+  const altType = allowPlayerBuild && eq?.useAltUlt ? progression.getAltUltType(evoStatus.lineId) : null;
+  const ult = (altType && altType !== poke.type && getAltUltimate(poke.moves.ultimate, altType)) || poke.moves.ultimate;
+
   let builderHtml = '';
-  if (allowPlayerBuild && progression.isUnlocked(evoStatus.lineId)) {
+  if (allowPlayerBuild && !progression.isUnlocked(evoStatus.lineId)) {
+    builderHtml = `<div class="builder-box"><span class="builder-hint">🔒 Desbloquea este Pokémon para equiparle MT, Ultimate y skin.</span></div>`;
+  } else if (allowPlayerBuild) {
     const physAvail = progression.getAvailableMovesForSlot(evoStatus.lineId, 'physical');
     const specAvail = progression.getAvailableMovesForSlot(evoStatus.lineId, 'special');
     const ownedSkins = progression.getOwnedAltSkins(evoStatus.lineId);
@@ -1355,13 +1364,13 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
         (m) =>
           `<option value="${m.id}" ${eq.physical === m.id ? 'selected' : ''}>${m.name} (${m.tag})</option>`
       )
-      .join('');
+      .join('') + lockedMoveOptions('physical', physAvail);
     const specOpts = specAvail.unlockedOptions
       .map(
         (m) =>
           `<option value="${m.id}" ${eq.special === m.id ? 'selected' : ''}>${m.name} (${m.tag})</option>`
       )
-      .join('');
+      .join('') + lockedMoveOptions('special', specAvail);
 
     const skinOpts = [
       `<option value="none" ${!eq.altSkin || eq.altSkin === 'none' ? 'selected' : ''}>Color Original</option>`,
@@ -1371,7 +1380,22 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
           ? `<option value="${sm.id}" ${eq.altSkin === sm.id ? 'selected' : ''}>${sm.icon} ${sm.name}</option>`
           : '';
       }),
-    ].join('');
+    ].join('') +
+      ALT_SKINS_CATALOG.filter((s) => !ownedSkins.includes(s.id))
+        .map((s) => `<option disabled>🔒 ${s.icon} ${s.name} (Tienda ${s.price} 🪙)</option>`)
+        .join('');
+
+    const ownedAlt = progression.getAltUltType(evoStatus.lineId);
+    const typeOpts = Object.keys(ALT_ULT_NAMES)
+      .filter((t) => t !== evoStatus.line.basicForm.type && t !== poke.type)
+      .map((t) => `<option value="${t}">${getElementMeta(t).icon} ${getElementMeta(t).label}: ${ALT_ULT_NAMES[t]}</option>`)
+      .join('');
+    const buyRow = `<div class="builder-row"><label>＋</label><select data-ult-type>${typeOpts}</select></div>
+        <button type="button" class="ult-buy-btn" data-buy-ult="${evoStatus.lineId}">Comprar Ultimate alternativa · ${ALT_ULT_PRICE} 🪙</button>`;
+    const ultHtml = `<div class="builder-row"><label>★</label><select data-ult-line="${evoStatus.lineId}">
+          <option value="0">${poke.moves.ultimate.name} (Original)</option>
+          ${ownedAlt ? `<option value="1" ${eq.useAltUlt ? 'selected' : ''}>${getElementMeta(ownedAlt).icon} ${ALT_ULT_NAMES[ownedAlt]} (Alternativa)</option>` : ''}
+        </select></div>${!ownedAlt || progression.isRotomHackUnlocked() ? buyRow : ''}`;
 
     const deltaChipHtml = ownedDelta
       ? `<button type="button" class="delta-toggle-chip ${eq.useDelta ? '' : 'off'}" data-delta-line="${evoStatus.lineId}" title="Activar/Desactivar Especie Delta">${getElementMeta(ownedDelta).icon} δ ${getElementMeta(ownedDelta).label}: ${eq.useDelta ? 'ON' : 'OFF'}</button>`
@@ -1380,7 +1404,7 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
     builderHtml = `
       <div class="builder-box">
         <div class="builder-head">
-          <span>🛠️ BUILD Y ATAQUES</span>
+          <span>🛠️ EQUIPAR</span>
           ${deltaChipHtml}
         </div>
         <div class="builder-row">
@@ -1391,11 +1415,8 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
           <label>[Z]</label>
           <select data-move-slot="special" data-move-line="${evoStatus.lineId}">${specOpts}</select>
         </div>
-        ${
-          ownedSkins.length > 0
-            ? `<div class="builder-row"><label>🎨</label><select data-skin-line="${evoStatus.lineId}">${skinOpts}</select></div>`
-            : ''
-        }
+        <div class="builder-row"><label>🎨</label><select data-skin-line="${evoStatus.lineId}">${skinOpts}</select></div>
+        ${ultHtml}
       </div>
     `;
   }
@@ -1412,14 +1433,14 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
       ${isCpuSlot || poke.isLegendary ? '' : `<div class="evo-xp-track"><div class="evo-xp-fill" style="width:${evoStatus.progressPct}%"></div></div>`}
     </div>
 
+    ${builderHtml}
+
     <div class="tactical-type-box">
       <div><strong>⚔️ Ventaja de Tipo:</strong> ${strongTxt}</div>
       <div><strong>⚠️ Débil contra:</strong> ${weakTxt}</div>
     </div>
 
     <div class="tactical-stats-box">${statRadar(bs, poke.hp)}</div>
-
-    ${builderHtml}
 
     <div class="tactical-ability-card sig-card">
       <div class="tactical-ability-head">
@@ -1439,10 +1460,10 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
 
     <div class="tactical-ability-card ult-card">
       <div class="tactical-ability-head">
-        <strong>★ ULTIMATE: ${cs.enableZMoves !== false ? poke.moves.ultimate.name : 'Mov. Z OFF'}</strong>
+        <strong>★ ULTIMATE: ${cs.enableZMoves !== false ? ult.name : 'Mov. Z OFF'}</strong>
         <span class="move-power-tag">${ultStyleTag}</span>
       </div>
-      <div class="tactical-ability-desc">Se activa al llegar a <strong>1/4 de vida</strong>: ${poke.moves.ultimate.desc}</div>
+      <div class="tactical-ability-desc">Se activa al llegar a <strong>1/4 de vida</strong>: ${ult.desc}</div>
     </div>
   `;
 
@@ -1470,7 +1491,37 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
     sel.addEventListener('change', (e) => {
       e.stopPropagation();
       progression.setEquippedMove(sel.dataset.moveLine, sel.dataset.moveSlot, sel.value);
+      shareLoadout(sel.dataset.moveLine);
       refreshSelectionUI();
+    });
+  });
+
+  el.querySelectorAll('select[data-ult-line]').forEach((sel) => {
+    sel.addEventListener('change', (e) => {
+      e.stopPropagation();
+      progression.setUseAltUlt(sel.dataset.ultLine, sel.value === '1');
+      shareLoadout(sel.dataset.ultLine);
+      refreshSelectionUI();
+    });
+  });
+
+  // Es una compra muy cara y definitiva: se confirma con un segundo toque
+  el.querySelectorAll('button[data-buy-ult]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!btn.dataset.armed) {
+        btn.dataset.armed = '1';
+        btn.textContent = `Toca otra vez para confirmar · ${ALT_ULT_PRICE} 🪙`;
+        return;
+      }
+      const res = progression.buyAltUlt(btn.dataset.buyUlt, el.querySelector('select[data-ult-type]').value);
+      if (res.ok) {
+        shareLoadout(btn.dataset.buyUlt);
+        refreshSelectionUI();
+      } else {
+        delete btn.dataset.armed;
+        btn.textContent = res.msg;
+      }
     });
   });
 
@@ -1497,6 +1548,29 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
     });
   });
 }
+
+// MT y ataques todavía no conseguidos: se ven, pero no se pueden elegir
+function lockedMoveOptions(slot, avail) {
+  const owned = new Set(avail.unlockedOptions.map((m) => m.id));
+  return [
+    ...avail.lockedLearnset.map((m) => `<option disabled>🔒 ${m.name} (${m.reqBattles} combates)</option>`),
+    ...TM_CATALOG.filter((tm) => tm.slot === slot && !owned.has(tm.id)).map(
+      (tm) => `<option disabled>🔒 ${tm.code} ${tm.name} (Tienda ${tm.price} 🪙)</option>`
+    ),
+  ].join('');
+}
+
+// En sala online, avisa a los demás si cambió el equipo del Pokémon que llevas
+function shareLoadout(lineId) {
+  if (roomClient.room && getLineById(state.p1Id).lineId === lineId) {
+    roomClient.updateFighter({ pokeId: progression.getCurrentForm(state.p1Id).id, isShiny: state.p1Shiny });
+  }
+}
+
+roomClient.loadoutFor = (pokeId) => progression.getLoadoutIds(pokeId);
+document.getElementById('btnGoEquip').addEventListener('click', () => {
+  document.querySelector('#previewInfoP1 .builder-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
 
 function ensureValidUnlockedSelections() {
   state.p1Id = getLineById(state.p1Id).lineId;
@@ -1612,7 +1686,7 @@ function refreshSelectionUI() {
     const eq = progression.buildsData.equipped[lineId];
     const stamp = [
       form.id, unlocked, canPickHere, isP1, isP2, isP1 && state.p1Shiny, isP2 && state.p2Shiny, isPvp, isSpectate, remToday > 0,
-      progression.hasShinyUnlocked(lineId), progression.getDeltaType(lineId), eq?.altSkin, eq?.useDelta,
+      progression.hasShinyUnlocked(lineId), progression.getDeltaType(lineId), eq?.altSkin, eq?.useDelta, eq?.useAltUlt,
     ].join('|');
     if (card.dataset.stamp === stamp) return;
     card.dataset.stamp = stamp;
@@ -1952,6 +2026,14 @@ function resolveRaidBossForm(bossIdChoice) {
   return getPokemonById(bossIdChoice);
 }
 
+// Lo que cada jugador equipó, listo para armar a su luchador
+const memberBuild = (m) => ({
+  physicalMove: getMoveById(m.physical),
+  specialMove: getMoveById(m.special),
+  altUlt: m.altUlt || null,
+  altSkin: m.altSkin || null,
+});
+
 function buildOnlineLineup(room) {
   if (room.roomMode === 'raid') {
     const hunters = room.members.slice(0, 4);
@@ -1961,6 +2043,7 @@ function buildOnlineLineup(room) {
       pokeId: m.pokeId,
       isShiny: m.isShiny,
       altSkin: m.altSkin || null,
+      buildConfig: memberBuild(m),
       label: m.name,
       clientId: m.clientId,
       control: m.clientId === room.hostId ? 'local0' : 'remote',
@@ -1996,6 +2079,7 @@ function buildOnlineLineup(room) {
           pokeId: m.pokeId,
           isShiny: m.isShiny,
           altSkin: m.altSkin || null,
+          buildConfig: memberBuild(m),
           label: m.name,
           clientId: m.clientId,
           control: m.clientId === room.hostId ? 'local0' : 'remote',
