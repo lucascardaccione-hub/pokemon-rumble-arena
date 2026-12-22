@@ -17,9 +17,16 @@ const VOICE_BASE = 1.15;
 const NARRATOR_RATE = 0.97;
 
 function loadAudioPrefs() {
-  const prefs = { music: 0.7, sfx: 0.8, voice: 1, musicOn: true, sfxOn: true };
+  const prefs = { music: 0.5, sfx: 0.7, voice: 1, musicOn: true, sfxOn: true, levels: 2 };
   try {
-    return { ...prefs, ...JSON.parse(localStorage.getItem(VOLUME_KEY) || '{}') };
+    const saved = JSON.parse(localStorage.getItem(VOLUME_KEY) || '{}');
+    // Partidas anteriores guardaron los valores viejos sin que nadie los tocara: pasan a los nuevos
+    if (!saved.levels) {
+      if (saved.music === 0.7) delete saved.music;
+      if (saved.sfx === 0.8) delete saved.sfx;
+      delete saved.levels;
+    }
+    return { ...prefs, ...saved };
   } catch {
     return prefs;
   }
