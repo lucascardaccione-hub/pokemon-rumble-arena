@@ -673,19 +673,27 @@ export class InputManager {
       const axX = gp.axes[0] || 0;
       const axY = gp.axes[1] || 0;
 
-      const isDefaultLeft = sameGamepadBinding(gpCfg.left, DEFAULT_GAMEPAD.left);
-      const isDefaultRight = sameGamepadBinding(gpCfg.right, DEFAULT_GAMEPAD.right);
-      const isDefaultDown = sameGamepadBinding(gpCfg.down, DEFAULT_GAMEPAD.down);
-      const isDefaultUp = sameGamepadBinding(gpCfg.up, DEFAULT_GAMEPAD.up);
+      // El stick izquierdo siempre mueve, sin importar qué botones se hayan remapeado,
+      // salvo que esa misma dirección del stick esté asignada a otra acción
+      const stickFree = (index, dir, action) =>
+        !Object.entries(gpCfg).some(([a, b]) => a !== action && b?.type === 'axis' && b.index === index && b.dir === dir);
+      const isDefaultLeft = stickFree(0, -1, 'left');
+      const isDefaultRight = stickFree(0, 1, 'right');
+      const isDefaultDown = stickFree(1, 1, 'down');
       const isDefaultGuard = sameGamepadBinding(gpCfg.guard, DEFAULT_GAMEPAD.guard);
       const isDefaultUlt = sameGamepadBinding(gpCfg.ultimate, DEFAULT_GAMEPAD.ultimate);
 
       const gpLeft = this.evalGamepadBinding(gp, gpCfg.left, 0.38) || (isDefaultLeft && axX < -0.38);
       const gpRight = this.evalGamepadBinding(gp, gpCfg.right, 0.38) || (isDefaultRight && axX > 0.38);
       const gpDown = this.evalGamepadBinding(gp, gpCfg.down, 0.45) || (isDefaultDown && axY > 0.48);
-      const gpUp =
-        this.evalGamepadBinding(gp, gpCfg.up, 0.52) ||
-        (isDefaultUp && (Boolean(gp.buttons[12]?.pressed) || axY < -0.58));
+      const dpadUpFree = !Object.entries(gpCfg).some(([a, b]) => a !== 'up' && b?.type === 'button' && b.index === 12);
+      const upButton =
+        this.evalGamepadBinding(gp, gpCfg.up, 0.52) || (dpadUpFree && Boolean(gp.buttons[12]?.pressed));
+      // Arriba con el stick: se suelta más abajo de donde se activa, para que un temblor no salte dos veces,
+      // y caminar con el stick apenas inclinado no cuenta como salto
+      const upStick =
+        stickFree(1, -1, 'up') && axY < (prev.upStick ? -0.32 : -0.5) && (prev.upStick || -axY > Math.abs(axX) * 0.6);
+      const gpUp = upButton || upStick;
       const gpGuard = this.evalGamepadBinding(gp, gpCfg.guard, 0.45);
       const gpPhysical = this.evalGamepadBinding(gp, gpCfg.physical, 0.45);
       const gpSpecial = this.evalGamepadBinding(gp, gpCfg.special, 0.45);
@@ -708,7 +716,7 @@ export class InputManager {
       if (gpGrab) out.grabDown = true;
 
       // Detección de flanco ascendente (justPressed) para saltos, ataques y doble toque de Dash en Joystick
-      if (gpUp && !prev.up) {
+      if ((upButton && !prev.upButton) || (upStick && !prev.upStick)) {
         buf.jump = 0.14;
         out.jumpBuffered = true;
       }
@@ -776,6 +784,8 @@ export class InputManager {
       prev.left = gpLeft;
       prev.right = gpRight;
       prev.up = gpUp;
+      prev.upButton = upButton;
+      prev.upStick = upStick;
       prev.down = gpDown;
       prev.physical = gpPhysical;
       prev.special = gpSpecial;

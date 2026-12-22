@@ -43,41 +43,41 @@ export const DELTA_CANDIDATE_TYPES = [
 //      Solo 'pikachu' tiene Gigamax ('pichu'/'raichu' solo Dinamax).
 // ============================================================================
 export const MEGA_FORMS_BY_ID = {
-  venusaur: { kind: 'mega', title: 'Mega Venusaur', badge: '🧬 MEGA', spriteId: 'venusaur_mega', pokeApiId: 10033, scale: 1.18 },
+  venusaur: { kind: 'mega', title: 'Mega Venusaur', badge: '🧬 MEGA', spriteId: 'venusaur_mega', pokeApiId: 10033, scale: 1.14 },
   charizard: { kind: 'mega', title: 'Mega Charizard X', badge: '🧬 MEGA', spriteId: 'charizard_mega', pokeApiId: 10034, scale: 1.14 },
-  blastoise: { kind: 'mega', title: 'Mega Blastoise', badge: '🧬 MEGA', spriteId: 'blastoise_mega', pokeApiId: 10036, scale: 1.18 },
+  blastoise: { kind: 'mega', title: 'Mega Blastoise', badge: '🧬 MEGA', spriteId: 'blastoise_mega', pokeApiId: 10036, scale: 1.14 },
   alakazam: { kind: 'mega', title: 'Mega Alakazam', badge: '🧬 MEGA', spriteId: 'alakazam_mega', pokeApiId: 10037, scale: 1.14 },
   gengar: { kind: 'mega', title: 'Mega Gengar', badge: '🧬 MEGA', spriteId: 'gengar_mega', pokeApiId: 10038, scale: 1.14 },
-  mewtwo: { kind: 'mega', title: 'Mega Mewtwo Y', badge: '🧬 MEGA', spriteId: 'mewtwo_mega', pokeApiId: 10044, scale: 1.12 },
-  scizor: { kind: 'mega', title: 'Mega Scizor', badge: '🧬 MEGA', spriteId: 'scizor_mega', pokeApiId: 10046, scale: 1.16 },
-  sceptile: { kind: 'mega', title: 'Mega Sceptile', badge: '🧬 MEGA', spriteId: 'sceptile_mega', pokeApiId: 10065, scale: 1.15 },
-  blaziken: { kind: 'mega', title: 'Mega Blaziken', badge: '🧬 MEGA', spriteId: 'blaziken_mega', pokeApiId: 10050, scale: 1.16 },
+  mewtwo: { kind: 'mega', title: 'Mega Mewtwo Y', badge: '🧬 MEGA', spriteId: 'mewtwo_mega', pokeApiId: 10044, scale: 1.14 },
+  scizor: { kind: 'mega', title: 'Mega Scizor', badge: '🧬 MEGA', spriteId: 'scizor_mega', pokeApiId: 10046, scale: 1.14 },
+  sceptile: { kind: 'mega', title: 'Mega Sceptile', badge: '🧬 MEGA', spriteId: 'sceptile_mega', pokeApiId: 10065, scale: 1.14 },
+  blaziken: { kind: 'mega', title: 'Mega Blaziken', badge: '🧬 MEGA', spriteId: 'blaziken_mega', pokeApiId: 10050, scale: 1.14 },
   gardevoir: { kind: 'mega', title: 'Mega Gardevoir', badge: '🧬 MEGA', spriteId: 'gardevoir_mega', pokeApiId: 10051, scale: 1.14 },
-  metagross: { kind: 'mega', title: 'Mega Metagross', badge: '🧬 MEGA', spriteId: 'metagross_mega', pokeApiId: 10076, scale: 1.2 },
-  rayquaza: { kind: 'mega', title: 'Mega Rayquaza', badge: '🧬 MEGA', spriteId: 'rayquaza_mega', pokeApiId: 10079, scale: 1.16 },
-  garchomp: { kind: 'mega', title: 'Mega Garchomp', badge: '🧬 MEGA', spriteId: 'garchomp_mega', pokeApiId: 10058, scale: 1.18 },
+  metagross: { kind: 'mega', title: 'Mega Metagross', badge: '🧬 MEGA', spriteId: 'metagross_mega', pokeApiId: 10076, scale: 1.14 },
+  rayquaza: { kind: 'mega', title: 'Mega Rayquaza', badge: '🧬 MEGA', spriteId: 'rayquaza_mega', pokeApiId: 10079, scale: 1.14 },
+  garchomp: { kind: 'mega', title: 'Mega Garchomp', badge: '🧬 MEGA', spriteId: 'garchomp_mega', pokeApiId: 10058, scale: 1.14 },
   lucario: { kind: 'mega', title: 'Mega Lucario', badge: '🧬 MEGA', spriteId: 'lucario_mega', pokeApiId: 10059, scale: 1.14 },
   greninja: { kind: 'mega', title: 'Greninja Ash', badge: '🌊 VÍNCULO', spriteId: 'greninja_ash', pokeApiId: 10117, scale: 1.14 },
-  swampert: { kind: 'mega', title: 'Mega Swampert', badge: '🧬 MEGA', spriteId: 'swampert_mega', pokeApiId: 10064, scale: 1.18 },
-  tyranitar: { kind: 'mega', title: 'Mega Tyranitar', badge: '🧬 MEGA', spriteId: 'tyranitar_mega', pokeApiId: 10049, scale: 1.18 },
-  salamence: { kind: 'mega', title: 'Mega Salamence', badge: '🧬 MEGA', spriteId: 'salamence_mega', pokeApiId: 10089, scale: 1.18 },
-  gyarados: { kind: 'mega', title: 'Mega Gyarados', badge: '🧬 MEGA', spriteId: 'gyarados_mega', pokeApiId: 10041, scale: 1.18 },
-  ampharos: { kind: 'mega', title: 'Mega Ampharos', badge: '🧬 MEGA', spriteId: 'ampharos_mega', pokeApiId: 10045, scale: 1.16 },
-  aggron: { kind: 'mega', title: 'Mega Aggron', badge: '🧬 MEGA', spriteId: 'aggron_mega', pokeApiId: 10053, scale: 1.2 },
+  swampert: { kind: 'mega', title: 'Mega Swampert', badge: '🧬 MEGA', spriteId: 'swampert_mega', pokeApiId: 10064, scale: 1.14 },
+  tyranitar: { kind: 'mega', title: 'Mega Tyranitar', badge: '🧬 MEGA', spriteId: 'tyranitar_mega', pokeApiId: 10049, scale: 1.14 },
+  salamence: { kind: 'mega', title: 'Mega Salamence', badge: '🧬 MEGA', spriteId: 'salamence_mega', pokeApiId: 10089, scale: 1.14 },
+  gyarados: { kind: 'mega', title: 'Mega Gyarados', badge: '🧬 MEGA', spriteId: 'gyarados_mega', pokeApiId: 10041, scale: 1.14 },
+  ampharos: { kind: 'mega', title: 'Mega Ampharos', badge: '🧬 MEGA', spriteId: 'ampharos_mega', pokeApiId: 10045, scale: 1.14 },
+  aggron: { kind: 'mega', title: 'Mega Aggron', badge: '🧬 MEGA', spriteId: 'aggron_mega', pokeApiId: 10053, scale: 1.14 },
 };
 
 export const PRIMAL_FORMS_BY_ID = {
-  kyogre: { kind: 'primal', title: 'Kyogre Primigenio', badge: '🌊 PRIMIGENIO', spriteId: 'kyogre_primal', pokeApiId: 10077, scale: 1.18 },
-  groudon: { kind: 'primal', title: 'Groudon Primigenio', badge: '🌋 PRIMIGENIO', spriteId: 'groudon_primal', pokeApiId: 10078, scale: 1.18 },
+  kyogre: { kind: 'primal', title: 'Kyogre Primigenio', badge: '🌊 PRIMIGENIO', spriteId: 'kyogre_primal', pokeApiId: 10077, scale: 1.14 },
+  groudon: { kind: 'primal', title: 'Groudon Primigenio', badge: '🌋 PRIMIGENIO', spriteId: 'groudon_primal', pokeApiId: 10078, scale: 1.14 },
 };
 
 export const GIGAMAX_FORMS_BY_ID = {
-  pikachu: { kind: 'gigamax', title: 'Pikachu Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'pikachu_gmax', pokeApiId: 10199, scale: 1.44 },
-  charizard: { kind: 'gigamax', title: 'Charizard Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'charizard_gmax', pokeApiId: 10196, scale: 1.42 },
-  venusaur: { kind: 'gigamax', title: 'Venusaur Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'venusaur_gmax', pokeApiId: 10195, scale: 1.44 },
-  blastoise: { kind: 'gigamax', title: 'Blastoise Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'blastoise_gmax', pokeApiId: 10197, scale: 1.44 },
-  machamp: { kind: 'gigamax', title: 'Machamp Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'machamp_gmax', pokeApiId: 10201, scale: 1.44 },
-  gengar: { kind: 'gigamax', title: 'Gengar Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'gengar_gmax', pokeApiId: 10202, scale: 1.46 },
+  pikachu: { kind: 'gigamax', title: 'Pikachu Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'pikachu_gmax', pokeApiId: 10199, scale: 1.26 },
+  charizard: { kind: 'gigamax', title: 'Charizard Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'charizard_gmax', pokeApiId: 10196, scale: 1.26 },
+  venusaur: { kind: 'gigamax', title: 'Venusaur Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'venusaur_gmax', pokeApiId: 10195, scale: 1.26 },
+  blastoise: { kind: 'gigamax', title: 'Blastoise Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'blastoise_gmax', pokeApiId: 10197, scale: 1.26 },
+  machamp: { kind: 'gigamax', title: 'Machamp Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'machamp_gmax', pokeApiId: 10201, scale: 1.26 },
+  gengar: { kind: 'gigamax', title: 'Gengar Gigamax', badge: '🌩️ GIGAMAX', spriteId: 'gengar_gmax', pokeApiId: 10202, scale: 1.26 },
 };
 
 // Sets exportados por ID exacto de forma (no por línea) para compatibilidad limpia
@@ -87,6 +87,22 @@ export const MEGA_CAPABLE_LINES = new Set([
 ]);
 
 export const GIGAMAX_CAPABLE_LINES = new Set(Object.keys(GIGAMAX_FORMS_BY_ID));
+
+// Los dibujos de muchas formas llenan todo su cuadro y los normales ocupan un tercio: sin este ajuste
+// Mega Scizor se veía 3 veces más alto que Scizor. Llevan cada forma al tamaño de su Pokémon base
+// (raíz del cociente entre las áreas visibles de ambos); el aumento real es el `scale` de arriba.
+const SPRITE_FIT = {
+  venusaur_mega: 0.37, charizard_mega: 0.95, blastoise_mega: 0.35, alakazam_mega: 0.84, gengar_mega: 0.83,
+  mewtwo_mega: 0.91, scizor_mega: 0.33, sceptile_mega: 0.82, blaziken_mega: 0.36, gardevoir_mega: 0.92,
+  metagross_mega: 0.44, rayquaza_mega: 0.81, garchomp_mega: 0.46, lucario_mega: 1.1, greninja_ash: 0.34,
+  swampert_mega: 0.42, tyranitar_mega: 0.39, salamence_mega: 0.6, gyarados_mega: 0.8, ampharos_mega: 0.38,
+  aggron_mega: 0.43, kyogre_primal: 1, groudon_primal: 0.98, pikachu_gmax: 0.37, charizard_gmax: 0.35,
+  venusaur_gmax: 0.35, blastoise_gmax: 0.35, machamp_gmax: 0.3, gengar_gmax: 0.34,
+};
+
+export function getSpriteFit(atlasKey) {
+  return SPRITE_FIT[(atlasKey || '').replace(/_shiny$/, '')] || 1;
+}
 
 // Datos de la forma alternativa (Mega / Primigenia / Gigamax) a partir de su sprite
 export function getFormSpecBySpriteId(spriteId) {
@@ -114,7 +130,7 @@ export function resolveTransformationForForm(pokeData, combatSettings = {}) {
         badge: '🌩️ DINAMAX',
         spriteId: formId,
         pokeApiId: null,
-        scale: 1.42,
+        scale: 1.26,
       }
     : null;
 

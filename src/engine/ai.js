@@ -192,7 +192,7 @@ export class AIController {
       const wantY = targetY - (this.hoverHeight || 0);
       if (self.y - wantY > 26) {
         out.up = true;
-      } else if (self.isFlying && wantY - self.y > 42) {
+      } else if (self.isFlying && wantY - self.y > 22) {
         out.down = true;
         out.downPressed = true;
       }

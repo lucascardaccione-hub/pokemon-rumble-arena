@@ -834,7 +834,7 @@ export class Fighter {
       const enemies = match.getEnemiesOf ? match.getEnemiesOf(this) : [];
       for (const enemy of enemies) {
         if (sw.hitSlots.has(enemy.slot)) continue;
-        const dist = Math.hypot(enemy.x - hx, enemy.centerY - hy);
+        const dist = match.meleeDistance(this, enemy, hx, hy);
         if (dist <= sw.radius + enemy.width * 0.54) {
           sw.hitSlots.add(enemy.slot);
           match.applyAttackHit(this, enemy, sw.payload);
@@ -894,6 +894,7 @@ export class Fighter {
       this.chargeTime = Math.min(1.05, this.chargeTime + dt);
       this.chargeRatio = Math.min(1, this.chargeTime / 0.95);
       // En toques rápidos (<0.15s) no frenar el movimiento ni cortar fluidez de desplazamiento
+      if (this.isFlying) this.vy *= Math.pow(0.01, dt); // en vuelo carga flotando
       if (this.chargeTime >= 0.15) {
         this.vx *= Math.pow(0.05, dt);
       }
@@ -924,6 +925,7 @@ export class Fighter {
       this.guarding = true;
       this.crouching = false;
       this.dashTimer = 0;
+      if (this.isFlying) this.vy *= Math.pow(0.01, dt);
       this.vx *= 0.65;
       if (moveDir !== 0) this.facing = moveDir;
       return;
@@ -984,8 +986,8 @@ export class Fighter {
       }
     }
 
-    const flyingSlowdown = this.isFlying && !this.onGround ? 0.62 : 1.0;
-    const flyingDashSlowdown = this.isFlying && !this.onGround ? 0.68 : 1.0;
+    const flyingSlowdown = this.isFlying && !this.onGround ? 0.82 : 1.0;
+    const flyingDashSlowdown = this.isFlying && !this.onGround ? 0.85 : 1.0;
 
     if (this.dashTimer > 0) {
       this.vx = this.dashDir * this.data.speed * 1.68 * flyingDashSlowdown * (this.pushResistance > 0 ? 0.55 : 1);
@@ -1006,38 +1008,37 @@ export class Fighter {
 
     const passiveKind = this.passiveActive ? this.data.passive?.kind : null;
 
-    // 4 y 5. VUELO NATURAL (Mewtwo, Charizard, Gengar, Dragonite, Lugia, Rayquaza, Scyther/Scizor, Rotom, etc.):
-    // En lugar de saltar, vuelan con desplazamiento más lento y al apretar Abajo descienden cayendo naturalmente como tras un salto.
+    // 4 y 5. VUELO LIBRE (Mewtwo, Charizard, Gengar, Dragonite, Lugia, Rayquaza, Scyther/Scizor, Rotom, etc.):
+    // en el aire se mueven en las ocho direcciones y, al soltar los controles, se quedan flotando en el lugar.
     if (this.canFlyNow) {
-      if (input.down || input.downPressed) {
-        if (this.isFlying) {
-          this.isFlying = false;
+      const wantsUp = input.up || input.jumpBuffered;
+      if (input.jumpBuffered) input.consume('jump');
+      if (this.onGround) {
+        if (input.downPressed && this.y < match.stage.groundY - 5) {
           this.dropThroughTimer = 0.24;
-          this.vy = Math.max(this.vy, 55);
-        } else if (input.downPressed && this.onGround && this.y < match.stage.groundY - 5) {
-          this.dropThroughTimer = 0.22;
           this.onGround = false;
-        }
-      } else if (input.up || input.jumpBuffered) {
-        if (input.jumpBuffered) input.consume('jump');
-        if (!this.isFlying) {
-          const fromGround = this.onGround;
+          this.isFlying = true;
+          this.vy = 90;
+        } else if (wantsUp) {
           this.isFlying = true;
           this.onGround = false;
           this.crouching = false;
-          this.vy = Math.min(this.vy, fromGround ? -175 : -135);
-          if (fromGround && match.vfx.spawnAirRing) {
-            match.vfx.spawnAirRing(this.x, this.y - 6, this.data.color);
-          }
+          this.vy = Math.min(this.vy, -190);
+          if (match.vfx.spawnAirRing) match.vfx.spawnAirRing(this.x, this.y - 6, this.data.color);
         }
-        const maxClimbSpeed =
-          this.passiveActive && (passiveKind === 'flight' || passiveKind === 'flight_armor') ? -205 : -172;
-        const ceilingY = 112 + this.height;
-        const desiredVy = this.y <= ceilingY ? 0 : maxClimbSpeed;
-        this.vy += (desiredVy - this.vy) * Math.min(1, 11 * dt);
-      } else if (this.isFlying && !this.onGround) {
-        const hoverBob = Math.sin(this.actionAnimTime * 4.2) * 16;
-        this.vy += (hoverBob - this.vy) * Math.min(1, 10 * dt);
+      } else if (wantsUp && !this.isFlying) {
+        this.isFlying = true;
+        this.vy = Math.min(this.vy, -135);
+      } else if (input.downPressed && !this.isFlying && this.vy > -140) {
+        this.vy = Math.max(this.vy, 640);
+      }
+      if (this.isFlying && !this.onGround) {
+        const vertical = (input.down ? 1 : 0) - (wantsUp ? 1 : 0);
+        const boosted = this.passiveActive && (passiveKind === 'flight' || passiveKind === 'flight_armor');
+        const flySpeed = (vertical < 0 ? 235 : 285) * (boosted ? 1.15 : 1) * (moveDir !== 0 ? 0.86 : 1);
+        const atCeiling = vertical < 0 && this.y <= 112 + this.height;
+        const desiredVy = atCeiling ? 0 : vertical !== 0 ? vertical * flySpeed : Math.sin(this.actionAnimTime * 4.2) * 14;
+        this.vy += (desiredVy - this.vy) * Math.min(1, 12 * dt);
       }
     } else {
       // 4. Pokémon terrestres: Bajar plataforma o caída rápida
@@ -1740,7 +1741,7 @@ export class Fighter {
     const hitSlots = new Set();
     const enemies = match.getEnemiesOf ? match.getEnemiesOf(this) : [];
     for (const enemy of enemies) {
-      const dist = Math.hypot(enemy.x - hitX, enemy.centerY - hitY);
+      const dist = match.meleeDistance(this, enemy, hitX, hitY);
       if (dist <= hitRadius + enemy.width * 0.54) {
         hitSlots.add(enemy.slot);
         match.applyAttackHit(this, enemy, hitPayload);
@@ -2347,7 +2348,7 @@ export class Fighter {
       this.vy += BASE_GRAVITY * gMult * dt;
       this.vy = Math.min(this.vy, 1100);
     } else {
-      this.vy = Math.max(-240, Math.min(240, this.vy));
+      this.vy = Math.max(-330, Math.min(330, this.vy));
     }
 
     if (stage.hazardType === 'wind' && match.hazardState.windActive && !this.isFainted && !isFighterImmuneToStage(this, stage)) {

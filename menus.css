@@ -720,6 +720,15 @@ h2,
 .sound-switches input { width: 20px; height: 20px; accent-color: #ffd23f; }
 .gfx-row select { flex: 1; }
 
+.hud-ping {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: #7ee2b8;
+}
+.hud-ping.mid { color: #fde047; }
+.hud-ping.bad { color: #fb7185; }
+
 .lobby-link-row {
   display: flex;
   flex-wrap: wrap;

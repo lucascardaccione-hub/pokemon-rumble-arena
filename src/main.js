@@ -1712,6 +1712,28 @@ function renderLinkStatus() {
     : '';
 }
 
+// Durante la pelea: por dónde viajan los datos y cuánto tardan. Se mide con las órdenes reales del combate
+function renderBattlePing() {
+  const el = document.getElementById('hudPing');
+  const online = state.screen === 'battle' && game.running && game.netRole !== 'offline' && roomClient.room;
+  let ms = null;
+  let direct = false;
+  if (online && game.netRole === 'guest') {
+    ms = game.prediction?.ping ?? null;
+    direct = Boolean(roomClient.viaDirect);
+  } else if (online) {
+    const guests = roomClient.room.members.map((m) => m.clientId).filter((id) => id !== roomClient.clientId);
+    direct = guests.length > 0 && guests.every((id) => roomClient.links.isUp(id));
+    if (direct) ms = Math.max(...guests.map((id) => roomClient.links.rtt(id) || 0));
+  }
+  el.classList.toggle('hidden', !online);
+  if (!online) return;
+  el.textContent = `${direct ? 'Directa' : 'Servidor'}${ms === null ? '' : ` ${Math.max(1, Math.round(ms))} ms`}`;
+  el.classList.toggle('mid', ms > 120 && ms <= 280);
+  el.classList.toggle('bad', ms > 280);
+}
+setInterval(renderBattlePing, 500);
+
 function renderOnlineLobby(room) {
   if (!room) return;
   renderLinkStatus();
@@ -2147,7 +2169,7 @@ function updateBattleHud(snap) {
   const localF = snap.local || lead0;
   const moveDockSpan = document.querySelector('#dockMoveKeys')?.nextElementSibling;
   if (moveDockSpan) {
-    moveDockSpan.textContent = localF.canFlyNow ? 'Volar (↓ Bajar)' : 'Mover';
+    moveDockSpan.textContent = localF.canFlyNow ? 'Volar (libre)' : 'Mover';
     document.getElementById('lblTouchJump').textContent = localF.canFlyNow ? 'Volar' : 'Salto';
   }
   document.getElementById('lblPhys').textContent = localF.physName;

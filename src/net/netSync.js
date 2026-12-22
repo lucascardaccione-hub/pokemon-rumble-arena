@@ -1,8 +1,8 @@
 // Sincronización del combate online.
-// El anfitrión manda 30 estados por segundo con solo lo que cambió; el invitado los reproduce con un
+// El anfitrión manda 60 estados por segundo con solo lo que cambió; el invitado los reproduce con un
 // retraso mínimo que se adapta a su conexión, para que las variaciones de la red no se vean como tirones.
 
-const KEYFRAME_EVERY = 60; // un estado completo cada 2 s
+const KEYFRAME_EVERY = 120; // un estado completo cada 2 s
 
 export class StateEncoder {
   constructor() {
@@ -42,6 +42,7 @@ export class StateTimeline {
     this.current = null;
     this.previous = null;
     this.latencies = [];
+    this.interval = 17;
     this.offset = null; // reloj local − reloj del anfitrión, con el retraso de reproducción incluido
   }
 
@@ -60,13 +61,16 @@ export class StateTimeline {
     this.queue.push(state);
 
     this.latencies.push(now - pkt.ts);
-    if (this.latencies.length > 120) this.latencies.shift();
+    if (this.latencies.length > 240) this.latencies.shift();
+    // Separación real entre estados: un anfitrión con pocos cuadros por segundo manda menos
+    if (this.lastTs !== undefined) this.interval += (Math.min(120, pkt.ts - this.lastTs) - this.interval) * 0.1;
+    this.lastTs = pkt.ts;
     const sorted = [...this.latencies].sort((a, b) => a - b);
     const best = sorted[0];
     const jitter = sorted[Math.floor((sorted.length - 1) * 0.92)] - best;
-    const target = best + Math.min(220, Math.max(48, jitter + 40));
+    const target = best + Math.min(220, Math.max(24, jitter + this.interval + 6));
     if (this.offset === null || Math.abs(target - this.offset) > 600) this.offset = target;
-    else this.offset += (target - this.offset) * 0.06; // se ajusta de a poco, sin saltos
+    else this.offset += (target - this.offset) * 0.04; // se ajusta de a poco, sin saltos
   }
 
   // Devuelve los estados que ya corresponde aplicar, en orden
@@ -81,7 +85,7 @@ export class StateTimeline {
       due.push(s);
     }
     // Al volver de otra pestaña se acumulan segundos: solo importan los efectos más recientes
-    for (let i = 0; i < due.length - 12; i++) due[i] = { ...due[i], ev: [] };
+    for (let i = 0; i < due.length - 24; i++) due[i] = { ...due[i], ev: [] };
     return due;
   }
 

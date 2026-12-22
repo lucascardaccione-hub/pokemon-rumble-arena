@@ -4,6 +4,7 @@
 // - Evoluciones progresivas (44 formas GBA), Alma Fantasmita al caer y resurrección iluminada en el siguiente round.
 
 import { StateEncoder, StateTimeline } from '../net/netSync.js';
+import { Prediction } from '../net/prediction.js';
 import { ARENA_WIDTH, ARENA_HEIGHT, CRUMBLE_SEGMENTS, ITEM_TYPES, getStageById, isFighterImmuneToStage } from '../data/stages.js';
 import {
   getPokemonById,
@@ -64,6 +65,9 @@ export class RumbleGame {
     this.netTickAccum = 0;
     this.netEncoder = null;
     this.netTimeline = null;
+    this.prediction = null;
+    this.netOwner = null;
+    this.trail = [];
     this.guestInputAccum = 0;
     this.lastSentInputSig = '';
 
@@ -151,11 +155,16 @@ export class RumbleGame {
     this.netTickAccum = 0;
     this.netEncoder = this.netRole === 'host' ? new StateEncoder() : null;
     this.netTimeline = this.netRole === 'guest' ? new StateTimeline() : null;
+    this.prediction = null;
+    this.trail = [];
+    this.keepAliveInBackground();
 
     this.vfx.onNetEvent =
       this.netRole === 'host'
         ? (ev) => {
-            if (this.pendingNetVfx.length < 80) this.pendingNetVfx.push(ev);
+            if (this.pendingNetVfx.length < 80) {
+              this.pendingNetVfx.push(this.netOwner !== null && ev.t === 'slash' ? { ...ev, o: this.netOwner } : ev);
+            }
           }
         : null;
 
@@ -844,6 +853,54 @@ export class RumbleGame {
       state.dashDir = pkt.dd;
       state.dashBuf = 0.16;
     }
+    state.q = pkt.q;
+    state.vt = pkt.vt;
+    state.at = performance.now();
+  }
+
+  // Dónde estaba cada uno en los últimos instantes, para juzgar los golpes de los jugadores remotos
+  recordTrail() {
+    const now = performance.now();
+    this.trail.push({ t: now, p: this.fighters.map((f) => [f.x, f.centerY]) });
+    while (now - this.trail[0].t > 450) this.trail.shift();
+  }
+
+  // El invitado ve al rival con un pequeño atraso: el golpe vale si le pega ahora o donde lo veía (400 ms como mucho)
+  meleeDistance(attacker, enemy, x, y) {
+    const now = Math.hypot(enemy.x - x, enemy.centerY - y);
+    if (this.netRole !== 'host') return now;
+    const ctrl = this.slotControls[attacker.slot];
+    const seen = ctrl?.type === 'remote' ? this.remoteInputs.get(ctrl.clientId)?.vt : 0;
+    if (!seen) return now;
+    const since = Math.max(seen, performance.now() - 400);
+    const past = this.trail.find((s) => s.t >= since)?.p[enemy.slot];
+    return past ? Math.min(now, Math.hypot(past[0] - x, past[1] - y)) : now;
+  }
+
+  // Lo que necesita el invitado para predecir: qué orden suya se aplicó y si puede moverse
+  packControl(f) {
+    const ctrl = this.slotControls[f.slot];
+    if (ctrl?.type !== 'remote') return {};
+    const st = this.remoteInputs.get(ctrl.clientId);
+    const locked =
+      f.hitstunTimer > 0 || f.paralyzeTimer > 0 || f.grabbedBy || f.grabbingTarget || f.isFainted || f.hp <= 0 ||
+      f.reviveDownTimer > 0 || this.activeCutscene;
+    return {
+      og: f.onGround ? 1 : 0,
+      jl: f.jumpsLeft,
+      lk: locked ? 1 : 0,
+      ...(st?.q ? { aq: st.q, aa: Math.round(performance.now() - st.at) } : {}),
+    };
+  }
+
+  // El navegador congela las pestañas ocultas: si el anfitrión cambia de ventana, un reloj aparte sigue el combate
+  keepAliveInBackground() {
+    if (this.netRole !== 'host' || this.backgroundClock) return;
+    const code = 'setInterval(() => postMessage(0), 16)';
+    this.backgroundClock = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+    this.backgroundClock.onmessage = () => {
+      if (document.hidden && this.running && this.netRole === 'host') this.step(performance.now(), false);
+    };
   }
 
   markRemoteClientDisconnected(clientId) {
@@ -988,6 +1045,7 @@ export class RumbleGame {
         vs: Math.round((f.visualScaleMult || 1) * 100) / 100,
         pz: Math.round((f.paralyzeTimer || 0) * 100) / 100,
         pzs: f.paralyzeStyle || '',
+        ...this.packControl(f),
       })),
       pr: this.projectiles.map((p) => ({
         k: p.kind,
@@ -1030,11 +1088,11 @@ export class RumbleGame {
     if (this.netTimeline) this.netTimeline.push(pkt, performance.now());
   }
 
-  // 30 envíos por segundo constantes, también durante cinemáticas y pausas de impacto
+  // 60 envíos por segundo constantes, también durante cinemáticas y pausas de impacto
   sendNetState(rawDt) {
     this.netTickAccum += rawDt;
-    if (this.netTickAccum < 0.032 || !this.callbacks.onNetHostTick) return;
-    this.netTickAccum = Math.min(0.016, this.netTickAccum - 0.032);
+    if (this.netTickAccum < 0.0155 || !this.callbacks.onNetHostTick) return;
+    this.netTickAccum = 0;
     this.callbacks.onNetHostTick(this.netEncoder.encode(this.buildNetStatePacket(), performance.now()));
   }
 
@@ -1161,6 +1219,7 @@ export class RumbleGame {
 
     if (Array.isArray(pkt.ev)) {
       for (const ev of pkt.ev) {
+        if (this.prediction?.isEcho(ev)) continue;
         if (ev.t === 'sfx') {
           audio.play(ev.n);
         } else if (ev.t === 'slash') {
@@ -1209,6 +1268,11 @@ export class RumbleGame {
 
   loop(timestamp) {
     if (!this.running) return;
+    this.step(timestamp, true);
+    if (this.running) this.rafId = requestAnimationFrame((ts) => this.loop(ts));
+  }
+
+  step(timestamp, draw) {
     const rawDt = Math.min(0.05, Math.max(0.001, (timestamp - this.lastFrameTs) / 1000));
     this.lastFrameTs = timestamp;
 
@@ -1221,16 +1285,17 @@ export class RumbleGame {
         if (this.netRole === 'host' && this.running) this.sendNetState(rawDt);
       }
     }
-    this.render(this.paused ? 0 : rawDt);
+    if (draw) this.render(this.paused ? 0 : rawDt);
     this.input.endFrame();
-
-    this.rafId = requestAnimationFrame((ts) => this.loop(ts));
   }
 
   updateGuest(rawDt) {
     const line = this.netTimeline;
     for (const state of line.advance(performance.now())) this.applyNetStatePacket(state);
-    if (this.tickActiveCutscene(rawDt)) return;
+    if (this.tickActiveCutscene(rawDt)) {
+      this.prediction?.reset();
+      return;
+    }
     // Mismo reloj que el anfitrión: las plataformas móviles quedan justo debajo de los pies
     this.elapsedTime = line.blendNumber((s) => s.et) ?? this.elapsedTime + rawDt;
     this.updatePlatforms();
@@ -1267,12 +1332,17 @@ export class RumbleGame {
       dd,
     };
     const sig = `${pkt.l}${pkt.r}${pkt.u}${pkt.d}${pkt.g}${pkt.pd}${pkt.sd}${pkt.bd}`;
+    if (!this.prediction) {
+      const mine = this.fighters.findIndex((f) => f.isLocalPlayer);
+      if (mine >= 0) this.prediction = new Prediction(this, mine);
+    }
     this.guestInputAccum += rawDt;
     const hasEdge = Boolean(j || p || s || sg || gb || tf || ul || dd || pkt.dp);
 
-    if ((hasEdge || sig !== this.lastSentInputSig || this.guestInputAccum >= 0.05) && this.callbacks.onNetGuestInput) {
+    if ((hasEdge || sig !== this.lastSentInputSig || this.guestInputAccum >= 0.032) && this.callbacks.onNetGuestInput) {
       this.lastSentInputSig = sig;
       this.guestInputAccum = 0;
+      this.prediction?.stamp(pkt);
       this.callbacks.onNetGuestInput(pkt);
     }
 
@@ -1297,6 +1367,8 @@ export class RumbleGame {
         f.displayHp = f.hp;
       }
     }
+
+    this.prediction?.update(rawDt, pkt);
 
     this.syncBattleMusicIntensity();
     this.vfx.update(rawDt);
@@ -1426,10 +1498,13 @@ export class RumbleGame {
       } else {
         playerInput = ctrl.ai.computeInput(dt, f, rival, this);
       }
+      this.netOwner = i;
       f.update(dt, playerInput, this);
+      this.netOwner = null;
     }
 
     this.resolveFighterOverlap();
+    if (this.netRole === 'host') this.recordTrail();
     this.updateProjectiles(dt);
 
     if (this.phase === 'fight') {

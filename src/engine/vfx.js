@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { to3DX, to3DY } from '../render/threeArena.js';
-import { MEGA_FORMS_BY_ID, PRIMAL_FORMS_BY_ID, GIGAMAX_FORMS_BY_ID } from '../data/movesCatalog.js';
+import { MEGA_FORMS_BY_ID, PRIMAL_FORMS_BY_ID, GIGAMAX_FORMS_BY_ID, getSpriteFit } from '../data/movesCatalog.js';
 import { preloadSprites } from '../render/spriteAnimator.js';
 
 function hexToRgba(hex, alpha = 1) {
@@ -776,6 +776,11 @@ export class VFXManager {
 
       const dw = drawSize * squashX;
       const dh = drawSize * squashY;
+      // Tamaño del dibujo: las formas con otro encuadre se ajustan a la talla de su Pokémon base
+      const fit = getSpriteFit(node.animator.atlasKey);
+      const artW = dw * fit;
+      const artH = dh * fit;
+      const aiSize = drawSize * fit;
       const bodyCy = footPt.y + offsetY - dh * 0.36;
       const activeVisualFilter = f.getVisualFilter ? f.getVisualFilter() : f.altSkinMeta?.filter || 'none';
 
@@ -867,43 +872,44 @@ export class VFXManager {
 
       // 1a-ter. AURA DE MEGA EVOLUCIÓN / PRIMIGENIA O NUBES CARMESÍ DE DINAMAX / GIGAMAX
       if (f.transformedMode && !f.isFainted) {
+        const coreY = footPt.y + offsetY - dh * 0.14; // centro del cuerpo visible
         ctx.save();
         if (f.transformedMode === 'mega' || f.transformedMode === 'primal') {
+          // Brillo suave que respira detrás del cuerpo
+          const pulse = 0.5 + 0.5 * Math.sin(nowT * 3.2);
+          const inner = f.transformedMode === 'primal' ? '#fb923c' : '#f5d0fe';
+          const outer = f.transformedMode === 'primal' ? '#38bdf8' : f.data.color;
           ctx.globalCompositeOperation = 'lighter';
-          const hueShift = (nowT * 140) % 360;
-          const ringCol1 = f.transformedMode === 'primal' ? '#f97316' : `hsla(${hueShift}, 95%, 68%, 0.85)`;
-          const ringCol2 = f.transformedMode === 'primal' ? '#38bdf8' : `hsla(${(hueShift + 120) % 360}, 95%, 68%, 0.75)`;
-          ctx.strokeStyle = ringCol1;
-          ctx.lineWidth = 2.6;
+          const glow = ctx.createRadialGradient(footPt.x, coreY, 4, footPt.x, coreY, dw * 0.27);
+          glow.addColorStop(0, hexToRgba(inner, 0.3 + pulse * 0.14));
+          glow.addColorStop(0.55, hexToRgba(outer, 0.16 + pulse * 0.08));
+          glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = glow;
           ctx.beginPath();
-          ctx.ellipse(footPt.x, bodyCy, dw * 0.42, dh * 0.44, Math.sin(nowT * 3) * 0.3, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.strokeStyle = ringCol2;
-          ctx.beginPath();
-          ctx.ellipse(footPt.x, bodyCy, dw * 0.32, dh * 0.46, -Math.sin(nowT * 3) * 0.35, 0, Math.PI * 2);
-          ctx.stroke();
+          ctx.arc(footPt.x, coreY, dw * 0.27, 0, Math.PI * 2);
+          ctx.fill();
         } else if (f.transformedMode === 'gigamax' || f.transformedMode === 'dynamax') {
           // 3 Nubes Dinamax carmesí orbitando sobre la cabeza del Pokémon gigante
-          const cloudBaseY = footPt.y - dh * 0.94;
+          const cloudBaseY = footPt.y - dh * 0.4;
           ctx.globalCompositeOperation = 'lighter';
-          const dAura = ctx.createRadialGradient(footPt.x, bodyCy, 10, footPt.x, bodyCy, dw * 0.62);
+          const dAura = ctx.createRadialGradient(footPt.x, coreY, 10, footPt.x, coreY, dw * 0.32);
           dAura.addColorStop(0, 'rgba(244, 63, 94, 0.36)');
           dAura.addColorStop(1, 'rgba(159, 18, 57, 0)');
           ctx.fillStyle = dAura;
           ctx.beginPath();
-          ctx.arc(footPt.x, bodyCy, dw * 0.62, 0, Math.PI * 2);
+          ctx.arc(footPt.x, coreY, dw * 0.32, 0, Math.PI * 2);
           ctx.fill();
           ctx.globalCompositeOperation = 'source-over';
 
           for (let c = 0; c < 3; c++) {
             const ca = nowT * 2.8 + (c * Math.PI * 2) / 3;
-            const cx = footPt.x + Math.cos(ca) * (dw * 0.28);
+            const cx = footPt.x + Math.cos(ca) * (dw * 0.2);
             const cy = cloudBaseY + Math.sin(ca) * 5;
             ctx.fillStyle = 'rgba(225, 29, 72, 0.9)';
             ctx.strokeStyle = '#fda4af';
             ctx.lineWidth = 1.6;
             ctx.beginPath();
-            ctx.ellipse(cx, cy, 13, 5.5, 0, 0, Math.PI * 2);
+            ctx.ellipse(cx, cy, 9, 4, 0, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
           }
@@ -970,17 +976,17 @@ export class VFXManager {
           const aiPt = this.projectToScreen(ai.x, ai.y, zOff, width, height);
           const aiAlpha = (ai.life / ai.maxLife) * 0.38;
           ctx.save();
-          ctx.imageSmoothingEnabled = false;
+          ctx.imageSmoothingEnabled = fit < 0.7;
           ctx.globalAlpha = aiAlpha;
-          ctx.translate(aiPt.x, aiPt.y + drawSize * aiFrame.anchorYRatio);
+          ctx.translate(aiPt.x, aiPt.y + aiSize * aiFrame.anchorYRatio);
           ctx.scale(ai.facing, 1);
           if (activeVisualFilter && activeVisualFilter !== 'none') {
             ctx.filter = activeVisualFilter;
           }
-          ctx.drawImage(aiFrame.image, aiFrame.sx, aiFrame.sy, aiFrame.sw, aiFrame.sh, -drawSize / 2, -drawSize, drawSize, drawSize);
+          ctx.drawImage(aiFrame.image, aiFrame.sx, aiFrame.sy, aiFrame.sw, aiFrame.sh, -aiSize / 2, -aiSize, aiSize, aiSize);
           ctx.globalCompositeOperation = 'lighter';
           ctx.globalAlpha = aiAlpha * 0.65;
-          ctx.drawImage(aiFrame.image, aiFrame.sx, aiFrame.sy, aiFrame.sw, aiFrame.sh, -drawSize / 2, -drawSize, drawSize, drawSize);
+          ctx.drawImage(aiFrame.image, aiFrame.sx, aiFrame.sy, aiFrame.sw, aiFrame.sh, -aiSize / 2, -aiSize, aiSize, aiSize);
           ctx.filter = 'none';
           ctx.restore();
         }
@@ -988,9 +994,11 @@ export class VFXManager {
 
       // 1d. Sprite Pixel-Art GBA con rotación dinámica, salto mortal aéreo, Squash & Stretch y filtro de forma alternativa
       ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      const anchorY = footPt.y + offsetY + dh * frame.anchorYRatio;
-      const pivotOffsetY = dh * 0.44;
+      // Un dibujo grande que se achica necesita suavizado; el pixel-art que se agranda, no
+      ctx.imageSmoothingEnabled = fit < 0.7;
+      ctx.imageSmoothingQuality = 'high';
+      const anchorY = footPt.y + offsetY + artH * frame.anchorYRatio;
+      const pivotOffsetY = artH * 0.44;
       ctx.translate(footPt.x + offsetX, anchorY - pivotOffsetY);
 
       if (f.airFlipTimer > 0) {
@@ -1013,7 +1021,7 @@ export class VFXManager {
       if (activeVisualFilter && activeVisualFilter !== 'none') {
         ctx.filter = activeVisualFilter;
       }
-      ctx.drawImage(frame.image, frame.sx, frame.sy, frame.sw, frame.sh, -dw / 2, -dh + pivotOffsetY, dw, dh);
+      ctx.drawImage(frame.image, frame.sx, frame.sy, frame.sw, frame.sh, -artW / 2, -artH + pivotOffsetY, artW, artH);
       ctx.filter = 'none';
 
       const flashIntensity = Math.max(
@@ -1024,7 +1032,7 @@ export class VFXManager {
       if (flashIntensity > 0.14) {
         ctx.globalAlpha = Math.min(0.88, flashIntensity * 0.85);
         ctx.globalCompositeOperation = 'lighter';
-        ctx.drawImage(frame.image, frame.sx, frame.sy, frame.sw, frame.sh, -dw / 2, -dh + pivotOffsetY, dw, dh);
+        ctx.drawImage(frame.image, frame.sx, frame.sy, frame.sw, frame.sh, -artW / 2, -artH + pivotOffsetY, artW, artH);
       }
       ctx.restore();
 
