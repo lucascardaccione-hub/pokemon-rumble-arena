@@ -20,6 +20,7 @@ import {
   RARITIES,
 } from './data/pokemon.js';
 import { STAGES } from './data/stages.js';
+import { initDropdowns, openDropdown, closeDropdown, openDropdownRoot } from './ui/dropdown.js';
 import {
   ELEMENT_META,
   TM_CATALOG,
@@ -848,6 +849,7 @@ function buildRosterGrid() {
     const thumb = document.createElement('canvas');
     thumb.width = 128;
     thumb.height = 128;
+    card.style.setProperty('--type', getElementMeta(form.type).color);
     thumb.className = 'poke-card-thumb';
     thumb.id = `thumb-${line.lineId}`;
     bindAnimatedSpriteCanvas(thumb, form.id, false, { action: 'idle', zoom: 1.72, lazy: true });
@@ -928,7 +930,9 @@ function buildStageGrid() {
     card.type = 'button';
     card.className = 'stage-card';
     card.dataset.id = st.id;
+    card.style.setProperty('--accent', st.accent);
     card.innerHTML = `
+      ${stageThumb(st)}
       <span class="stage-badge" style="color:${st.accent}; border:1px solid ${st.accent}66">${st.badge}</span>
       <span class="stage-name">${st.name}</span>
       <span class="stage-sub">${st.subtitle}</span>
@@ -950,6 +954,18 @@ function buildStageGrid() {
 
   const lobbyStageSel = document.getElementById('selLobbyStage');
   lobbyStageSel.innerHTML = STAGES.map((st) => `<option value="${st.id}">${st.name}</option>`).join('');
+}
+
+// Plano del estadio: suelo, plataformas y lava a escala
+function stageThumb(st) {
+  const rect = (x, y, w, h, fill) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="${fill}"/>`;
+  return `<svg class="stage-thumb" viewBox="0 120 1280 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    ${rect(st.wallLeft, st.groundY, st.wallRight - st.wallLeft, 70, st.accent)}
+    ${(st.lavaZones || []).map((z) => rect(z.x, st.groundY, z.w, 70, '#ef4444')).join('')}
+    ${st.platforms.map((p) => rect(p.x, p.y, p.w, 30, '#f8fafc')).join('')}
+    ${(st.jumpPads || []).map((j) => rect(j.x, st.groundY - 24, j.w, 30, '#f472b6')).join('')}
+    ${(st.objects || []).map((o) => `<circle cx="${o.x}" cy="${o.y}" r="${o.r}" fill="#facc15"/>`).join('')}
+  </svg>`;
 }
 
 let stagePreviewRaf = null;
@@ -3861,9 +3877,11 @@ function init() {
   }
 
   initGamepadMenuNavigation();
+  initDropdowns();
 }
 
 function goBackInMenu() {
+  if (closeDropdown()) return;
   const open = Object.entries(modals).filter(([, m]) => m && !m.classList.contains('hidden')).map(([k]) => k);
   if (open.includes('audio')) modals.audio.classList.add('hidden');
   else if (open.includes('controls')) closeControlsModal();
@@ -3884,6 +3902,7 @@ function initGamepadMenuNavigation() {
   let nextMoveAt = 0;
   let prevConfirm = false;
   let prevBack = false;
+  let returnTo = null; // selector desde el que se abrió el desplegable
 
   const clearFocus = () => {
     if (focusedEl) {
@@ -3893,6 +3912,7 @@ function initGamepadMenuNavigation() {
   };
 
   const getActiveMenuRoot = () => {
+    if (openDropdownRoot()) return openDropdownRoot();
     if (!modals.audio.classList.contains('hidden')) return modals.audio;
     const openModal = Object.values(modals).find((m) => m && !m.classList.contains('hidden'));
     if (openModal) return openModal;
@@ -3918,7 +3938,32 @@ function initGamepadMenuNavigation() {
       focusedEl = el;
       focusedEl.classList.add('gp-focus');
       focusedEl.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+      lastMark = markOf(focusedEl);
     }
+  };
+
+  // Al elegir algo la ficha se vuelve a dibujar: se recuerda cuál era para no perder el lugar
+  let lastMark = null;
+  const markOf = (el) =>
+    el.id
+      ? `#${el.id}`
+      : el.tagName.toLowerCase() +
+        Object.entries(el.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}="${CSS.escape(v)}"]`).join('');
+  const restoreFocus = (root) => {
+    if (!lastMark || (focusedEl && focusedEl.isConnected)) return;
+    const again = lastMark.includes('[') || lastMark[0] === '#' ? root.querySelector(lastMark) : null;
+    if (again) {
+      clearFocus();
+      focusedEl = again;
+      again.classList.add('gp-focus');
+    }
+  };
+
+  // Stick derecho: desliza la lista o el panel donde está el foco
+  const scrollerFor = (root) => {
+    const scrolls = (el) => el.scrollHeight > el.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowY);
+    for (let el = focusedEl; el && el !== root.parentElement; el = el.parentElement) if (scrolls(el)) return el;
+    return [root, ...root.querySelectorAll('*')].find((el) => el.clientHeight > 100 && scrolls(el)) || null;
   };
 
   const moveFocus = (dir, list) => {
@@ -3972,7 +4017,7 @@ function initGamepadMenuNavigation() {
     const adjusting = e.target.matches?.('select, input[type="range"]');
     const dir = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key];
     if (dir) {
-      if (adjusting || (typing && dir !== 'down')) return;
+      if ((adjusting && !openDropdownRoot()) || (typing && dir !== 'down')) return;
       e.preventDefault();
       if (typing) e.target.blur();
       keyboardNav = true;
@@ -4007,6 +4052,16 @@ function initGamepadMenuNavigation() {
 
     const axX = gp.axes[0] || 0;
     const axY = gp.axes[1] || 0;
+    // Al cerrarse el desplegable el foco vuelve a su selector
+    if (returnTo && !openDropdownRoot()) {
+      clearFocus();
+      if (returnTo.isConnected) setFocused(returnTo);
+      returnTo = null;
+    }
+    restoreFocus(root);
+    const scrollY = gp.axes[3] || 0;
+    if (Math.abs(scrollY) > 0.25) scrollerFor(root)?.scrollBy(0, scrollY * 22);
+
     const up = Boolean(gp.buttons[12]?.pressed) || axY < -0.68;
     const down = Boolean(gp.buttons[13]?.pressed) || axY > 0.68;
     const left = Boolean(gp.buttons[14]?.pressed) || axX < -0.68;
@@ -4024,7 +4079,14 @@ function initGamepadMenuNavigation() {
 
     if (dir) {
       if (dir !== lastDir || now >= nextMoveAt) {
-        moveFocus(dir, list);
+        // En un control deslizante, izquierda y derecha cambian el valor
+        if (focusedEl?.type === 'range' && (dir === 'left' || dir === 'right')) {
+          focusedEl[dir === 'right' ? 'stepUp' : 'stepDown'](5);
+          focusedEl.dispatchEvent(new Event('input', { bubbles: true }));
+          focusedEl.dispatchEvent(new Event('change', { bubbles: true }));
+        } else {
+          moveFocus(dir, list);
+        }
         nextMoveAt = now + (dir !== lastDir ? 260 : 145);
         lastDir = dir;
       }
@@ -4037,8 +4099,13 @@ function initGamepadMenuNavigation() {
         setFocused(list[0]);
       } else if (focusedEl) {
         if (focusedEl.tagName === 'SELECT') {
-          focusedEl.selectedIndex = (focusedEl.selectedIndex + 1) % focusedEl.options.length;
-          focusedEl.dispatchEvent(new Event('change', { bubbles: true }));
+          const select = focusedEl;
+          if (openDropdown(select)) {
+            clearFocus();
+            setFocused(openDropdownRoot().querySelector('.selected:not(:disabled)') || openDropdownRoot().querySelector('button:not(:disabled)'));
+            lastMark = markOf(select);
+            returnTo = select;
+          }
         } else {
           focusedEl.click();
         }

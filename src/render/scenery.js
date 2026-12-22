@@ -35,6 +35,22 @@ const LOOKS = {
     floor: 'flagstone', wall: 'flagstone', platform: 'flagstone', pit: 0xbfe6ff,
     fog: [0xcfe6f2, 0.009], sun: [0xfff2d6, 3.2, [9, 15, 9]], hemi: [0xd6ecff, 0x6f8f62, 1.05], env: 0.7,
   },
+  seafoam: {
+    floor: 'flagstone', wall: 'flagstone', platform: 'flagstone', pit: 0x0b3a63, tint: 0xc4ecff,
+    fog: [0xbfe4f5, 0.01], sun: [0xf2fbff, 2.8, [8, 15, 9]], hemi: [0xdff5ff, 0x3c6a8a, 1.05], env: 0.8,
+  },
+  moonlight: {
+    floor: 'cliff', wall: 'cliff', platform: 'cliff', pit: 0x3b1d5e, tint: 0xa9a6d8,
+    fog: [0x141236, 0.011], sun: [0xcfd8ff, 2.3, [-8, 15, 9]], hemi: [0x8f93e0, 0x2a1c48, 1.1], env: 0.7,
+  },
+  safari: {
+    floor: 'sand', wall: 'cliff', platform: 'flagstone', pit: 0x17300f, tint: 0x9bbf6a,
+    fog: [0xbfd9a8, 0.012], sun: [0xfff3c8, 3.0, [-9, 14, 10]], hemi: [0xe4f7c8, 0x3f6030, 1.0], env: 0.6,
+  },
+  beach: {
+    floor: 'concrete', wall: 'cliff', platform: 'bark', pit: 0x0e5a70, tint: 0xfff0c4,
+    fog: [0xd98a6a, 0.008], sun: [0xffd9b0, 2.7, [-12, 9, 8]], hemi: [0xffe0d0, 0x5a5a7a, 1.0], env: 0.6,
+  },
   distortion: {
     floor: 'obsidian', wall: 'obsidian', platform: 'obsidian', pit: 0xc026d3,
     fog: [0x1a0a38, 0.012], sun: [0xcdb4ff, 1.9, [-6, 15, 10]], hemi: [0x8f6bff, 0x2b0d52, 1.1], env: 1.0,
@@ -72,6 +88,10 @@ const BAKES = {
   rockcanyon: ['sand', 'cliff', 'bark'],
   skypillar: ['flagstone', 'cliff', 'bark'],
   distortion: ['obsidian', 'lava'],
+  seafoam: ['flagstone'],
+  moonlight: ['cliff'],
+  safari: ['sand', 'cliff', 'flagstone', 'bark'],
+  beach: ['sand', 'concrete', 'cliff', 'bark'],
 };
 
 export class Scenery {
@@ -142,6 +162,10 @@ export class Scenery {
       rockcanyon: () => this.buildCanyon(),
       skypillar: () => this.buildSkyPillar(),
       distortion: () => this.buildDistortion(),
+      seafoam: () => this.buildSeafoam(),
+      moonlight: () => this.buildMoonlight(),
+      safari: () => this.buildSafari(),
+      beach: () => this.buildBeach(),
     }[stage.id] || (() => this.buildIndigo()))();
     this.buildWalls();
     this.buildPlatforms();
@@ -197,7 +221,8 @@ export class Scenery {
     const { stage, look } = this;
     const half = stage.lavaZones ? 8.55 : 15.5;
     const back = stage.id === 'volcano' ? 6 : stage.id === 'skypillar' || stage.id === 'distortion' ? 6.6 : 11;
-    const mat = this.mat(look.floor);
+    const tint = look.tint ? { color: look.tint } : undefined;
+    const mat = this.mat(look.floor, tint);
     const slab = (z0, z1, painted = true) => {
       const g = new THREE.PlaneGeometry(half * 2, z1 - z0, 1, 1);
       g.rotateX(-Math.PI / 2);
@@ -230,7 +255,7 @@ export class Scenery {
       const cx = x0 + (i + 0.5) * w;
       const g = new THREE.BoxGeometry(w, 0.7, LANE * 2);
       worldUV(g, cx, 0, 0, FLOOR_UV);
-      const m = this.mat(look.floor);
+      const m = this.mat(look.floor, tint);
       m.userData.baseEmissive = m.emissive.clone();
       const mesh = this.mesh(g, m, cx, -0.35, 0, { cast: true });
       this.decal(w, LANE * 2, cx, 0, mesh, 0.36);
@@ -281,6 +306,10 @@ export class Scenery {
       rockcanyon: ['#fff3e0', '#fff3e0', '#a8522a', 0.62],
       skypillar: ['#fffdf2', '#d9b64a', '#3f8f6a', 0.62],
       distortion: ['#e879f9', '#7dd3fc', '#6d28d9', 0.8],
+      seafoam: ['#ffffff', '#38bdf8', '#0e7490', 0.7],
+      moonlight: ['#f5d0fe', '#f9a8d4', '#5b4a9a', 0.55],
+      safari: ['#fefce8', '#facc15', '#3f6212', 0.55],
+      beach: ['#fff7ed', '#fb923c', '#be123c', 0.5],
     }[stageId] || ['#ffffff', '#ffd23f', '#e23b4e', 0.9];
     return cachedCanvas(`court_${stageId}`, 2048, 1024, (ctx, w, h) => {
       const [line, accent, fill, alpha] = style;
@@ -362,7 +391,7 @@ export class Scenery {
 
   buildPlatforms() {
     const { stage, look, host } = this;
-    const rocky = ['volcano', 'rockcanyon', 'skypillar', 'distortion'].includes(stage.id);
+    const rocky = ['volcano', 'rockcanyon', 'skypillar', 'distortion', 'seafoam', 'moonlight', 'beach'].includes(stage.id);
     stage.platforms.forEach((p, idx) => {
       const w = p.w * S;
       const g = new THREE.Group();
@@ -381,7 +410,7 @@ export class Scenery {
         }
         geo.computeVertexNormals();
         worldUV(geo, idx * 3, 0, 0, 3.2);
-        const m = this.mesh(geo, this.mat(look.platform, stage.id === 'rockcanyon' ? { color: 0xe0a070 } : {}), 0, -0.305, 0, { cast: true, parent: g });
+        const m = this.mesh(geo, this.mat(look.platform, stage.id === 'rockcanyon' ? { color: 0xe0a070 } : look.tint ? { color: look.tint } : {}), 0, -0.305, 0, { cast: true, parent: g });
         m.userData.solid = true;
         const edge = new THREE.Color(stage.accent).multiplyScalar(stage.id === 'distortion' ? 1.2 : 0.75);
         this.mesh(new THREE.BoxGeometry(w * 0.985, 0.045, 0.04), new THREE.MeshBasicMaterial({ color: edge }), 0, 0.14, 1.11, { receive: false, parent: g });
@@ -1182,6 +1211,140 @@ export class Scenery {
       pollen.boost[0] = this.wind * 16;
       if (this.windUniform) this.windUniform.value = this.wind;
     });
+  }
+
+  // -------------------------------------------------------------- Estadios al aire libre
+
+  // Superficie de agua que ondula detrás de la cancha
+  sea(color, y = -0.5, z0 = -60, z1 = -8) {
+    const g = new THREE.PlaneGeometry(150, z1 - z0, 80, 40);
+    g.rotateX(-Math.PI / 2);
+    const m = this.mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.16, metalness: 0.35, flatShading: true }), 0, y, (z0 + z1) / 2, { receive: false });
+    const pos = g.attributes.position;
+    let skip = 0;
+    this.onTick((t) => {
+      // La mitad de las veces alcanza para que las olas se vean fluidas
+      if (skip++ % 2) return;
+      for (let i = 0; i < pos.count; i++) pos.setY(i, Math.sin(pos.getX(i) * 0.5 + t * 1.4) * 0.12 + Math.cos(pos.getZ(i) * 0.7 + t * 1.1) * 0.14);
+      pos.needsUpdate = true;
+    });
+    return m;
+  }
+
+  // Cristales o témpanos facetados
+  crystals(list, color, glow = 0.35) {
+    const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: glow, roughness: 0.12, metalness: 0.1, flatShading: true });
+    list.forEach(([x, y, z, r, h], i) => {
+      const m = this.mesh(new THREE.ConeGeometry(r, h, 5 + (i % 3)), mat, x, y + h / 2, z, { cast: true });
+      m.rotation.set((hash(i, 11) - 0.5) * 0.3, hash(i, 12) * 6, (hash(i, 13) - 0.5) * 0.35);
+    });
+  }
+
+  buildSeafoam() {
+    this.sea(0x2f86b8);
+    this.crystals([
+      [-14, -0.5, -10, 2.6, 7], [-9.5, -0.5, -13, 1.8, 4.5], [-18, -0.5, -18, 4, 10], [12, -0.5, -11, 2.2, 6],
+      [17, -0.5, -17, 3.8, 9], [6, -0.5, -22, 2.4, 5], [-4, -0.5, -28, 3, 6.5], [-13.8, 0, -3.8, 0.8, 2.4],
+      [14.2, 0, -3.6, 0.9, 2.8], [12.8, 0, -4.4, 0.55, 1.5], [-12.2, 0, -4.6, 0.5, 1.4],
+    ], 0xaee6ff, 0.22);
+    // Faro
+    const stone = this.mat('flagstone', { color: 0xf5fbff });
+    this.mesh(new THREE.CylinderGeometry(0.9, 1.4, 9, 16), stone, 9, 4, -16, { cast: true });
+    this.mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.5, 16), this.mat('flagstone', { color: 0xc0392b }), 9, 8.7, -16);
+    const lamp = this.glow(9, 9.4, -15, 5, 0xfff2b0, 0.9);
+    this.onTick((t) => (lamp.material.opacity = 0.45 + Math.abs(Math.sin(t * 1.4)) * 0.5));
+    this.spectators([-11, -8, -5, 5, 8, 11].map((x) => [x, 0.66, -4.9]));
+    // Columna de agua que marca el géiser
+    const jet = this.stage.updraft;
+    this.drift({ count: 90, color: 0x9be8ff, size: 0.16, box: [X(jet.x), X(jet.x + jet.w), 0.05, 7, -0.6, 0.6], vel: [0, 5], sway: 0.2, opacity: 0.8 });
+    this.clouds([[-24, 13, -48, 20, 6], [6, 17, -52, 24, 7], [28, 12, -44, 16, 5]], { speed: 0.5, opacity: 0.8, lit: true });
+    const snow = this.drift({ count: 220, color: 0xffffff, size: 0.1, box: [-17, 17, 0, 11, -9, 5], vel: [0.4, -1.1], sway: 0.7, opacity: 0.85 });
+    this.onTick((t, dt, match) => (snow.boost[0] = match.hazardState?.windActive ? match.hazardState.windDir * 14 : 0));
+  }
+
+  buildMoonlight() {
+    this.terrain({
+      z0: -62, z1: -8, uv: 8, mat: this.mat('cliff', { color: 0x8884b8 }),
+      height: (x, z) => {
+        const n = fbm((x + 60) / 120, (z + 70) / 120, 11, 4, 41);
+        return -0.2 + smooth(-9, -20, z) * (smooth(0.52, 0.72, n) * 11 - smooth(0.42, 0.3, n) * 2);
+      },
+    });
+    this.crystals([
+      [-13.4, 0, -4.4, 0.55, 2.6], [-12.4, 0, -4.9, 0.4, 1.7], [-14.3, 0, -3.6, 0.35, 1.2], [13.2, 0, -4.6, 0.6, 3],
+      [14.2, 0, -3.8, 0.4, 1.6], [-6.5, 0, -6, 0.3, 1.1], [7.2, 0, -6.2, 0.34, 1.3],
+    ], 0xf9a8d4, 0.9);
+    this.ledge(12.4, -7.4, 'cliff', { color: 0x9a96cc });
+    this.glow(-14, 19, -55, 26, 0xf4f1ff, 1);
+    this.glow(-14, 19, -54, 12, 0xffffff, 1);
+    this.drift({ count: 110, color: 0xffd9f2, size: 0.1, box: [-16, 16, 0.1, 10, -9, 4], vel: [0.12, 0.22], sway: 0.4, opacity: 0.75 });
+  }
+
+  buildSafari() {
+    // Hongos saltarines donde están los trampolines
+    for (const pad of this.stage.jumpPads) {
+      const x = X(pad.x + pad.w / 2);
+      this.mesh(new THREE.CylinderGeometry(0.3, 0.45, 0.45, 12), new THREE.MeshStandardMaterial({ color: 0xf5ead0, roughness: 0.8 }), x, 0.22, -0.2, { cast: true });
+      const cap = this.mesh(new THREE.SphereGeometry(pad.w * S * 0.55, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, roughness: 0.4 }), x, 0.4, -0.2, { cast: true });
+      cap.scale.y = 0.5;
+      this.onTick((t) => (cap.scale.y = 0.5 + Math.sin(t * 4 + x) * 0.04));
+      this.glow(x, 0.8, 0, 1.8, 0xf9a8d4, 0.45);
+    }
+    this.terrain({
+      z0: -62, z1: -8, uv: 9, mat: this.mat('sand', { color: 0x76a352 }),
+      height: (x, z) => -0.15 + smooth(-10, -30, z) * fbm((x + 60) / 120, (z + 70) / 120, 9, 4, 7) * 9,
+    });
+    const bark = this.mat('bark');
+    const leaf = [0x3f7d2c, 0x55983a, 0x2f6a2a].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true }));
+    const ball = new THREE.IcosahedronGeometry(1, 1);
+    const trees = [[-14.5, -6.5], [-10.5, -11], [-6, -14], [6.5, -13], [11, -10.5], [14.8, -6], [-18, -15], [18, -16], [0.5, -20], [-12, -22], [12, -23]];
+    trees.forEach(([x, z], i) => {
+      const h = 4.2 + hash(i, 1, 8) * 2.4;
+      this.mesh(new THREE.CylinderGeometry(0.28, 0.5, h, 9), bark, x, h / 2, z, { cast: true });
+      for (let k = 0; k < 4; k++) {
+        const m = this.mesh(ball, leaf[(i + k) % 3], x + (hash(i, k, 2) - 0.5) * 2.4, h + (hash(i, k, 3) - 0.3) * 1.8, z + (hash(i, k, 4) - 0.5) * 1.6, { cast: true });
+        m.scale.setScalar(1.3 + hash(i, k, 5) * 0.8);
+      }
+    });
+    const grass = new THREE.MeshStandardMaterial({ color: 0x6fae3f, roughness: 0.95 });
+    const blades = [];
+    for (let i = 0; i < (this.host.low ? 320 : 1100); i++) {
+      const front = hash(i, 1, 9) > 0.6;
+      blades.push([(hash(i, 2, 9) - 0.5) * 30, front ? 2.4 + hash(i, 3, 9) * 3.4 : -2.4 - hash(i, 3, 9) * 4.6, 0.2 + hash(i, 5, 9) * 0.45]);
+    }
+    this.tufts(blades, grass);
+    this.spectators([-12, -9, -7.6, -3, 3, 7.6, 9, 12].map((x) => [x, 0.62, -5]));
+    this.clouds([[-22, 16, -50, 18, 6], [14, 18, -52, 22, 7]], { speed: 0.4, opacity: 0.8, lit: true });
+    this.glow(18, 20, -54, 30, 0xfff4b8, 0.8);
+    this.drift({ count: 70, color: 0xfdff9a, size: 0.12, box: [-15, 15, 0.3, 6, -7, 4], vel: [0.25, 0.08], sway: 0.9, opacity: 0.85 });
+  }
+
+  buildBeach() {
+    this.sea(0x1b7f9c, -0.3, -62, -9);
+    this.ledge(12.4, -7.2, 'concrete', { color: 0xf0d8a4 });
+    const bark = this.mat('bark', { color: 0xd9a878 });
+    const frond = new THREE.MeshStandardMaterial({ color: 0x2f7a46, roughness: 0.85, side: THREE.DoubleSide, flatShading: true });
+    [[-13.6, -4.6, 5.6, 0.2], [-11.4, -6, 4.2, 0.12], [13.2, -4.8, 6.2, -0.22], [11.2, -6.4, 4, -0.1]].forEach(([x, z, h, lean]) => {
+      const trunk = this.mesh(new THREE.CylinderGeometry(0.16, 0.34, h, 8), bark, x, h / 2, z, { cast: true });
+      trunk.rotation.z = lean;
+      const top = new THREE.Group();
+      top.position.set(x - Math.sin(lean) * h * 0.5, h, z);
+      for (let k = 0; k < 7; k++) {
+        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.8, 4), frond);
+        leaf.scale.z = 0.18;
+        leaf.position.set(Math.cos(k * 0.9) * 1.15, -0.15, Math.sin(k * 0.9) * 1.15);
+        leaf.rotation.set(Math.sin(k * 0.9) * 1.9, 0, -Math.cos(k * 0.9) * 1.9);
+        leaf.castShadow = true;
+        top.add(leaf);
+      }
+      this.add(top);
+      this.onTick((t) => (top.rotation.z = Math.sin(t * 0.9 + x) * 0.05));
+    });
+    this.boulders([[-15, 0.2, 3.6, 1.2, 0.6], [15, 0.2, 3.4, 1.4, 0.55], [-8.4, 0.05, -5.6, 0.5, 0.6]], 'cliff', { color: 0xc99a74 });
+    this.glow(6, 7, -58, 40, 0xffb35c, 0.95);
+    this.glow(6, 7, -57, 14, 0xfff0c0, 1);
+    this.clouds([[-26, 14, -50, 22, 5], [4, 19, -54, 26, 6], [24, 11, -48, 18, 4]], { color: 0xffc4a0, speed: 0.3, opacity: 0.85, lit: true });
+    this.drift({ count: 50, color: 0xffd9a0, size: 0.09, box: [-16, 16, 0.2, 7, -8, 4], vel: [0.6, 0.06], opacity: 0.6 });
   }
 
   // -------------------------------------------------------------- Distorsión

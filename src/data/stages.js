@@ -172,6 +172,101 @@ export const STAGES = [
   },
 ];
 
+const BASE = { gravityMult: 1.0, wallLeft: 56, wallRight: 1224, groundY: 615, spawn1: { x: 435, y: 550 }, spawn2: { x: 845, y: 550 } };
+
+STAGES.push(
+  {
+    ...BASE,
+    id: 'seafoam',
+    name: 'Estadio Islas Espuma',
+    subtitle: 'Témpanos • Ventiscas del mar',
+    badge: '❄️ AGUA / HIELO',
+    stadiumType: 'water',
+    immuneTypes: ['water', 'ice'],
+    immuneLabel: 'Inmunes: Agua / Hielo',
+    accent: '#67e8f9',
+    hazardType: 'wind',
+    updraft: { x: 150, w: 100, force: 1300 },
+    hazardDesc: 'Ventiscas que arrastran y un géiser de agua a la izquierda. Toca la campana del faro para barrer al rival. Agua y Hielo son inmunes a las ventiscas.',
+    objectHint: '🔔 ¡TOCA LA CAMPANA DEL FARO!',
+    objects: [{ kind: 'bell', x: 640, y: 225, r: 36 }],
+    platforms: [
+      { x: 170, y: 440, w: 220, h: 18, passthrough: true, moveAmpY: 34, moveSpeed: 1.1, phase: 0 },
+      { x: 890, y: 440, w: 220, h: 18, passthrough: true, moveAmpY: 34, moveSpeed: 1.1, phase: Math.PI },
+      { x: 500, y: 350, w: 280, h: 18, passthrough: true, moveAmpX: 190, moveSpeed: 0.55, phase: 0 },
+    ],
+  },
+  {
+    ...BASE,
+    id: 'moonlight',
+    name: 'Estadio Monte Luna',
+    subtitle: 'Cráter Lunar • Baja gravedad y meteoritos',
+    badge: '🌙 HADA / ROCA',
+    stadiumType: 'fairy',
+    immuneTypes: ['fairy', 'rock', 'ground'],
+    immuneLabel: 'Inmunes: Hada / Roca / Tierra',
+    accent: '#f9a8d4',
+    gravityMult: 0.72,
+    hazardType: 'rockfall',
+    hazardDesc: 'Poca gravedad: se salta altísimo. Caen meteoritos y las rocas colgantes se pueden soltar. Hada, Roca y Tierra son inmunes a los peligros.',
+    objectHint: '☄️ ¡SUELTA LOS METEORITOS!',
+    objects: [
+      { kind: 'hangrock', x: 370, y: 220, r: 40 },
+      { kind: 'hangrock', x: 910, y: 220, r: 40 },
+    ],
+    platforms: [
+      { x: 130, y: 430, w: 190, h: 18, passthrough: true },
+      { x: 960, y: 430, w: 190, h: 18, passthrough: true },
+      { x: 390, y: 320, w: 190, h: 18, passthrough: true },
+      { x: 700, y: 320, w: 190, h: 18, passthrough: true },
+      { x: 550, y: 190, w: 180, h: 18, passthrough: true },
+    ],
+  },
+  {
+    ...BASE,
+    id: 'safari',
+    name: 'Estadio Bosque Safari',
+    subtitle: 'Claro del bosque • Hongos saltarines',
+    badge: '🌳 BICHO / PLANTA',
+    stadiumType: 'grass',
+    immuneTypes: [],
+    immuneLabel: 'Sin peligros externos',
+    accent: '#a3e635',
+    jumpPads: [
+      { x: 300, w: 90, force: 860 },
+      { x: 890, w: 90, force: 860 },
+    ],
+    hazardDesc: 'Los hongos te lanzan hacia las copas. Patea la Pokébola del guardabosques contra el rival.',
+    objectHint: '🔴 ¡PATEA LA POKÉBOLA!',
+    objects: [{ kind: 'ball', x: 640, y: 577, r: 38 }],
+    platforms: [
+      { x: 70, y: 400, w: 210, h: 18, passthrough: true },
+      { x: 1000, y: 400, w: 210, h: 18, passthrough: true },
+      { x: 320, y: 290, w: 220, h: 18, passthrough: true },
+      { x: 740, y: 290, w: 220, h: 18, passthrough: true },
+      { x: 540, y: 455, w: 200, h: 18, passthrough: true },
+    ],
+  },
+  {
+    ...BASE,
+    id: 'beach',
+    name: 'Estadio Playa Carmín',
+    subtitle: 'Muelle al atardecer • Duelo limpio',
+    badge: '🌅 DUELO LIMPIO',
+    stadiumType: 'normal',
+    immuneTypes: [],
+    immuneLabel: 'Sin peligros externos',
+    accent: '#fb923c',
+    hazardDesc: 'Arena, mar y dos plataformas: nada que te salve, gana quien pelea mejor.',
+    objectHint: '🌊 ¡DUELO LIMPIO!',
+    objects: [],
+    platforms: [
+      { x: 250, y: 440, w: 240, h: 18, passthrough: true },
+      { x: 790, y: 440, w: 240, h: 18, passthrough: true },
+    ],
+  }
+);
+
 export const ITEM_TYPES = [
   {
     id: 'sitrus',

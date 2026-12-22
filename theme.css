@@ -1,0 +1,399 @@
+/* Acabado de la interfaz. Se carga al final: fondos con profundidad, paneles con relieve,
+   tarjetas con color propio, controles cómodos y desplazamiento en todos los menús. */
+:root {
+  --glass: linear-gradient(168deg, rgba(36, 52, 96, 0.92), rgba(12, 19, 40, 0.96));
+  --edge: rgba(148, 178, 255, 0.2);
+  --lift: 0 18px 40px -22px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --glow: 0 0 0 3px rgba(255, 210, 63, 0.35), 0 0 26px -4px rgba(255, 210, 63, 0.75);
+}
+
+body {
+  background:
+    radial-gradient(1100px 620px at 12% -8%, rgba(69, 184, 255, 0.28), transparent 62%),
+    radial-gradient(900px 560px at 92% 4%, rgba(255, 90, 110, 0.2), transparent 60%),
+    radial-gradient(900px 600px at 60% 112%, rgba(255, 210, 63, 0.16), transparent 62%),
+    repeating-linear-gradient(-32deg, rgba(255, 255, 255, 0.022) 0 2px, transparent 2px 26px),
+    #070b18;
+}
+
+/* ---------------------------------------------------------------- Desplazamiento */
+/* "safe" evita que un menú más alto que la pantalla quede cortado arriba */
+.screen.active {
+  align-items: safe center;
+  justify-content: safe center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#screenBattle.screen.active {
+  overflow: hidden;
+}
+.modal-backdrop {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.modal-card {
+  max-height: 92dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: auto;
+}
+.fighter-preview-card,
+.roster-grid,
+.shop-items-grid,
+.dd-panel {
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: linear-gradient(#4a63a8, #2c3b68);
+  border: 2px solid transparent;
+  border-radius: 99px;
+  background-clip: padding-box;
+}
+.topbar-actions {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* ---------------------------------------------------------------- Barra superior */
+.topbar {
+  gap: 12px;
+  background: linear-gradient(180deg, #111a36, #0a1022);
+  border-bottom: 0;
+  box-shadow: 0 2px 0 #ffd23f, 0 10px 26px -12px rgba(0, 0, 0, 0.9);
+}
+.topbar .pill-btn {
+  border-radius: 8px;
+  transition: background-color 0.15s, color 0.15s, transform 0.15s;
+}
+.topbar .pill-btn:hover {
+  transform: translateY(-1px);
+}
+
+/* ---------------------------------------------------------------- Portada */
+.title-menu .hero-title {
+  filter: drop-shadow(0 8px 0 rgba(0, 0, 0, 0.45));
+}
+.mode-card,
+.mode-card.featured,
+.mode-card.raid-card,
+.mode-card.online-card {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 26%, #131c33) 0%, #131c33 62%);
+  box-shadow: inset 6px 0 0 var(--accent);
+}
+.mode-card.featured {
+  background: linear-gradient(100deg, rgba(255, 210, 63, 0.34), #24325a 70%);
+}
+.mode-card[data-mode='cup'] { --accent: #c084fc; }
+.mode-card[data-mode='online'] { --accent: #34d399; }
+.mode-card[data-mode='pvp'] { --accent: #fb923c; }
+.mode-card[data-mode='spectate'] { --accent: #f472b6; }
+.mode-card:hover,
+.mode-card.gp-focus {
+  background: var(--accent);
+}
+
+/* ---------------------------------------------------------------- Encabezados y paneles */
+.select-header,
+.center-selector,
+.fighter-preview-card,
+.cup-match {
+  background: var(--glass);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  box-shadow: var(--lift);
+}
+.fighter-preview-card.p1-card { border-top: 4px solid var(--p1); }
+.fighter-preview-card.p2-card { border-top: 4px solid var(--p2); }
+.fighter-preview-card.p1-card.active-slot { box-shadow: var(--lift), 0 0 28px -8px var(--p1); }
+.fighter-preview-card.p2-card.active-slot { box-shadow: var(--lift), 0 0 28px -8px var(--p2); }
+.select-header h2 {
+  font-size: 1.55rem;
+  letter-spacing: 0.03em;
+  background: linear-gradient(180deg, #fff 35%, #9fc4ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.preview-art-wrap {
+  position: relative;
+  border-color: var(--edge);
+  background:
+    radial-gradient(ellipse 62% 14% at 50% 82%, rgba(69, 184, 255, 0.55), transparent 70%),
+    repeating-conic-gradient(from 0deg at 50% 82%, rgba(255, 255, 255, 0.05) 0 6deg, transparent 6deg 18deg),
+    radial-gradient(circle at 50% 70%, #1d3a70, #0a1022 75%);
+}
+.preview-art-wrap.p2-art {
+  background:
+    radial-gradient(ellipse 62% 14% at 50% 82%, rgba(255, 90, 110, 0.55), transparent 70%),
+    repeating-conic-gradient(from 0deg at 50% 82%, rgba(255, 255, 255, 0.05) 0 6deg, transparent 6deg 18deg),
+    radial-gradient(circle at 50% 70%, #5a2342, #0a1022 75%);
+}
+.preview-info h3 {
+  font-family: var(--display);
+  font-size: 1.5rem;
+}
+.evo-box,
+.tactical-type-box,
+.tactical-stats-box,
+.tactical-ability-card,
+.builder-box {
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.builder-box {
+  background: linear-gradient(160deg, rgba(255, 210, 63, 0.14), rgba(12, 19, 40, 0.7) 55%);
+  border: 1px solid rgba(255, 210, 63, 0.45);
+}
+
+/* ---------------------------------------------------------------- Controles */
+select,
+.roster-tools input[type='search'],
+.opt-item select,
+.builder-row select,
+input[type='text'] {
+  background-color: #0b1229;
+  color: #fff;
+  border: 1px solid #34477a;
+  border-radius: 9px;
+  min-height: 32px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+select {
+  appearance: none;
+  cursor: pointer;
+  padding: 5px 30px 5px 11px;
+  background-image: linear-gradient(45deg, transparent 50%, #ffd23f 50%), linear-gradient(135deg, #ffd23f 50%, transparent 50%);
+  background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+select:hover,
+input[type='text']:hover,
+.roster-tools input[type='search']:hover {
+  border-color: #7ea0ee;
+}
+select.dd-open {
+  border-color: #ffd23f;
+  box-shadow: var(--glow);
+}
+.gp-focus {
+  outline: 3px solid #ffd23f !important;
+  outline-offset: 1px;
+  box-shadow: var(--glow) !important;
+}
+.dd-panel {
+  position: fixed;
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  overflow-y: auto;
+  background: #101939;
+  border: 1px solid #4a63a8;
+  border-radius: 12px;
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.95);
+  transform-origin: top;
+  animation: ddOpen 0.14s ease-out;
+}
+@keyframes ddOpen {
+  from {
+    opacity: 0;
+    transform: scaleY(0.85);
+  }
+}
+.dd-item {
+  flex: none;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #e6edff;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.dd-item:hover:not(:disabled) {
+  background: #263565;
+}
+.dd-item.selected {
+  background: linear-gradient(90deg, rgba(255, 210, 63, 0.3), rgba(255, 210, 63, 0.06));
+  box-shadow: inset 3px 0 0 #ffd23f;
+}
+.dd-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.slot-tab,
+.ghost-btn,
+.secondary-btn,
+.primary-btn,
+.mega-toggle-btn,
+.shop-buy-btn {
+  border-radius: 9px;
+  transition: transform 0.13s, filter 0.13s, background-color 0.13s;
+}
+.slot-tab:hover,
+.ghost-btn:hover,
+.secondary-btn:hover,
+.primary-btn:hover,
+.mega-toggle-btn:hover,
+.shop-buy-btn:not(:disabled):hover {
+  transform: translateY(-2px);
+  filter: brightness(1.15);
+}
+.primary-btn,
+.start-fight-btn {
+  background: linear-gradient(180deg, #ffe27a, #ffc31f);
+  color: #141006;
+  box-shadow: 0 6px 0 #9a6a00;
+}
+.primary-btn:active,
+.start-fight-btn:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #9a6a00;
+}
+.start-fight-btn {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.start-fight-btn:hover {
+  background: linear-gradient(180deg, #fff, #ffe27a);
+}
+.launch-bar {
+  padding-bottom: 8px;
+}
+
+/* ---------------------------------------------------------------- Grilla de Pokémon */
+.poke-card {
+  position: relative;
+  border: 2px solid transparent;
+  border-bottom: 3px solid var(--rarity, transparent);
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at 50% 36%, color-mix(in srgb, var(--type, #6b7ebf) 46%, transparent), transparent 66%),
+    linear-gradient(170deg, #223058, #121a35);
+  transition: transform 0.13s ease-out, border-color 0.13s, box-shadow 0.13s;
+}
+.poke-card:hover,
+.poke-card.gp-focus {
+  transform: translateY(-3px);
+  border-color: #fff;
+  box-shadow: 0 10px 22px -10px var(--type, #6b7ebf);
+}
+.poke-card.locked {
+  background: linear-gradient(170deg, #121a30, #0b1022);
+}
+.poke-card.sel-p1 {
+  border-color: var(--p1);
+  background: radial-gradient(circle at 50% 36%, rgba(69, 184, 255, 0.6), transparent 72%), #14325c;
+}
+.poke-card.sel-p2 {
+  border-color: var(--p2);
+  background: radial-gradient(circle at 50% 36%, rgba(255, 90, 110, 0.6), transparent 72%), #4c1f36;
+}
+
+/* ---------------------------------------------------------------- Estadios */
+.stage-screen-layout {
+  height: auto;
+  min-height: calc(100dvh - 56px);
+  padding-bottom: 10px;
+}
+.stage-preview-hero {
+  flex: 1 1 0;
+  min-height: clamp(170px, 34dvh, 430px);
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  box-shadow: var(--lift);
+}
+.stage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+.stage-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 8px 10px 10px;
+  text-align: left;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--accent) 30%, #141d3a), #101733 70%);
+  box-shadow: var(--lift);
+  transition: transform 0.14s ease-out, border-color 0.14s;
+}
+.stage-card:hover,
+.stage-card.gp-focus {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+}
+.stage-card.selected {
+  border-color: #ffd23f;
+  box-shadow: var(--glow);
+}
+.stage-thumb {
+  width: 100%;
+  height: 62px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #070b18, color-mix(in srgb, var(--accent) 42%, #0b1229));
+}
+
+/* ---------------------------------------------------------------- Ventanas */
+.modal-backdrop {
+  background: radial-gradient(circle at 50% 30%, rgba(30, 48, 100, 0.82), rgba(4, 7, 16, 0.94));
+}
+.modal-card {
+  background:
+    radial-gradient(600px 220px at 50% -60px, rgba(255, 210, 63, 0.18), transparent),
+    var(--glass);
+  border: 1px solid var(--edge);
+  border-top: 4px solid #ffd23f;
+  border-radius: 18px;
+  box-shadow: 0 40px 90px -30px #000, inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.modal-card h2 {
+  font-family: var(--display);
+  font-size: 1.7rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.shop-card,
+.online-panel,
+.lobby-team-col,
+.lobby-picker-bar,
+.spectate-list button {
+  border-radius: 12px;
+  background: linear-gradient(165deg, #202d57, #131b38);
+  border: 1px solid var(--edge);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: transform 0.13s, border-color 0.13s;
+}
+.shop-card:hover,
+.spectate-list button:hover {
+  transform: translateY(-2px);
+  border-color: #7ea0ee;
+}
+.lobby-team-col.blue { border-top: 3px solid var(--p1); }
+.lobby-team-col.red { border-top: 3px solid var(--p2); }
+input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  accent-color: #ffd23f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dd-panel {
+    animation: none;
+  }
+}

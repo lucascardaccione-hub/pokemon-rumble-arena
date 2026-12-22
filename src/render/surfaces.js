@@ -447,6 +447,10 @@ const SKIES = {
   powerplant: { top: [6, 11, 22], mid: [18, 32, 54], low: [54, 80, 104], cloud: [16, 26, 44], amount: 0.9 },
   rockcanyon: { top: [52, 98, 164], mid: [136, 166, 196], low: [255, 206, 146], cloud: [255, 226, 192], amount: 0.42 },
   skypillar: { top: [40, 110, 190], mid: [122, 184, 226], low: [255, 238, 206], cloud: [255, 255, 255], amount: 0.6 },
+  seafoam: { top: [28, 80, 140], mid: [110, 180, 220], low: [224, 246, 255], cloud: [255, 255, 255], amount: 0.7 },
+  moonlight: { top: [3, 4, 18], mid: [22, 22, 62], low: [92, 70, 130], cloud: [130, 110, 190], amount: 0.35, stars: true },
+  safari: { top: [50, 120, 170], mid: [150, 205, 190], low: [240, 248, 200], cloud: [255, 255, 240], amount: 0.5 },
+  beach: { top: [46, 36, 96], mid: [214, 92, 96], low: [255, 190, 92], cloud: [255, 140, 110], amount: 0.55 },
   distortion: { top: [7, 4, 20], mid: [44, 14, 86], low: [104, 34, 132], cloud: [190, 60, 210], amount: 0.55, stars: true, nebula: true },
 };
 

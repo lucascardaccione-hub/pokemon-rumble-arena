@@ -178,7 +178,7 @@ export function contentPolicy(host, scriptHashes) {
   ].join('; ');
 }
 
-const PUBLIC_FILES = new Set(['index.html', 'styles.css', 'menus.css', 'favicon.ico']);
+const PUBLIC_FILES = new Set(['index.html', 'styles.css', 'menus.css', 'theme.css', 'favicon.ico']);
 const PUBLIC_DIRS = ['src/', 'assets/', 'node_modules/three/build/'];
 
 export function isPublicFile(relPath) {

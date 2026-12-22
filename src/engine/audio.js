@@ -43,6 +43,10 @@ const AMBIENCES = {
   powerplant: { noise: [['lowpass', 260, 0.8, 0.16, 0.03, 0.4]], hum: [['sawtooth', 50, 0.022], ['sine', 100, 0.05], ['sine', 201, 0.014]] },
   rockcanyon: { noise: [['bandpass', 380, 1.6, 0.17, 0.12, 0.09], ['bandpass', 1100, 4, 0.03, 0.028, 0.14]], hum: [] },
   skypillar: { noise: [['bandpass', 620, 1.3, 0.16, 0.11, 0.12], ['highpass', 3800, 0.7, 0.012, 0.01, 0.23]], hum: [] },
+  seafoam: { noise: [['lowpass', 420, 0.7, 0.2, 0.14, 0.11], ['highpass', 3000, 0.7, 0.016, 0.014, 0.19]], hum: [] },
+  moonlight: { noise: [['bandpass', 300, 2, 0.1, 0.06, 0.06]], hum: [['sine', 66, 0.04], ['sine', 99.3, 0.022]] },
+  safari: { noise: [['bandpass', 700, 1.1, 0.09, 0.05, 0.14], ['highpass', 4600, 3, 0.014, 0.013, 0.8]], hum: [] },
+  beach: { noise: [['lowpass', 520, 0.6, 0.22, 0.18, 0.09]], hum: [] },
   distortion: { noise: [['bandpass', 240, 3, 0.2, 0.12, 0.07]], hum: [['sine', 55, 0.06], ['sine', 82.9, 0.035], ['triangle', 164.4, 0.012]] },
 };
 
