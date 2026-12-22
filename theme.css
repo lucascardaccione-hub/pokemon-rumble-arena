@@ -397,3 +397,64 @@ input[type='checkbox'] {
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------- Compañeros de equipo */
+.team-mates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.team-mates.hidden {
+  display: none;
+}
+.mate {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--edge);
+  border-left: 4px solid var(--p1);
+  border-radius: 10px;
+  background: rgba(12, 19, 40, 0.85);
+}
+.mate.t1 {
+  border-left-color: var(--p2);
+}
+.mate.active {
+  border-color: #ffd23f;
+  box-shadow: var(--glow);
+}
+.mate button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mate button:hover {
+  background: #263565;
+}
+.mate small {
+  color: #9fb3e0;
+  font-weight: 600;
+}
+.mate img {
+  width: 26px;
+  height: 26px;
+  image-rendering: pixelated;
+}
+.mate select {
+  font-size: 0.72rem;
+}
+.lobby-slot-item .ghost-btn {
+  margin-left: 4px;
+}

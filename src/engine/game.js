@@ -147,6 +147,7 @@ export class RumbleGame {
     this.p2Shiny = Boolean(config.p2Shiny);
     this.p2Build = config.p2Build || null;
     this.customP2Picked = Boolean(config.customP2Picked);
+    this.mates = config.mates || null; // compañeros elegidos a mano; los huecos salen al azar
     this.spectate = Boolean(config.spectate); // Arcade jugado por la CPU, para mirar
 
     this.remoteInputs.clear();
@@ -232,7 +233,9 @@ export class RumbleGame {
     const p1Form = getPokemonById(p1Id);
     const p2Form = getPokemonById(p2Id);
 
+    const picked = (team, i) => this.mates?.[team]?.[i - 1] || null;
     const used = [p1Form.lineId, p2Form.lineId];
+    for (const m of [...(this.mates?.[0] || []), ...(this.mates?.[1] || [])]) if (m) used.push(getPokemonById(m.pokeId).lineId);
     const nextBotPokeId = () => {
       const form = pickRivalForm(p1Form.tier - 1 + Math.floor(Math.random() * 3), used);
       used.push(form.lineId);
@@ -255,8 +258,7 @@ export class RumbleGame {
       } else {
         lineup.push({
           team: 0,
-          pokeId: nextBotPokeId(),
-          isShiny: Math.random() < 0.08,
+          ...(picked(0, i) || { pokeId: nextBotPokeId(), isShiny: Math.random() < 0.08 }),
           label: `ALIADO ${i + 1}`,
           control: 'cpu',
           isLocalPlayer: false,
@@ -279,8 +281,7 @@ export class RumbleGame {
       } else {
         lineup.push({
           team: 1,
-          pokeId: nextBotPokeId(),
-          isShiny: Math.random() < 0.08,
+          ...(picked(1, i) || { pokeId: nextBotPokeId(), isShiny: Math.random() < 0.08 }),
           label: `RIVAL ${i + 1}`,
           control: 'cpu',
           isLocalPlayer: false,

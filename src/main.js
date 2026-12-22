@@ -239,6 +239,9 @@ const state = {
   p1ExactFormOverride: null, // usado si desde HackPanel FASO elige una fase específica o legendario
   p2FormOverride: initialCpuPick.form,
   p2StageOverride: null,
+  mates: [[null, null], [null, null]], // compañeros elegidos para 2v2 y 3v3 (null = al azar)
+  onlineMates: {}, // huecos de CPU que eligió el anfitrión, por 'equipo:puesto'
+  activeMate: null, // hueco que se está eligiendo en la grilla
   cpuRandomRival: true,
   p1Shiny: progression.hasShinyUnlocked(starterLineId) && progression.ensureBuildEntry(starterLineId).useShiny,
   p2Shiny: false,
@@ -877,6 +880,11 @@ function buildRosterGrid() {
 
       if (!canPick) {
         flashLockedNotice(progression.getCurrentForm(line.lineId));
+        return;
+      }
+
+      if (state.activeMate) {
+        pickMate(line.lineId);
         return;
       }
 
@@ -1625,6 +1633,118 @@ function ensureValidUnlockedSelections() {
   }
 }
 
+// ---------------------------------------------------------- Compañeros de equipo (2v2 y 3v3)
+
+const localTeamSize = () =>
+  ['cpu', 'pvp', 'spectate'].includes(state.mode) && !(state.mode === 'spectate' && state.spectateKind !== 'duel') && !roomClient.room
+    ? Number(document.getElementById('selTeamSize').value) || 1
+    : 1;
+
+const mateForm = (m) => getPokemonByLineAndStage(m.lineId, m.stage);
+
+// El luchador elegido lleva su fase y, como es tuyo, lo que le equipaste
+function mateEntry(m) {
+  if (!m) return null;
+  const build = progression.getFighterBuildConfig(m.lineId);
+  return { pokeId: mateForm(m).id, isShiny: build.isShiny, buildConfig: build };
+}
+
+function pickMate(lineId) {
+  const mate = { lineId, stage: progression.getEvolutionStatus(lineId).activeStage };
+  const { team, index, key } = state.activeMate;
+  state.activeMate = null;
+  if (key) {
+    state.onlineMates[key] = mate;
+    showScreen('title');
+    modals.online.classList.remove('hidden');
+    renderOnlineLobby(roomClient.room);
+    return;
+  }
+  state.mates[team][index] = mate;
+  refreshSelectionUI();
+}
+
+function renderTeamMates() {
+  const bar = document.getElementById('teamMates');
+  const size = localTeamSize();
+  const online = Boolean(state.activeMate?.key);
+  if (!online && state.activeMate && state.activeMate.index >= size - 1) state.activeMate = null;
+  bar.classList.toggle('hidden', size < 2);
+  if (state.activeMate) {
+    const who = online ? 'CPU de la sala' : `${state.activeMate.team === 0 ? 'Aliado' : 'Rival'} ${state.activeMate.index + 2}`;
+    document.getElementById('pickingLabel').innerHTML = `Elige: <strong>${who}</strong>`;
+  }
+  if (size < 2) return;
+
+  bar.innerHTML = [0, 1]
+    .flatMap((team) =>
+      Array.from({ length: size - 1 }, (_, index) => {
+        const m = state.mates[team][index];
+        const active = state.activeMate?.team === team && state.activeMate?.index === index;
+        const stages = m
+          ? getLineById(m.lineId).stages.slice(0, progression.getMaxUnlockedStage(m.lineId) + 1)
+          : [];
+        return `<div class="mate t${team} ${active ? 'active' : ''}">
+          <button type="button" class="mate-pick" data-team="${team}" data-index="${index}">
+            <small>${team === 0 ? 'Aliado' : 'Rival'} ${index + 2}</small>
+            ${m ? `<img src="${getGbaPortraitUrl(mateForm(m).id)}" alt="" />${mateForm(m).name}` : '🎲 Azar'}
+          </button>
+          ${stages.length > 1 ? `<select class="mate-stage" data-team="${team}" data-index="${index}" aria-label="Fase">${stages.map((s, i) => `<option value="${i}" ${i === m.stage ? 'selected' : ''}>${s.name}</option>`).join('')}</select>` : ''}
+          ${m ? `<button type="button" class="mate-clear" data-team="${team}" data-index="${index}" title="Volver a azar">✕</button>` : ''}
+        </div>`;
+      })
+    )
+    .join('');
+}
+
+function initTeamMates() {
+  const bar = document.getElementById('teamMates');
+  bar.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const team = Number(btn.dataset.team);
+    const index = Number(btn.dataset.index);
+    if (btn.classList.contains('mate-clear')) {
+      state.mates[team][index] = null;
+      state.activeMate = null;
+    } else {
+      const same = state.activeMate?.team === team && state.activeMate?.index === index;
+      state.activeMate = same ? null : { team, index };
+    }
+    refreshSelectionUI();
+  });
+  bar.addEventListener('change', (e) => {
+    const { team, index } = e.target.dataset;
+    state.mates[team][index].stage = Number(e.target.value);
+    refreshSelectionUI();
+  });
+  document.getElementById('selTeamSize').addEventListener('change', () => refreshSelectionUI());
+  // Elegir otra cosa cancela el hueco que se estaba llenando
+  for (const id of ['btnPickForP1', 'btnPickForP2', 'btnBackToTitle']) {
+    document.getElementById(id).addEventListener('click', () => {
+      state.activeMate = null;
+      renderTeamMates();
+    }, true);
+  }
+  for (const id of ['lobbyTeamBlue', 'lobbyTeamRed']) {
+    document.getElementById(id).addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-cpu-key]');
+      if (!btn || !roomClient.isHost()) return;
+      if (btn.dataset.clear) {
+        delete state.onlineMates[btn.dataset.cpuKey];
+        renderOnlineLobby(roomClient.room);
+        return;
+      }
+      state.mode = 'online';
+      state.activePickSlot = 1;
+      state.activeMate = { key: btn.dataset.cpuKey };
+      modals.online.classList.add('hidden');
+      showScreen('select');
+      refreshSelectionUI();
+    });
+  }
+}
+
 function refreshSelectionUI() {
   ensureValidUnlockedSelections();
   syncCoinLabels();
@@ -1683,6 +1803,8 @@ function refreshSelectionUI() {
     state.activePickSlot === 1
       ? `Turno: <strong>${isSpectate ? 'CPU 1' : 'J1'}</strong>`
       : `Turno: <strong>${isRaidLocal ? 'J2 (ALIADO)' : isPvp ? 'J2' : isSpectate ? 'CPU 2' : 'RIVAL CPU'}</strong>`;
+
+  renderTeamMates();
 
   const raidBossForm = getPokemonById(
     state.raidBossId === 'random' ? 'rayquaza' : state.raidBossId
@@ -2039,9 +2161,15 @@ function renderOnlineLobby(room) {
           </div>
         `);
       } else {
+        const key = `${teamIdx}:${i}`;
+        const m2 = state.onlineMates[key];
+        const host = roomClient.isHost();
         items.push(`
-          <div class="lobby-slot-item" style="opacity:0.65">
-            <span>🤖 CPU Aliado (Se llena automático)</span>
+          <div class="lobby-slot-item">
+            ${host && m2 ? `<img src="${getGbaPortraitUrl(mateForm(m2).id)}" alt="" />` : ''}
+            <span>🤖 CPU — ${host ? (m2 ? mateForm(m2).name : 'Al azar') : 'la elige el anfitrión'}</span>
+            ${host ? `<button type="button" class="ghost-btn" data-cpu-key="${key}">Elegir</button>` : ''}
+            ${host && m2 ? `<button type="button" class="ghost-btn" data-cpu-key="${key}" data-clear="1" title="Volver a azar">✕</button>` : ''}
           </div>
         `);
       }
@@ -2096,6 +2224,7 @@ function buildOnlineLineup(room) {
 
   const hostForm = getPokemonById(room.members[0]?.pokeId || 'charmander');
   const used = room.members.map((m) => getPokemonById(m.pokeId).lineId);
+  for (const m of Object.values(state.onlineMates)) used.push(m.lineId);
   const nextBot = () => {
     const form = pickRivalForm(hostForm.tier - 1 + Math.floor(Math.random() * 3), used);
     used.push(form.lineId);
@@ -2119,10 +2248,14 @@ function buildOnlineLineup(room) {
           control: m.clientId === room.hostId ? 'local0' : 'remote',
         });
       } else {
+        const chosen = state.onlineMates[`${teamIdx}:${i}`];
+        const loadout = chosen && progression.getLoadoutIds(chosen.lineId);
+        const skin = chosen && progression.ensureBuildEntry(chosen.lineId).altSkin;
         lineup.push({
           team: teamIdx,
-          pokeId: nextBot(),
+          pokeId: chosen ? mateForm(chosen).id : nextBot(),
           isShiny: Math.random() < 0.08,
+          ...(chosen ? { buildConfig: memberBuild(loadout), altSkin: skin !== 'none' ? skin : null } : {}),
           label: teamIdx === 0 ? `CPU A${i + 1}` : `CPU R${i + 1}`,
           control: 'cpu',
         });
@@ -2336,6 +2469,7 @@ function launchBattle() {
     mode: watchArcade ? 'arcade' : state.mode,
     spectate: watchArcade,
     teamSize: state.mode === 'arcade' || watchArcade ? 1 : Number(document.getElementById('selTeamSize').value) || 1,
+    mates: state.mates.map((team) => team.map(mateEntry)),
     p1Id: p1Form.id,
     p2Id: p2Form.id,
     p1Shiny: p1Build.isShiny,
@@ -3880,6 +4014,7 @@ function init() {
 
   initGamepadMenuNavigation();
   initDropdowns();
+  initTeamMates();
 }
 
 function goBackInMenu() {
