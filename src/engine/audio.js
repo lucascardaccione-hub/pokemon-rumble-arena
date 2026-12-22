@@ -13,8 +13,8 @@ const MUSIC_BASE = 0.62;
 const SFX_BASE = 0.9;
 const VOICE_BASE = 1.15;
 
-// Leve tono de presentador: apenas más grave que la grabación, para que se entienda cada palabra
-const NARRATOR_RATE = 0.97;
+// Sin bajar el tono: la voz suena tal como se grabó, para que se entienda cada palabra
+const NARRATOR_RATE = 1;
 
 function loadAudioPrefs() {
   const prefs = { music: 0.5, sfx: 0.7, voice: 1, musicOn: true, sfxOn: true, levels: 2 };
@@ -222,8 +222,8 @@ class ArcadeAudio {
 
     // Sin retumbe, con algo de cuerpo, menos "caja" y más definición en las consonantes
     const chain = [
-      filter('highpass', 85),
-      filter('peaking', 170, 2),
+      filter('highpass', 130),
+      filter('peaking', 170, -2),
       filter('peaking', 420, -3),
       filter('peaking', 3000, 5),
       filter('highshelf', 6500, 3),
