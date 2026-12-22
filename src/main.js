@@ -815,15 +815,8 @@ function flashLockedNotice(form) {
   }, 3100);
 }
 
-function canPickLineForSlot(lineId, slotNum = state.activePickSlot) {
-  if (!lineId) return false;
-  if (state.mode === 'spectate') {
-    return true;
-  }
-  if (slotNum === 2 && state.mode !== 'pvp' && state.mode !== 'raid_local') {
-    return true;
-  }
-  return progression.isUnlocked(lineId);
+function canPickLineForSlot(lineId) {
+  return Boolean(lineId) && progression.isUnlocked(lineId);
 }
 
 // Los propios primero; dentro de cada grupo, por número de Pokédex
@@ -1353,8 +1346,9 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
 
   const evoChipsHtml = evoStatus.line.stages
     .map((st, idx) => {
-      const unlocked = isCpuSlot || state.mode === 'spectate' ? true : idx <= evoStatus.maxStage;
       const active = st.id === poke.id;
+      // La fase que ya trae el rival se muestra abierta aunque no la tengas
+      const unlocked = idx <= evoStatus.maxStage ? progression.isUnlocked(evoStatus.lineId) || active : active;
       return `<button type="button" class="evo-stage-chip ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-evo-line="${evoStatus.lineId}" data-evo-idx="${idx}" data-cpu-slot="${isCpuSlot ? '1' : '0'}" title="${unlocked ? `Usar ${st.name}` : `Desbloquea con ${st.xpRequired} XP`}">${unlocked ? '' : '🔒 '}${st.name}</button>`;
     })
     .join('');
@@ -1497,23 +1491,23 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
     </div>
   `;
 
-  el.querySelectorAll('.evo-stage-chip:not(.locked)').forEach((btn) => {
+  el.querySelectorAll('.evo-stage-chip').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const lId = btn.dataset.evoLine;
       const idx = Number(btn.dataset.evoIdx);
+      if (btn.classList.contains('locked')) {
+        // Sin este aviso, tocar una fase bloqueada parecía no hacer nada
+        const st = getLineById(lId).stages[idx];
+        const label = btn.closest('.evo-box').querySelector('.evo-xp-label');
+        label.textContent = `🔒 ${st.name} se desbloquea con ${st.xpRequired} XP (tenés ${progression.getEvolutionStatus(lId).xp}). Se gana peleando.`;
+        return;
+      }
       if (btn.dataset.cpuSlot === '1') {
         state.cpuRandomRival = false;
         state.p2StageOverride = idx;
         state.p2FormOverride = getPokemonByLineAndStage(lId, idx);
       } else {
-        if (btn.classList.contains('locked')) {
-          // Sin este aviso, tocar una fase bloqueada parecía no hacer nada
-          const st = getLineById(lId).stages[idx];
-          const label = btn.closest('.evo-box').querySelector('.evo-xp-label');
-          label.textContent = `🔒 ${st.name} se desbloquea con ${st.xpRequired} XP (tenés ${progression.getEvolutionStatus(lId).xp}). Se gana peleando.`;
-          return;
-        }
         state.p1ExactFormOverride = null;
         progression.setSelectedStage(lId, idx);
         if (roomClient.room) {
@@ -1615,20 +1609,15 @@ function ensureValidUnlockedSelections() {
   state.p2Id = getLineById(state.p2Id).lineId;
 
   // Determinista y consistente con canPickLineForSlot: jamás salta a un Pokémon aleatorio al hacer clic
-  if (!canPickLineForSlot(state.p1Id, 1)) {
+  if (state.mode !== 'spectate' && !canPickLineForSlot(state.p1Id)) {
     state.p1Id = getLineById(progression.getFirstUnlockedId()).lineId;
     state.p1ExactFormOverride = null;
   }
-  if (!canPickLineForSlot(state.p2Id, 2)) {
-    const isHumanP2 = state.mode === 'pvp' || state.mode === 'raid_local';
-    if (isHumanP2) {
-      const unlocked = progression.getUnlockedIds();
-      state.p2Id = unlocked.find((id) => id !== state.p1Id) || unlocked[0] || state.p1Id;
-    } else {
-      const fallbackLine = POKEMON_LINES.find((l) => l.lineId !== state.p1Id) || POKEMON_LINES[0];
-      state.p2Id = fallbackLine.lineId;
-      state.p2FormOverride = fallbackLine.basicForm;
-    }
+  // El rival de la CPU puede ser cualquiera (sale al azar); solo un segundo jugador está limitado
+  const isHumanP2 = state.mode === 'pvp' || state.mode === 'raid_local';
+  if (isHumanP2 && !canPickLineForSlot(state.p2Id)) {
+    const unlocked = progression.getUnlockedIds();
+    state.p2Id = unlocked.find((id) => id !== state.p1Id) || unlocked[0] || state.p1Id;
   }
 }
 
