@@ -5,6 +5,7 @@
 
 import { getPokemonById, getTypeMultiplier } from '../data/pokemon.js';
 import { isFighterImmuneToStage } from '../data/stages.js';
+import { damageRatio, typeDamage, balancedHp, FURY_ULT_THRESHOLD, ULT_THRESHOLD } from './balance.js';
 import {
   SIGNATURE_COOLDOWN_SECONDS,
   resolveTransformationForForm,
@@ -131,7 +132,7 @@ export class Fighter {
               ? 1.16 * this.bossPowerScale
               : 1;
     this.raidHpMult = raidHpMult;
-    this.maxHp = Math.round(pokemonData.hp * raidHpMult);
+    this.maxHp = Math.round(balancedHp(pokemonData.hp) * raidHpMult);
 
     // Evolución en Combate: EXCLUSIVA para Pokémon que inician en Fase Básica (evoStage === 0) y hasta +1 fase evolutiva máximo
     this.startedAsBasic = !isBoss && (pokemonData.evoStage || 0) === 0 && Boolean(clonedData.nextEvoId);
@@ -201,6 +202,7 @@ export class Fighter {
     this.soulSpawned = false;
     // Si perdió el round anterior, inicia tendido mientras su alma fantasmita regresa y lo ilumina
     this.reviveDownTimer = playSoulRevive ? 0.92 : 0;
+    this.fury = playSoulRevive; // Furia: perdió la ronda anterior
     this.reviveGlowTimer = 0;
 
     this.onGround = false;
@@ -328,14 +330,15 @@ export class Fighter {
       this.ultimateCharge = 0;
       return;
     }
-    if (this.ultimateUnlocked || this.hp <= this.maxHp * 0.25) {
+    const threshold = this.fury ? FURY_ULT_THRESHOLD : ULT_THRESHOLD;
+    if (this.ultimateUnlocked || this.hp <= this.maxHp * threshold) {
       if (!this.ultimateUnlocked && this.hp > 0) {
         this.ultimateUnlocked = true;
       }
       this.ultimateCharge = 100;
       return;
     }
-    const lostFraction = (this.maxHp - this.hp) / (this.maxHp * 0.75);
+    const lostFraction = (this.maxHp - this.hp) / (this.maxHp * (1 - threshold));
     this.ultimateCharge = Math.max(0, Math.min(99, lostFraction * 100));
   }
 
@@ -349,6 +352,7 @@ export class Fighter {
     ) {
       if (match && !match.activeCutscene && match.phase === 'fight') {
         this.ultAwakeningShown = true;
+        if (this.fury) match.vfx.spawnText(this.x, this.y - this.height - 34, '🔥 ¡FURIA!', '#fb923c', 1.2);
         if (match.triggerUltReadyCutscene) {
           match.triggerUltReadyCutscene(this);
         } else {
@@ -822,7 +826,7 @@ export class Fighter {
     this.height = nextBase.height;
 
     const oldMaxHp = this.maxHp;
-    this.maxHp = Math.round(nextBase.hp * (this.raidHpMult || 1));
+    this.maxHp = Math.round(balancedHp(nextBase.hp) * (this.raidHpMult || 1));
     const hpGain = Math.max(0, this.maxHp - oldMaxHp) + Math.round(this.maxHp * 0.14);
     this.hp = Math.min(this.maxHp, this.hp + hpGain);
     this.displayHp = this.hp;
@@ -2539,18 +2543,7 @@ export class Fighter {
     if (this.invulnTimer > 0 || this.hp <= 0 || this.isFainted) return false;
 
     const category = attackInfo.category || 'physical';
-    let statRatio = 1.0;
-    if (attacker && attacker.data?.baseStats && this.data?.baseStats) {
-      if (category === 'special') {
-        const spa = attacker.data.baseStats.spa;
-        const spd = this.data.baseStats.spd;
-        statRatio = Math.pow(spa / 96, 0.82) * Math.pow(76 / spd, 0.46);
-      } else {
-        const atk = attacker.data.baseStats.atk;
-        const def = this.data.baseStats.def;
-        statRatio = Math.pow(atk / 90, 0.82) * Math.pow(76 / def, 0.46);
-      }
-    }
+    const statRatio = damageRatio(attacker, this, category);
 
     const atkMult = attacker ? attacker.getDamageMultiplier() : 1;
     const typeMult = attackInfo.type
@@ -2563,7 +2556,7 @@ export class Fighter {
     else if (this.transformedMode === 'gigamax' || this.transformedMode === 'dynamax') defPassiveMult *= 0.82;
 
     const rawScaledDmg =
-      attackInfo.damage * GLOBAL_RESILIENCE * statRatio * atkMult * typeMult * defPassiveMult;
+      attackInfo.damage * GLOBAL_RESILIENCE * statRatio * atkMult * typeDamage(typeMult) * defPassiveMult;
 
     if (this.guarding && !attackInfo.guardBreak) {
       if (this.justGuardWindow > 0) {

@@ -37,6 +37,7 @@ import {
 } from './data/movesCatalog.js';
 import { ACTION_LABELS, formatKeyCode, formatGamepadBinding } from './engine/input.js';
 import { progression, GACHA, SHOP_PRICES, FREE_SLOTS } from './engine/progression.js';
+import { powerOf, balancedHp, upsetBonus, STREAK_EVERY, STREAK_BONUS } from './engine/balance.js';
 import { RumbleGame } from './engine/game.js';
 import { createStageObjects } from './engine/stageObjects.js';
 import {
@@ -417,6 +418,14 @@ const game = new RumbleGame(
   }
 );
 
+// Cuánto más fuerte era el equipo rival que el del jugador (suma de estadísticas)
+function rivalPowerGap(localFighter) {
+  if (!localFighter) return 0;
+  const avg = (list) => list.reduce((sum, f) => sum + powerOf(f.data.baseStats), 0) / Math.max(1, list.length);
+  const rivals = game.fighters.filter((f) => f.team !== localFighter.team && !f.isBoss);
+  return rivals.length ? avg(rivals) - avg(game.fighters.filter((f) => f.team === localFighter.team)) : 0;
+}
+
 function showVictoryModal(result) {
   const wf = result.winnerFighter;
   const winnerData = wf.data;
@@ -514,6 +523,18 @@ function showVictoryModal(result) {
     const parts = [
       `🔥 Racha: <strong>${nextStreak}</strong> (Récord: ${bestStreak}) • 💥 Daño: <strong>${result.localDamageDealt || 0}</strong> • ⚡ Combo Máx: <strong>${result.localMaxCombo || 0}</strong> • 🏆 K.O.s: <strong>${result.localKos || 0}</strong>`,
     ];
+    if (result.localWon && result.mode !== 'raid') {
+      const upset = upsetBonus(rivalPowerGap(result.localFighter));
+      if (upset) {
+        progression.addCoins(upset);
+        parts.push(`💪 <strong>¡HAZAÑA!</strong> Venciste a un rival más fuerte: <strong>+${upset} Monedas</strong>`);
+      }
+    }
+    if (result.localWon && nextStreak % STREAK_EVERY === 0) {
+      progression.addCoins(STREAK_BONUS);
+      parts.push(`🔥 <strong>¡${nextStreak} VICTORIAS SEGUIDAS!</strong> <strong>+${STREAK_BONUS} Monedas</strong>`);
+    }
+    syncCoinLabels();
     if (result.coinsBonus && result.localWon) {
       const newBalance = progression.addCoins(result.coinsBonus);
       syncCoinLabels();
@@ -1482,7 +1503,7 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
       <div><strong>⚠️ Débil contra:</strong> ${weakTxt}</div>
     </div>
 
-    <div class="tactical-stats-box">${statRadar(bs, poke.hp)}</div>
+    <div class="tactical-stats-box">${statRadar(bs, Math.round(balancedHp(poke.hp)))}</div>
 
     <div class="tactical-ability-card sig-card">
       <div class="tactical-ability-head">

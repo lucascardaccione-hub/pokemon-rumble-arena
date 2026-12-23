@@ -122,16 +122,16 @@ export function getTypeMultiplier(attackType, defenderPrimaryType, defenderSecon
   const calcSingle = (atkT, defT) => {
     const row = TYPE_CHART[atkT];
     if (!row || !defT) return 1;
-    if (row.strong && row.strong.includes(defT)) return 1.42;
-    if (row.weak && row.weak.includes(defT)) return 0.68;
+    if (row.strong && row.strong.includes(defT)) return 1.25;
+    if (row.weak && row.weak.includes(defT)) return 0.8;
     return 1;
   };
   let mult = calcSingle(attackType, defenderPrimaryType);
   if (defenderSecondaryType && defenderSecondaryType !== defenderPrimaryType) {
     const sec = calcSingle(attackType, defenderSecondaryType);
-    mult *= sec > 1 ? 1.18 : sec < 1 ? 0.82 : 1;
+    mult *= sec > 1 ? 1.1 : sec < 1 ? 0.9 : 1;
   }
-  return Number(Math.max(0.55, Math.min(1.68, mult)).toFixed(2));
+  return Number(Math.max(0.7, Math.min(1.4, mult)).toFixed(2));
 }
 
 export function getTypeMatchupSummary(primaryType, secondaryType = null) {
