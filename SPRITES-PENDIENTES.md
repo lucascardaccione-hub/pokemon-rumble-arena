@@ -1,4 +1,4 @@
-# Sprites para redibujar (8)
+# Sprites para redibujar (1)
 
 ## Cómo entregarlos
 
@@ -8,20 +8,9 @@
 - Cuadros: `reposo` (2), `caminar` (4), `ataque` (3: preparar, golpear, volver), `disparo` (3), `dano` (1).
 - Versión shiny opcional: mismo nombre con `_shiny` antes de la acción.
 
-## Mega (7)
+## Mega (1)
 
 | Pokémon | id |
 |---|---|
-| Mega Meganium | `meganium_mega` |
-| Mega Feraligatr | `feraligatr_mega` |
-| Mega Ampharos | `ampharos_mega` |
-| Mega Scizor | `scizor_mega` |
-| Mega Heracross | `heracross_mega` |
 | Mega Glimmora | `glimmora_mega` |
-| Mega Baxcalibur | `baxcalibur_mega` |
 
-## Otras formas (1)
-
-| Pokémon | id |
-|---|---|
-| Greninja ash | `greninja_ash` |
