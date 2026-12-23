@@ -1,4 +1,4 @@
-﻿# Graba "¡<NOMBRE> GANA!" para cada personaje (voz "Microsoft Pablo", grave y pausada) en assets/announcer/win/<id>.mp3
+﻿# Graba "¡<NOMBRE> GANA!" para cada personaje (voz "Microsoft Pablo", enérgica, como el resto del narrador) en assets/announcer/win/<id>.mp3
 # Uso: powershell -File scripts/build-winner-voices.ps1 [-Only samid,viale]   (sin -Only, graba los que falten)
 # Este archivo se guarda con BOM para que PowerShell 5.1 lea bien los acentos.
 param([string[]]$Only)
@@ -41,8 +41,8 @@ foreach ($item in $list) {
   $id = $item[0]
   if ($Only) { if ($Only -notcontains $id) { continue } } elseif (Test-Path (Join-Path $out "$id.mp3")) { continue }
   $name = if ($say[$id]) { $say[$id] } else { $item[1] -replace '♀', ' hembra' -replace '♂', ' macho' }
-  $text = [Security.SecurityElement]::Escape("¡$name... gana!")
-  $ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='es-ES'><voice name='$($synth.Voice.DisplayName)'><prosody rate='0.82' pitch='-8%' volume='x-loud'>$text</prosody></voice></speak>"
+  $text = [Security.SecurityElement]::Escape("¡$name gana!")
+  $ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='es-ES'><voice name='$($synth.Voice.DisplayName)'><prosody rate='1.12' pitch='+4%' volume='x-loud'>$text</prosody></voice></speak>"
   $result = Wait-Operation ($synth.SynthesizeSsmlToStreamAsync($ssml)) ([Windows.Media.SpeechSynthesis.SpeechSynthesisStream])
   $file = [IO.File]::Create((Join-Path $raw "$id.wav"))
   [IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($result).CopyTo($file)
