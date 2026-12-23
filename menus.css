@@ -1245,3 +1245,25 @@ h2,
 .mate.t3 { border-left-color: #fde047; }
 .lobby-teams-grid.single { grid-template-columns: 1fr; }
 .lobby-teams-grid.single .lobby-team-col.red { display: none; }
+
+/* Ayuda del mando: qué hace cada botón en el menú actual */
+#padHint { position: fixed; left: 50%; bottom: 6px; transform: translateX(-50%); z-index: 1200; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; max-width: calc(100vw - 16px); padding: 5px 14px; background: rgba(8, 13, 28, 0.94); border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 999px; font-size: 0.74rem; white-space: nowrap; pointer-events: none; }
+#padHint.hidden { display: none; }
+#padHint b { display: inline-block; min-width: 1.4em; margin-right: 5px; padding: 0 5px; border-radius: 9px; background: #ffd23f; color: #0b1022; text-align: center; }
+body.pad-hint-on .select-layout, body.pad-hint-on .stage-screen-layout { height: calc(100vh - 90px); }
+#padHint { width: max-content; flex-wrap: nowrap; bottom: 4px; }
+@media (max-width: 760px) { #padHint { width: auto; flex-wrap: wrap; border-radius: 12px; } }
+
+/* Portada: los nueve modos entran sin desplazar en pantallas de 720p */
+@media (min-width: 861px) and (max-height: 860px) {
+  .title-menu { gap: 10px; padding-top: 8px; padding-bottom: 8px; }
+  .title-menu .hero-title { font-size: clamp(2rem, 6.4vh, 3.4rem); }
+  .mode-list { gap: 4px; }
+  .mode-list .mode-card { padding-top: clamp(4px, 1vh, 9px); padding-bottom: clamp(4px, 1vh, 9px); }
+  .mode-list .mode-name { font-size: clamp(1.05rem, 2.8vh, 1.45rem); }
+}
+
+/* En pantallas anchas Tienda y Ajustes ya están en la barra de arriba: la selección no los repite */
+@media (min-width: 1000px) {
+  .select-header #btnOpenShopSelect, .select-header #btnOpenCombatSettings { display: none; }
+}

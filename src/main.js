@@ -4349,6 +4349,7 @@ function initGamepadMenuNavigation() {
   const getFocusables = (root) => {
     if (!root) return [];
     const nodes = Array.from(root.querySelectorAll('button, select, input'));
+    if (Object.values(screens).includes(root)) nodes.push(...document.querySelectorAll('.topbar button'));
     return nodes.filter((el) => {
       if (el.disabled) return false;
       if (el.closest('.hidden')) return false;
@@ -4459,12 +4460,106 @@ function initGamepadMenuNavigation() {
     clearFocus();
   });
 
+  // Dónde arranca el foco al abrir cada menú: lo que casi siempre se quiere tocar
+  const defaultFocus = (root, list) => {
+    const preferred =
+      root === screens.select ? (state.activePickSlot === 2 ? '.poke-card.sel-p2' : '.poke-card.sel-p1')
+      : root === screens.stage ? '.stage-card.selected'
+      : root === screens.title ? '.mode-card'
+      : root === screens.cup ? '#btnCupFight'
+      : '.primary-btn, .mode-card';
+    return list.find((el) => el.matches(preferred)) || list.find((el) => !el.matches('.modal-close, .ghost-btn, [id^="btnClose"]')) || list[0];
+  };
+
+  // LB / RB saltan de zona en zona sin recorrer cientos de tarjetas
+  const zonesFor = (root) => {
+    if (root === screens.select) return ['.topbar', '.select-header', '#slotCardP1', '.selector-bar, #teamMates', '.roster-tools', '#rosterGrid', '#btnStartFight', '#slotCardP2'];
+    if (root === screens.stage) return ['.topbar', '.select-header', '#stageGrid', '#btnLaunchFromStage'];
+    if (Object.values(screens).includes(root)) return ['.topbar', `#${root.id}`];
+    return [];
+  };
+  const zoneMemory = new Map();
+  const jumpZone = (root, list, delta) => {
+    const zones = zonesFor(root)
+      .map((selector) => ({ selector, items: list.filter((el) => el.closest(selector)) }))
+      .filter((z) => z.items.length);
+    if (!zones.length) return;
+    let at = zones.findIndex((z) => z.items.includes(focusedEl));
+    if (at >= 0) zoneMemory.set(zones[at].selector, focusedEl);
+    at = at < 0 ? 0 : (at + delta + zones.length) % zones.length;
+    const { selector, items } = zones[at];
+    const remembered = zoneMemory.get(selector);
+    setFocused(items.includes(remembered) ? remembered : items.find((el) => el.matches('.selected, .sel-p1, .active')) || items[0]);
+    audio.play('uiMove');
+  };
+
+  const click = (id) => {
+    const el = document.getElementById(id);
+    if (!el || el.disabled || el.closest('.hidden') || !el.getBoundingClientRect().width) return false;
+    el.click();
+    return true;
+  };
+  // ☰ (Start): el botón principal de cada menú, sin tener que ir a buscarlo
+  const startAction = (root) => {
+    if (root === screens.select) return click('btnStartFight');
+    if (root === screens.stage) return click('btnLaunchFromStage');
+    if (root === screens.cup) return click('btnCupFight');
+    if (root === modals.victory) return click('btnRematch');
+    if (root === modals.online) return click('btnLobbyStart');
+    return false;
+  };
+  // Y: elegir al azar
+  const randomAction = (root) => {
+    if (root === screens.select) return click('btnRandomFighters');
+    if (root === screens.stage) return click('btnRandomStage');
+    return false;
+  };
+  // X: ir al equipamiento del lado que se está eligiendo (otra vez X vuelve al listado)
+  const equipAction = (root, list) => {
+    if (root !== screens.select) return false;
+    if (focusedEl?.closest('.builder-box')) {
+      setFocused(defaultFocus(root, list));
+      return true;
+    }
+    const panel = state.activePickSlot === 2 ? '#previewInfoP2' : '#previewInfoP1';
+    const first = list.find((el) => el.closest(`${panel} .builder-box`)) || list.find((el) => el.closest('.builder-box'));
+    if (first) setFocused(first);
+    return Boolean(first);
+  };
+
+  const hint = document.createElement('div');
+  hint.id = 'padHint';
+  hint.className = 'hidden';
+  document.body.appendChild(hint);
+  const showHint = (root) => {
+    const keys = !root
+      ? []
+      : [['A', 'Elegir'], ['B', 'Volver'],
+          ...(zonesFor(root).length ? [['LB RB', 'Cambiar zona']] : []),
+          ...(root === screens.select ? [['LT RT', 'Saltar filas'], ['X', 'Equipar'], ['Y', 'Azar'], ['☰', 'Elegir estadio']] : []),
+          ...(root === screens.stage ? [['Y', 'Azar'], ['☰', '¡Pelear!']] : []),
+          ...(root === screens.cup ? [['☰', '¡Pelear!']] : []),
+          ...(root === modals.victory ? [['☰', 'Revancha']] : [])];
+    const html = keys.map(([k, label]) => `<span><b>${k}</b>${label}</span>`).join('');
+    if (hint.innerHTML !== html) hint.innerHTML = html;
+    hint.classList.toggle('hidden', !html);
+    document.body.classList.toggle('pad-hint-on', Boolean(html));
+  };
+
+  const EXTRA = [2, 3, 4, 5, 6, 7, 9];
+  let prevExtra = {};
+  let lastRoot = null;
   const step = () => {
     const root = getActiveMenuRoot();
     if (!root || game.input.isListeningForRemap) {
       clearFocus();
-      prevConfirm = false;
-      prevBack = false;
+      showHint(null);
+      lastRoot = null;
+      // Lo que se venía apretando en la pelea no cuenta como pulsación nueva en el menú
+      const held = game.input.anyGamepad();
+      prevConfirm = Boolean(held?.buttons[0]?.pressed);
+      prevBack = Boolean(held?.buttons[1]?.pressed);
+      prevExtra = Object.fromEntries(EXTRA.map((i) => [i, Boolean(held?.buttons[i]?.pressed)]));
       requestAnimationFrame(step);
       return;
     }
@@ -4472,6 +4567,7 @@ function initGamepadMenuNavigation() {
     const gp = game.input.resolvePlayerGamepad(0) || game.input.anyGamepad();
     if (!gp) {
       if (!keyboardNav) clearFocus();
+      showHint(null);
       requestAnimationFrame(step);
       return;
     }
@@ -4502,6 +4598,25 @@ function initGamepadMenuNavigation() {
     if (focusedEl && !list.includes(focusedEl)) {
       clearFocus();
     }
+    showHint(openDropdownRoot() || !document.getElementById('startGate').matches('.hidden, .leaving') ? null : root);
+    // Menú nuevo (o se perdió el foco): se marca la opción principal
+    if (!openDropdownRoot() && root !== lastRoot) {
+      lastRoot = root;
+      clearFocus();
+    }
+    if (!focusedEl && !openDropdownRoot() && list.length) setFocused(defaultFocus(root, list));
+
+    const pressed = Object.fromEntries(EXTRA.map((i) => [i, Boolean(gp.buttons[i]?.pressed)]));
+    const tapped = (i) => pressed[i] && !prevExtra[i];
+    if (!openDropdownRoot()) {
+      if (tapped(4)) jumpZone(root, list, -1);
+      else if (tapped(5)) jumpZone(root, list, 1);
+      else if (tapped(6) || tapped(7)) for (let n = 0; n < 4; n++) moveFocus(tapped(6) ? 'up' : 'down', list.filter((el) => el.matches('.poke-card, .shop-card button')));
+      else if (tapped(2)) equipAction(root, list);
+      else if (tapped(3)) randomAction(root);
+      else if (!pressed[9] && prevExtra[9]) startAction(root);
+    }
+    prevExtra = pressed;
 
     if (dir) {
       if (dir !== lastDir || now >= nextMoveAt) {
