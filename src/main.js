@@ -507,7 +507,7 @@ function showVictoryModal(result) {
   scoreEl.textContent = `Marcador de Rondas: ${result.wins[0]} - ${result.wins[1]}`;
 
   // Otorgar XP de evolución al Pokémon usado por el jugador local
-  if (state.mode !== 'spectate') {
+  if (state.mode !== 'spectate' && state.mode !== 'training') { // practicar no da premios
     const usedLineId = result.localFighter?.data?.lineId || state.p1Id;
     const xpRes = progression.recordBattleExperience(usedLineId, {
       won: Boolean(result.localWon),
@@ -1689,7 +1689,7 @@ function ensureValidUnlockedSelections() {
 // ---------------------------------------------------------- Compañeros de equipo (2v2 y 3v3)
 
 const localTeamSize = () =>
-  ['cpu', 'pvp', 'spectate'].includes(state.mode) && !(state.mode === 'spectate' && state.spectateKind !== 'duel') && !roomClient.room
+  ['cpu', 'pvp', 'spectate', 'training'].includes(state.mode) && !(state.mode === 'spectate' && state.spectateKind !== 'duel') && !roomClient.room
     ? Number(document.getElementById('selTeamSize').value) || 1
     : 1;
 
@@ -1813,6 +1813,7 @@ function refreshSelectionUI() {
     spectate: '🍿 CPU VS CPU',
     online: '🌐 SALA ONLINE',
     cup: '🏆 MODO CUP',
+    training: '🥊 ENTRENAMIENTO',
   };
   const watchNames = { arcade: '🍿 MIRAR ARCADE', run: '🍿 MIRAR RUN', cup: '🍿 MIRAR CUP' };
 
@@ -1844,7 +1845,10 @@ function refreshSelectionUI() {
   pickP2Btn.textContent = isRaidLocal ? 'J2 Aliado' : isPvp ? 'J2' : isSpectate ? 'CPU 2' : 'Rival CPU';
 
   document.getElementById('optTeamSizeWrap').classList.toggle('hidden', isArcade || isRaidLocal || isRunWatch || isCup || isOnlinePick);
-  document.getElementById('optDiffWrap').classList.toggle('hidden', isPvp || isArcade || isRunWatch || isOnlinePick);
+  const isTraining = state.mode === 'training' && !isOnlinePick;
+  document.getElementById('optDiffWrap').classList.toggle('hidden', isPvp || isArcade || isRunWatch || isOnlinePick || isTraining);
+  document.getElementById('optTrainWrap').classList.toggle('hidden', !isTraining);
+  document.getElementById('optTimeWrap').classList.toggle('hidden', isTraining); // sin reloj
   document.getElementById('optRoundsWrap').classList.toggle('hidden', isArcade || isRaidLocal || isRunWatch || isOnlinePick);
   document.getElementById('selectModeBadge').textContent = watchNames[watched] || modeNames[state.mode] || '⚔️ COMBATE';
 
@@ -2535,7 +2539,8 @@ function launchBattle() {
     difficulty: document.getElementById('selDifficulty').value,
     roundsToWin: Number(document.getElementById('selRounds').value),
     itemsEnabled: document.getElementById('selItems').value === 'true',
-    timeLimit: Number(document.getElementById('selTime').value),
+    timeLimit: state.mode === 'training' ? 999 : Number(document.getElementById('selTime').value),
+    trainingLevel: document.getElementById('selTraining').value,
   });
 }
 
@@ -3490,7 +3495,7 @@ function bindEvents() {
       state.mode = m;
       state.spectateKind = spectateKind;
       state.activePickSlot = 1;
-      state.cpuRandomRival = m === 'cpu' || m === 'spectate' || m === 'cup';
+      state.cpuRandomRival = m === 'cpu' || m === 'spectate' || m === 'cup' || m === 'training';
       if (state.cpuRandomRival) {
         const randPick = pickRandomCpuRival(state.p1Id, progression.getCurrentForm(state.p1Id).tier);
         state.p2Id = randPick.lineId;
@@ -3887,6 +3892,7 @@ function bindEvents() {
 
   bindPref(document.getElementById('selTeamSize'), 'teamSize');
   bindPref(document.getElementById('selDifficulty'), 'difficulty');
+  bindPref(document.getElementById('selTraining'), 'training');
   bindPref(document.getElementById('selRounds'), 'rounds');
   bindPref(document.getElementById('chkRosterOwned'), 'rosterOwned');
 

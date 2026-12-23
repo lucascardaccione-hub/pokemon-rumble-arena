@@ -1,5 +1,19 @@
 // IA adaptada con bloqueo (Cubrirse), Físico (X), Especial (Z) y Ultimate a 1/4 de vida.
 
+// Niveles del modo Entrenamiento.
+// reaction: cada cuánto decide; aggression/guard: ganas de atacar y cubrirse; lazy: fracción del tiempo en que no ataca;
+// power/armor: daño que hace y daño que recibe (solo los niveles más altos hacen trampa con los números).
+export const TRAINING_LEVELS = {
+  dummy: { name: 'Inmóvil', reaction: 1, aggression: 0, guard: 0, wiggle: 9, lazy: 1, combo: 0 },
+  beginner: { name: 'Principiante', reaction: 0.6, aggression: 0.16, guard: 0.02, wiggle: 0.6, lazy: 0.7, combo: 0 },
+  easy: { name: 'Fácil', reaction: 0.34, aggression: 0.38, guard: 0.12, wiggle: 0.4, lazy: 0.35, combo: 1 },
+  medium: { name: 'Intermedio', reaction: 0.19, aggression: 0.64, guard: 0.32, wiggle: 0.28, lazy: 0.08, combo: 1 },
+  hard: { name: 'Difícil', reaction: 0.11, aggression: 0.84, guard: 0.5, wiggle: 0.2, lazy: 0, combo: 2 },
+  veryhard: { name: 'Muy difícil', reaction: 0.07, aggression: 1, guard: 0.65, wiggle: 0.14, lazy: 0, combo: 2 },
+  legend: { name: 'Leyenda', reaction: 0.045, aggression: 1.25, guard: 0.8, wiggle: 0.09, lazy: 0, combo: 3, power: 1.2, armor: 0.85 },
+  sabroson: { name: 'Mega Sabrosón Legendario', reaction: 0.016, aggression: 1.7, guard: 0.94, wiggle: 0.05, lazy: 0, combo: 3, power: 1.5, armor: 0.65 },
+};
+
 export class AIController {
   constructor(difficulty = 'normal') {
     this.setDifficulty(difficulty);
@@ -15,7 +29,19 @@ export class AIController {
 
   setDifficulty(difficulty) {
     this.difficulty = difficulty;
-    if (difficulty === 'easy') {
+    this.lazy = 0;
+    this.canCharge = difficulty !== 'easy';
+    this.comboBase = difficulty === 'hard' ? 2 : 1;
+    const level = TRAINING_LEVELS[String(difficulty).replace(/^train_/, '')];
+    if (String(difficulty).startsWith('train_') && level) {
+      this.reactionInterval = level.reaction;
+      this.aggression = level.aggression;
+      this.guardChance = level.guard;
+      this.wiggleInterval = level.wiggle;
+      this.lazy = level.lazy;
+      this.canCharge = level.combo > 0;
+      this.comboBase = Math.max(1, level.combo);
+    } else if (difficulty === 'easy') {
       this.reactionInterval = 0.32;
       this.aggression = 0.4;
       this.guardChance = 0.15;
@@ -55,7 +81,7 @@ export class AIController {
       consume: () => true,
     };
 
-    if (!rival || !match.canControl) return out;
+    if (!rival || !match.canControl || this.difficulty === 'train_dummy') return out;
 
     // Si la IA fue agarrada con B, mueve Izquierda-Derecha-Izquierda-Derecha para intentar soltarse
     if (self.grabbedBy) {
@@ -84,6 +110,13 @@ export class AIController {
       // Los lentos también tardan más en decidir
       this.decisionTimer = this.reactionInterval * (self.data.hitRecovery || 1) ** 2 * (0.8 + Math.random() * 0.4);
       this.choosePlan(self, match);
+      this.idle = Math.random() < this.lazy;
+    }
+    // Los niveles bajos se quedan un rato sin atacar: solo caminan hacia el rival
+    if (this.idle) {
+      const gap = rival.x - self.x;
+      if (Math.abs(gap) > 90) out[gap > 0 ? 'right' : 'left'] = true;
+      return out;
     }
 
     if (self.transformReady && !self.transformedMode && Math.random() < this.aggression * 0.55) {
@@ -226,7 +259,7 @@ export class AIController {
         if (this.comboChainLeft > 0) {
           this.comboChainLeft--;
           out.physicalBuffered = true;
-        } else if (Math.random() < this.aggression * 0.14 && this.difficulty !== 'easy') {
+        } else if (Math.random() < this.aggression * 0.14 && this.canCharge) {
           this.chargeHoldKind = 'physical';
           this.chargeHoldTimer = 0.42 + Math.random() * 0.26;
           out.physicalDown = true;
@@ -234,7 +267,7 @@ export class AIController {
           if (rival.y < self.y - 48) {
             out.up = true;
           } else {
-            this.comboChainLeft = this.difficulty === 'hard' ? 2 + Math.floor(Math.random() * 2) : 1 + Math.floor(Math.random() * 2);
+            this.comboChainLeft = this.comboBase + Math.floor(Math.random() * 2);
           }
           out.physicalBuffered = true;
         }
@@ -242,7 +275,7 @@ export class AIController {
     } else if (rivalAbsDx >= 110 && rivalAbsDy < 90) {
       this.comboChainLeft = 0;
       if (self.specialCooldown <= 0 && Math.random() < this.aggression * 0.22) {
-        if (rivalAbsDx > 210 && Math.random() < 0.22 && this.difficulty !== 'easy') {
+        if (rivalAbsDx > 210 && Math.random() < 0.22 && this.canCharge) {
           this.chargeHoldKind = 'special';
           this.chargeHoldTimer = 0.45 + Math.random() * 0.28;
           out.specialDown = true;

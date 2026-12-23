@@ -21,6 +21,7 @@ import { audio } from './audio.js';
 import { isSpriteReady, preloadSprites } from '../render/spriteAnimator.js';
 import { createStageObjects, updateStageObjects, hitStageObjects, packObjects, unpackObjects } from './stageObjects.js';
 import { getFormSpecBySpriteId, assignDistinctSkins } from '../data/movesCatalog.js';
+import { TRAINING_LEVELS } from './ai.js';
 
 export class RumbleGame {
   constructor(webglCanvas, overlayCanvas, callbacks = {}) {
@@ -126,6 +127,7 @@ export class RumbleGame {
     this.localClientId = config.localClientId || null;
 
     this.difficulty = config.difficulty || 'normal';
+    this.trainingLevel = TRAINING_LEVELS[config.trainingLevel] ? config.trainingLevel : 'medium';
     this.roundsToWin = config.roundsToWin || 2;
     this.combatSettings = config.combatSettings || {
       enableMega: true,
@@ -220,6 +222,13 @@ export class RumbleGame {
     } else {
       this.stage = getStageById(config.stageId || 'indigo');
       const lineup = this.buildOfflineLineup(this.p1Id, this.p2Id);
+      // Entrenamiento: los rivales juegan al nivel elegido; los aliados, normal
+      if (this.mode === 'training') {
+        for (const e of lineup) {
+          e.aiDiff = e.team === 1 ? `train_${this.trainingLevel}` : 'normal';
+          if (e.team === 1) e.label = `${e.label} · ${TRAINING_LEVELS[this.trainingLevel].name}`;
+        }
+      }
       this.initLineupEncounter(lineup, this.stage, this.difficulty);
     }
 
@@ -363,6 +372,10 @@ export class RumbleGame {
         }
       );
       fighter.isCpuTag = entry.control === 'cpu';
+      const level = this.mode === 'training' && team === 1 ? TRAINING_LEVELS[this.trainingLevel] : null;
+      fighter.trainingPower = level?.power || 1;
+      fighter.trainingArmor = level?.armor || 1;
+      fighter.immortal = level === TRAINING_LEVELS.dummy;
 
       this.fighters.push(fighter);
       this.slotControls.push({
@@ -1533,6 +1546,12 @@ export class RumbleGame {
       f.update(dt, playerInput, this);
       f.updateDoomField(dt, this);
       this.netOwner = null;
+      // El muñeco de práctica recupera la vida cuando pasan dos segundos sin recibir daño
+      if (f.immortal) {
+        f.healWait = f.hp < f.lastHp ? 2 : Math.max(0, (f.healWait || 0) - dt);
+        if (!f.healWait && f.hp < f.maxHp) f.hp = f.maxHp;
+        f.lastHp = f.hp;
+      }
     }
 
     this.resolveFighterOverlap();
@@ -1579,6 +1598,7 @@ export class RumbleGame {
   }
 
   updateCrumblingFloor() {
+    if (this.mode === 'training') return; // practicando no se rompe el estadio
     const isInfinite = this.roundTimeLimit >= 500;
     if (!isInfinite && this.timeLeft > 15) return;
     if (isInfinite && (this.roundFightElapsed || 0) < 300) return;

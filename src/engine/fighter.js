@@ -477,6 +477,7 @@ export class Fighter {
     else if (this.raidPlayers === 3) mult *= 1.25;
     else if (this.raidPlayers === 2) mult *= 1.14;
     else if (this.isBoss) mult *= 1.08 * (this.bossPowerScale || 1.0);
+    if (this.trainingPower) mult *= this.trainingPower;
     if (this.transformSpec?.damageMult) mult *= this.transformSpec.damageMult;
     else if (this.transformedMode === 'mega' || this.transformedMode === 'primal') mult *= 1.22;
     else if (this.transformedMode === 'gigamax' || this.transformedMode === 'dynamax') mult *= 1.24;
@@ -1253,7 +1254,7 @@ export class Fighter {
       42 * holdMult * GLOBAL_RESILIENCE * (this.data.baseStats.atk / 90) * this.getDamageMultiplier();
     const finalDmg = Math.max(20, Math.round(rawThrowDmg));
 
-    target.hp = Math.max(0, target.hp - finalDmg);
+    target.hp = Math.max(target.immortal ? 1 : 0, target.hp - finalDmg);
     target.syncUltimateBar();
     if (this.canBattleEvolve && !this.inBattleEvolved) {
       this.battleEvoCharge = Math.min(100, (this.battleEvoCharge || 0) + finalDmg * 0.145);
@@ -2622,7 +2623,7 @@ export class Fighter {
       match.vfx.addShake(8, 0.18);
       for (const e of enemies) {
         if (Math.abs(e.x - s.x) > 55 || e.invulnTimer > 0) continue;
-        e.hp = Math.max(0, e.hp - 45);
+        e.hp = Math.max(e.immortal ? 1 : 0, e.hp - 45);
         e.syncUltimateBar();
         e.invulnTimer = 0.4;
         e.hitstunTimer = 0.2;
@@ -2644,7 +2645,7 @@ export class Fighter {
       }
       return;
     }
-    this.hp = Math.max(0, this.hp - amount);
+    this.hp = Math.max(this.immortal ? 1 : 0, this.hp - amount);
     this.syncUltimateBar();
     this.invulnTimer = 0.6;
     this.hitstunTimer = 0.2;
@@ -2677,7 +2678,7 @@ export class Fighter {
     else if (this.transformedMode === 'gigamax' || this.transformedMode === 'dynamax') defPassiveMult *= 0.82;
 
     const rawScaledDmg =
-      attackInfo.damage * GLOBAL_RESILIENCE * statRatio * atkMult * typeDamage(typeMult) * defPassiveMult;
+      attackInfo.damage * GLOBAL_RESILIENCE * statRatio * atkMult * typeDamage(typeMult) * defPassiveMult * (this.trainingArmor || 1);
 
     if (this.guarding && !attackInfo.guardBreak) {
       if (this.justGuardWindow > 0) {
@@ -2708,7 +2709,7 @@ export class Fighter {
     const isCrit = Boolean(attackInfo.heavy && attackInfo.damage >= 115) || Math.random() < 0.1;
     const critMult = isCrit ? 1.35 : 1.0;
     const finalDmg = Math.max(5, Math.round(rawScaledDmg * critMult));
-    this.hp = Math.max(0, this.hp - finalDmg);
+    this.hp = Math.max(this.immortal ? 1 : 0, this.hp - finalDmg);
     this.syncUltimateBar();
     this.hitFlash = 1.0;
     if (this.canBattleEvolve && !this.inBattleEvolved) {

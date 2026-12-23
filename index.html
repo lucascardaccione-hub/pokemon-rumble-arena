@@ -83,6 +83,10 @@
               <span class="mode-name">2 jugadores</span>
               <span class="mode-desc">En este dispositivo</span>
             </button>
+            <button class="mode-card " data-mode="training" type="button">
+              <span class="mode-name">Entrenamiento</span>
+              <span class="mode-desc">Practica contra la CPU: 8 niveles</span>
+            </button>
             <button class="mode-card " data-mode="spectate" type="button">
               <span class="mode-name">Espectador</span>
               <span class="mode-desc">Mira combates, Arcade, Run o Cup</span>
@@ -126,6 +130,19 @@
                   <option value="hard">Frenético</option>
                 </select>
               </label>
+              <label class="opt-item hidden" id="optTrainWrap">
+                <span>Nivel CPU:</span>
+                <select id="selTraining">
+                  <option value="dummy">Inmóvil</option>
+                  <option value="beginner">Principiante</option>
+                  <option value="easy">Fácil</option>
+                  <option value="medium" selected>Intermedio</option>
+                  <option value="hard">Difícil</option>
+                  <option value="veryhard">Muy difícil</option>
+                  <option value="legend">Leyenda</option>
+                  <option value="sabroson">Mega Sabrosón Legendario</option>
+                </select>
+              </label>
               <label class="opt-item" id="optRoundsWrap">
                 <span>Rondas:</span>
                 <select id="selRounds">
@@ -141,7 +158,7 @@
                   <option value="false">Sin objetos</option>
                 </select>
               </label>
-              <label class="opt-item">
+              <label class="opt-item" id="optTimeWrap">
                 <span>Tiempo:</span>
                 <select id="selTime">
                   <option value="150" selected>150 seg</option>
