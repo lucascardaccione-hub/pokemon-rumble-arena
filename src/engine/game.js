@@ -2214,7 +2214,7 @@ export class RumbleGame {
           if (Math.hypot(p.x - q.x, p.y - q.y) <= reach || (Math.abs(p.y - q.y) <= reach && Math.abs(p.x - q.x) <= step)) {
             const midX = (p.x + q.x) * 0.5;
             const midY = (p.y + q.y) * 0.5;
-            if (this.phase === 'fight' && canDuel(p, q)) {
+            if (this.phase === 'fight' && canDuel(this, p, q)) {
               startDuel(this, p, q);
               clashed = true;
               break;

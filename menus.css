@@ -1270,37 +1270,25 @@ body.pad-hint-on .select-layout, body.pad-hint-on .stage-screen-layout { height:
 
 /* Duelo de poderes */
 #screenBattle { position: relative; }
-#duelHud { position: absolute; left: 50%; top: 20%; transform: translateX(-50%); z-index: 30; display: flex; flex-direction: column; gap: 8px; width: min(560px, 92vw); pointer-events: none; }
+#duelHud { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); z-index: 30; display: flex; flex-direction: column; gap: 4px; width: min(300px, 70vw); pointer-events: none; text-shadow: 0 1px 3px #000, 0 0 2px #000; color: #fff; }
 #duelHud.hidden { display: none; }
-.duel { padding: 10px 16px 9px; background: linear-gradient(180deg, rgba(30, 27, 75, 0.95), rgba(8, 13, 28, 0.93)); border: 2px solid #fde047; border-radius: 16px; box-shadow: 0 0 26px rgba(253, 224, 71, 0.45), 0 10px 30px rgba(0, 0, 0, 0.5); text-align: center; color: #fff; }
-.duel-title { font-size: 0.8rem; font-weight: 900; letter-spacing: 0.22em; color: #fde047; }
-.duel-call { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 6px 0; }
-.duel-call strong { font-size: 1.45rem; font-weight: 900; letter-spacing: 0.02em; text-shadow: 0 2px 0 #000, 0 0 12px rgba(253, 224, 71, 0.6); }
-.duel-call i { font-style: normal; font-size: 0.85rem; opacity: 0.75; }
-.duel-call kbd { min-width: 2.2em; padding: 3px 12px; border-radius: 9px; background: #fde047; color: #0b1022; font: 900 1.2rem/1.4 inherit; font-family: inherit; box-shadow: 0 5px 0 #a16207; animation: duelPress 0.22s ease-in-out infinite; }
-.duel-who { font-weight: 900; }
-.duel-fight { display: grid; grid-template-columns: minmax(76px, auto) 1fr minmax(76px, auto); align-items: center; gap: 10px; }
-.duel-side { display: flex; flex-direction: column; line-height: 1.1; }
-.duel-side.left { text-align: left; }
-.duel-side.right { text-align: right; }
-.duel-side b { font-size: 0.95rem; }
-.duel-side small { font-size: 0.68rem; opacity: 0.75; color: #e2e8f0; }
-.duel-side em { font-style: normal; font-weight: 900; font-size: 1.7rem; }
+.duel { text-align: center; }
+.duel-call { font-size: 0.82rem; font-weight: 900; letter-spacing: 0.03em; animation: duelBlink 0.3s ease-in-out infinite; }
+.duel-call kbd { padding: 0 6px; border-radius: 4px; background: #fde047; color: #0b1022; font-family: inherit; font-weight: 900; text-shadow: none; }
+.duel-fight { display: flex; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 800; white-space: nowrap; }
+.duel-side em { font-style: normal; font-size: 0.9rem; }
 .duel .t0 { --duel: #38bdf8; }
 .duel .t1 { --duel: #fb7185; }
 .duel .t2 { --duel: #4ade80; }
 .duel .t3 { --duel: #fbbf24; }
-.duel-side, .duel-who { color: var(--duel); }
-.duel-bar { position: relative; height: 22px; border-radius: 11px; border: 2px solid rgba(255, 255, 255, 0.85); background: var(--duel); }
-.duel-bar > div { height: 100%; border-radius: 9px 0 0 9px; background: var(--duel); transition: width 0.08s linear; }
-.duel-bar > span { position: absolute; top: 50%; translate: -50% -50%; font-size: 1.7rem; filter: drop-shadow(0 0 8px #fff); animation: duelSpark 0.18s linear infinite; }
-.duel-time { height: 5px; margin-top: 8px; border-radius: 3px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
-.duel-time > div { height: 100%; background: #fde047; }
-.duel-help { margin-top: 5px; font-size: 0.76rem; opacity: 0.82; }
-@keyframes duelPress { 50% { transform: translateY(4px); box-shadow: 0 1px 0 #a16207; } }
-@keyframes duelSpark { 50% { scale: 1.3; } }
-@media (max-height: 520px) { #duelHud { top: 14%; } .duel-help, .duel-side small { display: none; } .duel-call strong { font-size: 1.05rem; } }
-@media (prefers-reduced-motion: reduce) { .duel-call kbd, .duel-bar > span { animation: none; } }
+.duel-side { color: var(--duel); }
+.duel-bar { flex: 1; height: 7px; border-radius: 4px; overflow: hidden; background: var(--duel); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7); }
+.duel-bar > div { height: 100%; background: var(--duel); border-right: 2px solid #fff; transition: width 0.08s linear; }
+.duel-time { width: 40%; height: 2px; margin: 3px auto 0; }
+.duel-time > div { height: 100%; margin: 0 auto; background: #fde047; }
+@keyframes duelBlink { 50% { opacity: 0.6; } }
+@media (max-height: 520px) { #duelHud { top: 62px; } }
+@media (prefers-reduced-motion: reduce) { .duel-call { animation: none; } }
 
 /* Tabla final de Todos contra todos */
 .victory-stats { margin: 6px 0; text-align: center; }

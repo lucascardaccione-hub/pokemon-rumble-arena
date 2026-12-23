@@ -3051,31 +3051,18 @@ function renderDuelHud(duels = []) {
       const [a, b] = [...sides].sort((x, y) => x.team - y.team);
       const share = ((a.presses + 1) / (a.presses + b.presses + 2)) * 100;
       const prompts = sides.map((s) => ({ s, keys: duelKey(s) })).filter((x) => x.keys.length);
-      // El cartel se redibuja en cada cuadro: el retraso negativo hace que las animaciones sigan de largo
+      // El cartel se redibuja en cada cuadro: el retraso negativo hace que la animación siga de largo
       const beat = `animation-delay:-${(3 - t).toFixed(3)}s`;
-      const side = (s, edge) => `<div class="duel-side ${edge} t${s.team % 4}">
-          <b>${escapeHtml(s.label)}</b><small>${escapeHtml(s.name || '')}</small><em>${s.presses}</em>
-        </div>`;
       return `<div class="duel">
-        <div class="duel-title">⚡ CHOQUE DE PODERES ⚡</div>
         ${prompts
-          .map((x) => `<div class="duel-call">
-              ${prompts.length > 1 ? `<span class="duel-who t${x.s.team % 4}">${escapeHtml(x.s.label)}</span>` : ''}
-              <strong>¡PRESIONÁ</strong>
-              ${x.keys.map((k) => `<kbd style="${beat}">${escapeHtml(k)}</kbd>`).join('<i>o</i>')}
-              <strong>SIN PARAR!</strong>
-            </div>`)
-          .join('') || '<div class="duel-call"><strong>¡Se disputan el choque!</strong></div>'}
+          .map((x) => `<div class="duel-call t${x.s.team % 4}" style="${beat}">¡PRESIONÁ ${x.keys.map((k) => `<kbd>${escapeHtml(k)}</kbd>`).join(' ')}!</div>`)
+          .join('')}
         <div class="duel-fight">
-          ${side(a, 'left')}
-          <div class="duel-bar t${b.team % 4}">
-            <div class="t${a.team % 4}" style="width:${share}%"></div>
-            <span style="left:${share}%;${beat}">⚡</span>
-          </div>
-          ${side(b, 'right')}
+          <span class="duel-side t${a.team % 4}">${escapeHtml(a.label)} <em>${a.presses}</em></span>
+          <div class="duel-bar t${b.team % 4}"><div class="t${a.team % 4}" style="width:${share}%"></div></div>
+          <span class="duel-side t${b.team % 4}"><em>${b.presses}</em> ${escapeHtml(b.label)}</span>
         </div>
         <div class="duel-time"><div style="width:${Math.min(100, (t / 3) * 100)}%"></div></div>
-        <div class="duel-help">Gana quien más veces pulse y su ataque golpea · quedan ${Math.ceil(t)} s</div>
       </div>`;
     })
     .join('');

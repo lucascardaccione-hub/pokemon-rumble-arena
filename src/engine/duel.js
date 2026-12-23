@@ -5,9 +5,11 @@ import { audio } from './audio.js';
 
 export const DUEL_TIME = 3;
 
-export function canDuel(p, q) {
+export function canDuel(match, p, q) {
   const free = (s) => s.owner && !s.owner.duel && !s.owner.isFainted && s.owner.hp > 0 && !s.duelWinner && !s.dueling;
-  return free(p) && free(q) && p.owner !== q.owner && p.owner.team !== q.owner.team && Boolean(p.isUltimateShot) === Boolean(q.isUltimateShot);
+  // Solo chocan dos luchadores ya transformados (Mega, Primigenio, Gigamax o Dinamax); si no, los ataques se cancelan
+  if (match.fighters.length !== 2) return false; // solo en combates 1 contra 1
+  return free(p) && free(q) && Boolean(p.owner.transformedMode) && Boolean(q.owner.transformedMode) && p.owner !== q.owner && p.owner.team !== q.owner.team && Boolean(p.isUltimateShot) === Boolean(q.isUltimateShot);
 }
 
 // Pulsaciones por segundo de la CPU: según las ganas de atacar de su dificultad (el muñeco inmóvil no pulsa)
