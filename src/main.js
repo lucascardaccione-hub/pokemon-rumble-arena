@@ -456,7 +456,7 @@ function showVictoryModal(result) {
     const watching = state.mode === 'spectate';
     const celebrates = result.localWon || result.mode === 'pvp' || watching;
     // "¡<nombre> gana!", también cuando el que gana es el rival
-    const named = `win/${winnerData.id}`;
+    const named = `win/${wf.homeData && wf.isMimic ? wf.homeData.id : winnerData.id}`; // Ditto gana como Ditto
     let clips = [named];
     if (result.isArcadeChampion || result.isCupChampion) clips = [named, 'win_champion'];
     else if (result.mode === 'raid') clips = result.winnerTeam === 0 ? ['win_raid'] : [named];

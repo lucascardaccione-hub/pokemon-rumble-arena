@@ -81,6 +81,35 @@ function drawMaxPower(ctx, x, footY, size, t) {
   ctx.restore();
 }
 
+// Resplandor de Ditto: halo violeta que late, anillo en el piso y destellos que suben
+function drawMimicGlow(ctx, x, footY, size, t) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const pulse = 1 + Math.sin(t * 5) * 0.08;
+  const cy = footY - size * 0.38;
+  const halo = ctx.createRadialGradient(x, cy, 2, x, cy, size * 0.66 * pulse);
+  halo.addColorStop(0, 'rgba(244, 114, 182, 0.42)');
+  halo.addColorStop(0.55, 'rgba(192, 132, 252, 0.3)');
+  halo.addColorStop(1, 'rgba(192, 132, 252, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(x, cy, size * 0.66 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(233, 213, 255, 0.85)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(x, footY, size * 0.36 * pulse, size * 0.09 * pulse, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#fbcfe8';
+  for (let k = 0; k < 8; k++) {
+    const rise = (t * 0.7 + k / 8) % 1;
+    const s = 3.5 * (1 - rise) + 1;
+    ctx.globalAlpha = 1 - rise;
+    ctx.fillRect(x + Math.sin(k * 2.4 + t * 2) * size * 0.32 - s / 2, footY - rise * size * 0.85, s, s);
+  }
+  ctx.restore();
+}
+
 // Poder supremo de Doom: llamas verdes, anillos que aplastan el suelo y descargas
 function drawDoomAura(ctx, x, footY, size, t) {
   ctx.save();
@@ -1354,6 +1383,7 @@ export class VFXManager {
         ctx.restore();
       }
 
+      if (!f.isFainted && f.isMimic) drawMimicGlow(ctx, footPt.x, footPt.y + offsetY, dh, nowT);
       if (!f.isFainted && f.transformedMode && f.data.id === 'gotenks') drawMaxPower(ctx, footPt.x, footPt.y + offsetY, dh, nowT);
       if (!f.isFainted && f.transformedMode && f.data.id === 'sasuke') drawGuardian(ctx, footPt.x, footPt.y + offsetY, dh, nowT);
       if (!f.isFainted && f.transformedMode && f.data.id === 'spiderman') {

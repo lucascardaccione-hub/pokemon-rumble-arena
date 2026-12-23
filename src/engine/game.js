@@ -454,6 +454,12 @@ export class RumbleGame {
     });
     // Entre rondas, quien va en una fase menor que su rival evoluciona una fase hasta ponerse a la par
     if (this.roundNumber > 1 && this.netRole !== 'guest') this.catchUpEvolutions();
+    // Ditto se mimetiza con un rival apenas empieza la ronda (en línea, lo decide el anfitrión)
+    if (this.netRole !== 'guest') {
+      for (const f of this.fighters) {
+        if (f.data.id === 'ditto') f.copyRival(this.getEnemiesOf(f).find((e) => e.data.id !== 'ditto')?.data);
+      }
+    }
     for (const f of this.fighters) {
       if (f.data.nextEvoId) preloadSprites([f.data.nextEvoId], f.isShiny);
     }
@@ -1064,6 +1070,7 @@ export class RumbleGame {
         mhp: f.maxHp,
         evc: Math.round(f.battleEvoCharge || 0),
         ibe: f.inBattleEvolved ? 1 : 0,
+        mm: f.isMimic ? 1 : 0,
         vs: Math.round((f.visualScaleMult || 1) * 100) / 100,
         pz: Math.round((f.paralyzeTimer || 0) * 100) / 100,
         pzs: f.paralyzeStyle || '',
@@ -1195,7 +1202,11 @@ export class RumbleGame {
         f.heavyTimer = sf.hv ? 0.2 : 0;
         f.doomStrikes = (sf.ds || []).map(([x, t, y]) => ({ x, y, t }));
         f.burnTimer = sf.bf ? 1 : 0;
-        if (sf.fid && sf.fid !== f.data.id) {
+        if (!sf.mm) f.revertCopy();
+        if (sf.fid && sf.fid !== f.data.id && sf.mm) {
+          const copied = getPokemonById(sf.fid);
+          if (copied) f.copyRival(Fighter.buildDataForForm(copied));
+        } else if (sf.fid && sf.fid !== f.data.id) {
           const nextBase = getPokemonById(sf.fid);
           if (nextBase) {
             f.data = Fighter.buildDataForForm(nextBase, f.buildConfig);

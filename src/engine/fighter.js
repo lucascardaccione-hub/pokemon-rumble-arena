@@ -175,7 +175,42 @@ export class Fighter {
     });
   }
 
+  // Ditto: copia al rival (sin sus mega, gigamax ni dinamax) desde que arranca la ronda hasta que termina.
+  // Conserva su nombre y su línea (la experiencia va para Ditto) y pega más fuerte.
+  copyRival(source) {
+    this.revertCopy();
+    const form = source && getPokemonById(source.id);
+    if (!form || form.id === 'ditto') return;
+    this.homeData = this.data;
+    this.homeSignature = this.signatureSkill;
+    this.homeMaxHp = this.maxHp;
+    const { name, lineId } = this.homeData;
+    const moves = { physical: { ...source.moves.physical }, special: { ...source.moves.special }, ultimate: { ...source.moves.ultimate } };
+    this.data = { ...source, moves, name, lineId, nextEvoId: null, nextEvoName: null, evoOptions: null };
+    this.signatureSkill = getSignatureSkillForPokemon(source);
+    this.activeSpriteId = form.id;
+    this.width = form.width;
+    this.height = form.height;
+    this.maxHp = Math.round(balancedHp(form.hp) * (this.raidHpMult || 1));
+    this.hp = this.maxHp;
+    this.displayHp = this.maxHp;
+    this.jumpsLeft = this.data.maxJumps;
+    this.isMimic = true;
+  }
+
+  revertCopy() {
+    if (!this.isMimic) return;
+    this.data = this.homeData;
+    this.signatureSkill = this.homeSignature;
+    this.maxHp = this.homeMaxHp;
+    this.width = this.data.width;
+    this.height = this.data.height;
+    this.activeSpriteId = this.data.id;
+    this.isMimic = false;
+  }
+
   resetForRound(spawn, facing = 1, playSoulRevive = false) {
+    this.revertCopy();
     this.x = spawn.x;
     this.y = spawn.y;
     this.vx = 0;
@@ -399,6 +434,7 @@ export class Fighter {
       !this.transformedMode &&
       !this.transformTriggered &&
       !this.transformReady &&
+      !this.isMimic &&
       this.hp > 0 &&
       this.canAwaken(match)
     ) {
@@ -478,6 +514,7 @@ export class Fighter {
     else if (this.raidPlayers === 2) mult *= 1.14;
     else if (this.isBoss) mult *= 1.08 * (this.bossPowerScale || 1.0);
     if (this.trainingPower) mult *= this.trainingPower;
+    if (this.isMimic) mult *= 1.25;
     if (this.transformSpec?.damageMult) mult *= this.transformSpec.damageMult;
     else if (this.transformedMode === 'mega' || this.transformedMode === 'primal') mult *= 1.22;
     else if (this.transformedMode === 'gigamax' || this.transformedMode === 'dynamax') mult *= 1.24;
