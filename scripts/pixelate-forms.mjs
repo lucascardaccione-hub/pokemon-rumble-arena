@@ -17,7 +17,10 @@ const art = JSON.parse(fs.readFileSync(path.join(root, 'scripts/transform-art.js
 const HAND = ['blastoise_mega', 'scizor_mega', 'blaziken_mega', 'metagross_mega', 'garchomp_mega',
   'greninja_ash', 'swampert_mega', 'salamence_mega', 'gyarados_mega', 'ampharos_mega', 'aggron_mega', 'pikachu_gmax',
   'charizard_gmax', 'venusaur_gmax', 'blastoise_gmax', 'machamp_gmax', 'gengar_gmax'];
-const ids = [...HAND, ...art.filter((a) => !a.folder).map((a) => a.id)];
+// Las importadas desde láminas de cuadros ya tienen su propio tamaño de píxel
+const sheets = JSON.parse(fs.readFileSync(path.join(root, 'art-src/sheets.json'), 'utf8'));
+const imported = new Set(sheets.forms.map((f) => f.id));
+const ids = [...HAND, ...art.filter((a) => !a.folder).map((a) => a.id)].filter((id) => !imported.has(id));
 
 // DETAIL: cuánto píxel de más conserva cada forma. GROW: cuánto más grande se ve que su arte original.
 const DETAIL = 1.65;

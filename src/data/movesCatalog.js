@@ -94,6 +94,12 @@ for (const [formId, kind, spriteId, pokeApiId, title] of OFFICIAL_TRANSFORMS) {
   table[formId] = { kind, title, badge, spriteId, pokeApiId, scale: kind === 'gigamax' ? 1.26 : 1.14 };
 }
 
+// Solo se usan las Gigamax con dibujo animado propio; las demás pelean como Dinamax. Para sumar una, anotarla acá.
+const ANIMATED_GIGAMAX = new Set([]);
+for (const [formId, spec] of Object.entries(GIGAMAX_FORMS_BY_ID)) {
+  if (!ANIMATED_GIGAMAX.has(spec.spriteId)) delete GIGAMAX_FORMS_BY_ID[formId];
+}
+
 // Sets exportados por ID exacto de forma (no por línea) para compatibilidad limpia
 export const MEGA_CAPABLE_LINES = new Set([
   ...Object.keys(MEGA_FORMS_BY_ID),
