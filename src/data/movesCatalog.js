@@ -60,7 +60,7 @@ export const MEGA_FORMS_BY_ID = {
   lucho: { kind: 'mega', title: 'Genio Lucho', badge: '🧞 GENIO LUCHO', banner: '🧞 ¡GENIO LUCHO!', spriteId: 'lucho_mega', scale: 1.18 },
   viale: { kind: 'mega', title: 'Viale Ortodoxo', badge: '🎩 ORTODOXO', banner: '🎩 ¡VIALE SE TRANSFORMA!', spriteId: 'viale_mega', scale: 1.14 },
   samid: { kind: 'mega', title: 'El Rey de la Carne', badge: '👑 REY DE LA CARNE', banner: '👑 ¡EL REY DE LA CARNE!', spriteId: 'samid_mega', scale: 1.2 },
-  gotenks: { kind: 'mega', title: 'Gotenks Poder Máximo', badge: '⚡ PODER MÁXIMO', banner: '⚡ ¡PODER MÁXIMO SAIYAN!', spriteId: 'gotenks', scale: 1.14 },
+  gotenks: { kind: 'mega', title: 'Gotenks Poder Máximo', badge: '⚡ PODER MÁXIMO', banner: '⚡ ¡PODER MÁXIMO!', spriteId: 'gotenks', scale: 1.14 },
   spiderman: { kind: 'mega', title: 'Spiderman Simbionte', badge: '🕷️ SIMBIONTE', banner: '🕷️ ¡EL SIMBIONTE!', spriteId: 'spiderman_mega', scale: 1.14 },
   ironman: { kind: 'mega', title: 'Iron Man del Trueno', badge: '⚡ ARMADURA DEL TRUENO', banner: '⚡ ¡ARMADURA DEL TRUENO!', spriteId: 'ironman_mega', scale: 1.14 },
   doom: { kind: 'mega', title: 'Doom Supremo', badge: '🟢 PODER SUPREMO', banner: '🟢 ¡PODER SUPREMO DE DOOM!', spriteId: 'doom', scale: 1.14 },

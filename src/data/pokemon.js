@@ -2658,7 +2658,7 @@ const n3Lines = N3_CHARACTERS.map((c, i) => exclusiveLine({
   dex: `#${9011 + i}`,
   name: c.name,
   color: c.color,
-  role: `Secreto N3 • ${c.role}`,
+  role: `Secreto • ${c.role}`,
   passive: { name: c.role, badge: c.form.badge, desc: 'A 50% HP: su poder sube según la vida faltante.' },
   moves: {
     physical: { name: c.physical, color: c.color, desc: c.role },
@@ -2674,8 +2674,8 @@ export const EXCLUSIVE_LINES = [
     dex: '#9001',
     name: 'Gotenks SSJ',
     color: '#facc15',
-    role: 'Secreto SAIYAN • Guerrero de fusión',
-    passive: { name: 'Super Saiyan', badge: '💠 SUPER SAIYAN', desc: 'A 50% HP: su poder sube según la vida faltante.' },
+    role: 'Secreto • Guerrero de fusión',
+    passive: { name: 'Super Guerrero', badge: '💠 SUPER GUERRERO', desc: 'A 50% HP: su poder sube según la vida faltante.' },
     moves: {
       physical: { name: 'Ráfaga de Puños', desc: 'Golpes veloces de fusión.' },
       special: { name: 'Rosquilla Galáctica', desc: 'Anillos de energía dorada.' },
@@ -2688,7 +2688,7 @@ export const EXCLUSIVE_LINES = [
     dex: '#9002',
     name: 'Sasuke',
     color: '#8b5cf6',
-    role: 'Secreto UCHIHA • Ninja del rayo y el fuego',
+    role: 'Secreto • Ninja del rayo y el fuego',
     passive: { name: 'Sharingan', badge: '👁️ SHARINGAN', desc: 'A 50% HP: su poder sube según la vida faltante.' },
     moves: {
       physical: { name: 'Corte Chidori', desc: 'Tajo de espada cargado de rayos.' },
@@ -2702,7 +2702,7 @@ export const EXCLUSIVE_LINES = [
     dex: '#9003',
     name: 'Spiderman',
     color: '#ef4444',
-    role: 'Secreto DOOM • Trepamuros',
+    role: 'Secreto • Trepamuros',
     passive: { name: 'Sentido Arácnido', badge: '🕷️ SENTIDO ARÁCNIDO', desc: 'A 50% HP: su poder sube según la vida faltante.' },
     moves: {
       physical: { name: 'Combo Acrobático', desc: 'Golpes y patadas veloces.' },
@@ -2716,7 +2716,7 @@ export const EXCLUSIVE_LINES = [
     dex: '#9004',
     name: 'Doctor Doom',
     color: '#22c55e',
-    role: 'Secreto DOOM • Hechicero blindado',
+    role: 'Secreto • Hechicero blindado',
     passive: { name: 'Armadura de Latveria', badge: '🛡️ LATVERIA', desc: 'A 50% HP: su poder sube según la vida faltante.' },
     moves: {
       physical: { name: 'Guantelete Arcano', color: '#4ade80', desc: 'Golpe cargado de magia.' },
@@ -2730,7 +2730,7 @@ export const EXCLUSIVE_LINES = [
     dex: '#9005',
     name: 'Iron Man',
     color: '#f59e0b',
-    role: 'Secreto DOOM • Armadura voladora',
+    role: 'Secreto • Armadura voladora',
     passive: { name: 'Reactor Arc', badge: '💠 REACTOR', desc: 'A 50% HP: su poder sube según la vida faltante.' },
     moves: {
       physical: { name: 'Puño de Choque', color: '#7dd3fc', desc: 'Golpe con onda de choque.' },
@@ -2746,7 +2746,7 @@ export const EXCLUSIVE_LINES = [
     type: 'rock',
     typeLabel: 'Roca',
     color: '#d97706',
-    role: 'Secreto BRAINROT • Bateador nocturno',
+    role: 'Secreto • Bateador nocturno',
     passive: { name: 'Hora del Sahur', badge: '🥁 SAHUR', desc: 'A 50% HP: su poder sube según la vida faltante.' },
     moves: {
       physical: { name: 'Palazo', color: '#d6b08a', desc: 'Golpe con su palo de madera.' },
@@ -2762,7 +2762,7 @@ export const EXCLUSIVE_LINES = [
     type: 'water',
     typeLabel: 'Agua',
     color: '#0ea5e9',
-    role: 'Secreto BRAINROT • Tiburón con zapatillas',
+    role: 'Secreto • Tiburón con zapatillas',
     passive: { name: 'Zapatillas Turbo', badge: '👟 TURBO', desc: 'A 50% HP: su poder sube según la vida faltante.' },
     moves: {
       physical: { name: 'Cañonazo a Quemarropa', color: '#38bdf8', desc: 'Golpe con estallido de agua.' },
@@ -2776,7 +2776,7 @@ export const EXCLUSIVE_LINES = [
     dex: '#9008',
     name: 'Mauro Viale',
     color: '#38bdf8',
-    role: 'Secreto TVARGENTINA • Conductor en vivo',
+    role: 'Secreto • Conductor en vivo',
     passive: { name: 'Al Aire', badge: '📺 AL AIRE', desc: 'A 50% HP: su poder sube según la vida faltante.' },
     moves: {
       physical: { name: 'Cachetazo en Vivo', color: '#7dd3fc', desc: 'Golpe de palma con estela celeste.' },
@@ -2790,7 +2790,7 @@ export const EXCLUSIVE_LINES = [
     dex: '#9009',
     name: 'Alberto Samid',
     color: '#dc2626',
-    role: 'Secreto TVARGENTINA • El Rey de la Carne',
+    role: 'Secreto • El Rey de la Carne',
     passive: { name: 'Parrilla Prendida', badge: '🥩 PARRILLA', desc: 'A 50% HP: su poder sube según la vida faltante.' },
     moves: {
       physical: { name: 'Puño de Matarife', color: '#f87171', desc: 'Golpe pesado de carnicero.' },
@@ -2805,7 +2805,7 @@ export const EXCLUSIVE_LINES = [
     dex: '#9010',
     name: 'Genio',
     color: '#facc15',
-    role: 'Secreto GENIO • El grito que aturde',
+    role: 'Secreto • El grito que aturde',
     passive: { name: 'Garganta de Oro', badge: '📢 A LOS GRITOS', desc: 'A 50% HP: su poder sube según la vida faltante.' },
     moves: {
       physical: { name: 'Dedazo', color: '#7dd3fc', desc: 'Señala con todo el brazo.' },
@@ -2819,7 +2819,7 @@ export const EXCLUSIVE_LINES = [
     dex: '#9029',
     name: 'Lucho',
     color: '#facc15',
-    role: 'Secreto GENIO • Látigo, auriculares y rayos',
+    role: 'Secreto • Látigo, auriculares y rayos',
     passive: { name: 'Tres Deseos', badge: '🧞 DESEOS', desc: 'A 50% HP: su poder sube según la vida faltante.' },
     moves: {
       physical: { name: 'Latigazo', color: '#d6b08a', desc: 'Chasquea el látigo.' },
