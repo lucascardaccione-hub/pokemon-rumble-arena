@@ -156,6 +156,40 @@ function figureTop({ image, sx, sy, sw, sh }) {
   return figureTops.get(key);
 }
 
+// Tsunami: una pared de agua con cresta enrollada que avanza apoyada en el piso
+function drawTsunami(ctx, base, dir, t) {
+  ctx.save();
+  ctx.translate(base.x, base.y);
+  ctx.scale(dir, 1);
+  const layers = [['rgba(3, 105, 161, 0.92)', 1.12, -46], ['rgba(14, 165, 233, 0.9)', 0.96, -14], ['rgba(125, 211, 252, 0.85)', 0.7, 14]];
+  layers.forEach(([color, k, shift], i) => {
+    const sway = Math.sin(t * 9 + i * 1.7) * 9;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(shift - 330 * k, 6);
+    ctx.bezierCurveTo(shift - 210 * k, -20, shift - 120 * k, -250 * k - sway, shift + 30 * k, -270 * k - sway);
+    ctx.bezierCurveTo(shift + 150 * k, -282 * k, shift + 175 * k, -190 * k + sway, shift + 100 * k, -165 * k);
+    ctx.bezierCurveTo(shift + 112 * k, -215 * k, shift + 45 * k, -205 * k, shift + 40 * k, -150 * k);
+    ctx.bezierCurveTo(shift + 40 * k, -80 * k, shift + 100 * k, -40, shift + 135 * k, 6);
+    ctx.closePath();
+    ctx.fill();
+  });
+  ctx.fillStyle = '#f0f9ff';
+  for (let k = 0; k < 34; k++) {
+    const a = (k / 34) * 2.6 - 2.3;
+    const jitter = (t * 3 + k * 0.37) % 1;
+    ctx.beginPath();
+    ctx.arc(30 + Math.cos(a) * (125 + jitter * 34), -180 + Math.sin(a) * (95 + jitter * 30), 8 - jitter * 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let k = 0; k < 22; k++) {
+    ctx.beginPath();
+    ctx.arc(-300 + ((k * 47 + t * 260) % 440), -6 - Math.abs(Math.sin(t * 7 + k)) * 16, 5 + (k % 4), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 // Armadura del trueno: resplandor y chispas (el martillo y el escudo vienen en el sprite)
 function drawThunderArms(ctx, x, footY, size, t, dir) {
   ctx.save();
@@ -293,7 +327,7 @@ export class VFXManager {
     const dexNum = overrideApiId || Number(String(poke.dex || '').replace(/\D/g, '')) || 0;
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    const primaryUrl = poke.noType
+    const primaryUrl = poke.exclusive
       ? `./assets/pmd/${poke.id}_idle.png`
       : dexNum
       ? `./media/art/${isShiny ? 'shiny/' : ''}${dexNum}.png`
@@ -379,7 +413,7 @@ export class VFXManager {
     const filter = f.getVisualFilter ? f.getVisualFilter() : 'none';
     if (filter && filter !== 'none') ctx.filter = filter;
     // Los secretos llenan casi todo su cuadro: se ajustan a la franja para que no se corte la cabeza
-    const top = f.data?.noType ? figureTop(frame) : null;
+    const top = f.data?.exclusive ? figureTop(frame) : null;
     const box = top === null ? size : 176 / Math.max(0.2, 0.875 - top);
     const boxY = top === null ? -size * 0.71 : -26 - 78 - top * box;
     ctx.drawImage(frame.image, frame.sx, frame.sy, frame.sw, frame.sh, -box / 2, boxY, box, box);
@@ -963,7 +997,7 @@ export class VFXManager {
     fighters.forEach((f) => {
       if (f.isFainted || !f.onGround) return;
       const at = this.projectToScreen(f.x, f.y, 0, width, height);
-      const rx = f.width * 0.72 * (f.visualScaleMult || 1);
+      const rx = (f.transformSpec?.bodyScale ? f.data.width : f.width) * 0.72 * (f.visualScaleMult || 1);
       const team = f.team === 0 ? '#38bdf8' : '#fb7185';
       ctx.save();
       ctx.fillStyle = 'rgba(2, 4, 12, 0.45)';
@@ -986,7 +1020,7 @@ export class VFXManager {
       const zOff = ((idx % 3) - 1) * 0.08 + (f.team === 0 ? 0.03 : -0.03);
       const footPt = this.projectToScreen(f.x, f.y, zOff, width, height);
       const transformScale = f.visualScaleMult || 1.0;
-      const cellPx = f.height * 2.85 * (f.isBoss ? 1.15 : 1.0) * transformScale;
+      const cellPx = (f.transformSpec?.bodyScale ? f.data.height : f.height) * 2.85 * (f.isBoss ? 1.15 : 1.0) * transformScale;
       const topPt = this.projectToScreen(f.x, f.y - cellPx, zOff, width, height);
       const drawSize = Math.max(48, Math.abs(footPt.y - topPt.y));
 
@@ -1732,6 +1766,12 @@ export class VFXManager {
       const dir = p.vx >= 0 ? 1 : -1;
       const r = Math.max(18, (p.radius || 16) * 1.38);
 
+      // La ola es su propio dibujo, sin estela ni halo
+      if (p.kind === 'tsunami') {
+        drawTsunami(ctx, this.projectToScreen(p.x, p.y + 90, 0.18, width, height), dir, nowT);
+        continue;
+      }
+
       // Estela luminosa doble (núcleo + cinta energética helicoidal)
       if (Array.isArray(p.trail) && p.trail.length > 1) {
         ctx.save();
@@ -1864,16 +1904,53 @@ export class VFXManager {
         ctx.moveTo(-dir * s, 0);
         ctx.lineTo(-dir * s * 3.4, 0);
         ctx.stroke();
-      } else if (p.kind === 'sahur_wave') {
-        // Ondas de sonido que avanzan
+      } else if (p.kind === 'bat_rock' || p.kind === 'sahur_fire') {
+        const fire = p.kind === 'sahur_fire';
+        const s = r * (fire ? 1.25 : 0.95);
+        if (fire) {
+          // Llamas que quedan atrás
+          for (let k = 0; k < 9; k++) {
+            const back = k / 9;
+            ctx.fillStyle = hexToRgba(k % 3 ? '#f97316' : '#fde047', 0.85 - back * 0.7);
+            ctx.beginPath();
+            ctx.arc(-dir * s * (0.5 + back * 3), Math.sin(nowT * 28 + k * 2) * s * 0.5 * back, s * (1.05 - back * 0.7), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.rotate(nowT * 11 * dir);
+        ctx.fillStyle = fire ? '#7c2d12' : '#8d857c';
+        ctx.strokeStyle = fire ? '#fbbf24' : '#3f3a36';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        [1, 0.82, 1.06, 0.78, 0.98, 0.86, 1.02].forEach((d, k) => {
+          const a = (k / 7) * Math.PI * 2;
+          ctx[k ? 'lineTo' : 'moveTo'](Math.cos(a) * s * d, Math.sin(a) * s * d);
+        });
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.5, -s * 0.2);
+        ctx.lineTo(0, s * 0.1);
+        ctx.lineTo(s * 0.35, -s * 0.35);
+        ctx.stroke();
+      } else if (p.kind === 'water_cannon') {
         ctx.scale(dir, 1);
-        ctx.lineCap = 'round';
-        for (let k = 0; k < 3; k++) {
-          ctx.strokeStyle = k ? hexToRgba('#fbbf24', 0.9 - k * 0.25) : '#fef3c7';
-          ctx.lineWidth = 5 - k;
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.75)';
+        ctx.beginPath();
+        ctx.moveTo(r * 1.1, 0);
+        ctx.quadraticCurveTo(r * 0.6, -r, -r * 2.8, -r * 0.35);
+        ctx.quadraticCurveTo(-r * 1.6, 0, -r * 2.8, r * 0.35);
+        ctx.quadraticCurveTo(r * 0.6, r, r * 1.1, 0);
+        ctx.fill();
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath();
+        ctx.ellipse(r * 0.35, 0, r * 0.6, r * 0.42, 0, 0, Math.PI * 2);
+        ctx.fill();
+        for (let k = 0; k < 6; k++) {
           ctx.beginPath();
-          ctx.arc(-k * 15 - r * 0.6, 0, r * (1.25 - k * 0.2 + Math.sin(nowT * 24 + k) * 0.08), -1, 1);
-          ctx.stroke();
+          ctx.arc(-r * (0.6 + ((nowT * 6 + k * 0.45) % 2.4)), Math.sin(k * 2.4) * r * 0.9, 3 + (k % 3), 0, Math.PI * 2);
+          ctx.fill();
         }
       } else if (p.kind === 'doom_bolt' || p.kind === 'doomult') {
         const s = r * (p.kind === 'doomult' ? 1.7 : 1.05);
@@ -2465,7 +2542,7 @@ export class VFXManager {
       const isColossal = tKind === 'gigamax' || tKind === 'dynamax';
       const zOff = ((f.slot % 3) - 1) * 0.08 + (f.team === 0 ? 0.03 : -0.03);
       const footPt = this.projectToScreen(f.x, f.y, zOff, width, height);
-      const topPt = this.projectToScreen(f.x, f.y - f.height * 2.85 * (f.visualScaleMult || 1.2), zOff, width, height);
+      const topPt = this.projectToScreen(f.x, f.y - (f.transformSpec?.bodyScale ? f.data.height : f.height) * 2.85 * (f.visualScaleMult || 1.2), zOff, width, height);
       const dh = Math.max(76, Math.abs(footPt.y - topPt.y));
       const cx = footPt.x;
       const cy = footPt.y - dh * 0.48;

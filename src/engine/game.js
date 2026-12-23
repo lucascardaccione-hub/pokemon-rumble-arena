@@ -375,7 +375,7 @@ export class RumbleGame {
     assignDistinctSkins(this.fighters.map((fighter) => ({ fighter, cpu: Boolean(fighter.isCpuTag) })));
 
     this.teamSize = Math.max(teamCounts[0], teamCounts[1], 1);
-    audio.startBattleMusic({ boss: this.fighters.some((f) => f.isBoss), secret: this.fighters.some((f) => f.data.noType) });
+    audio.startBattleMusic({ boss: this.fighters.some((f) => f.isBoss), secret: this.fighters.some((f) => f.data.exclusive) });
     this.beginRound();
   }
 

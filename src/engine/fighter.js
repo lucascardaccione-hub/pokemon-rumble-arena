@@ -39,7 +39,7 @@ export class Fighter {
       clonedData.nextEvoName = next.name;
     }
 
-    if (pokemonData.noType) return clonedData; // sin MT, tipos alternativos ni aspectos
+    if (pokemonData.exclusive) return clonedData; // sin MT, tipos alternativos ni aspectos
 
     if (build?.deltaType) {
       const dMeta = getElementMeta(build.deltaType);
@@ -92,8 +92,8 @@ export class Fighter {
     this.isBoss = isBoss;
     this.bossPowerScale = extra.bossPowerScale || 1.0;
     this.raidPlayers = isBoss ? Math.max(0, Number(extra.raidPlayers) || 0) : 0;
-    this.isShiny = isShiny && !clonedData.noType;
-    this.altSkin = clonedData.noType ? null : build?.altSkin || extra.altSkin || null;
+    this.isShiny = isShiny && !clonedData.exclusive;
+    this.altSkin = clonedData.exclusive ? null : build?.altSkin || extra.altSkin || null;
     this.altSkinMeta = getAltSkinMeta(this.altSkin);
     this.wildShinyProc = Boolean(build?.wildShinyProc);
     this.zMovesEnabled = extra.zMovesEnabled !== false;
@@ -189,6 +189,10 @@ export class Fighter {
     this.ultimateUnlocked = false;
     this.ultimateUsed = false;
     this.passiveActive = false;
+    if (this.transformSpec?.bodyScale) {
+      this.width = this.data.width;
+      this.height = this.data.height;
+    }
     this.transformedMode = null;
     this.transformSpec = null;
     this.transformReady = false;
@@ -450,6 +454,11 @@ export class Fighter {
     this.transformSpec = spec;
     this.activeSpriteId = spec.spriteId || this.data.id;
     this.visualScaleMult = Math.max(this.baseVisualScale || 1, spec.scale || 1.2);
+    if (spec.bodyScale) {
+      this.visualScaleMult = (this.baseVisualScale || 1) * spec.bodyScale;
+      this.width = this.data.width * spec.bodyScale;
+      this.height = this.data.height * spec.bodyScale;
+    }
     this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * 0.1));
     this.poiseHits = 0;
     this.paralyzeTimer = 0;
@@ -468,7 +477,8 @@ export class Fighter {
     else if (this.raidPlayers === 3) mult *= 1.25;
     else if (this.raidPlayers === 2) mult *= 1.14;
     else if (this.isBoss) mult *= 1.08 * (this.bossPowerScale || 1.0);
-    if (this.transformedMode === 'mega' || this.transformedMode === 'primal') mult *= 1.22;
+    if (this.transformSpec?.damageMult) mult *= this.transformSpec.damageMult;
+    else if (this.transformedMode === 'mega' || this.transformedMode === 'primal') mult *= 1.22;
     else if (this.transformedMode === 'gigamax' || this.transformedMode === 'dynamax') mult *= 1.24;
     if (this.attackBuffTimer > 0) mult *= 1.25;
     if (this.passiveActive) {
@@ -1306,8 +1316,8 @@ export class Fighter {
       web_shot: { color: '#e2e8f0', vx: 760, homing: 1.4, radius: 22, sfx: 'energyRay', paralyze: 1.75, paralyzeStyle: 'web', knockX: 80, knockY: -40 },
       doom_bolt: { color: '#4ade80', vx: 860, homing: 1.2, radius: 25, sfx: 'blackFlame' },
       repulsor: { color: '#7dd3fc', vx: 1080, homing: 0.6, radius: 21, sfx: 'energyRay' },
-      sahur_wave: { color: '#fbbf24', vx: 720, homing: 1.4, radius: 28, sfx: 'energyRay', paralyze: 1.5, knockX: 90, knockY: -50 },
-      tide_shot: { color: '#38bdf8', vx: 920, homing: 1, radius: 25, sfx: 'water' },
+      rock_volley: { kind: 'bat_rock', color: '#a8a29e', vx: 780, homing: 0.9, radius: 22, sfx: 'energyRay', paralyze: 1, fan: [-150, 0, 110], knockX: 130, knockY: -90 },
+      water_volley: { kind: 'water_cannon', color: '#38bdf8', vx: 900, homing: 0.7, radius: 22, sfx: 'water', fan: [-160, 0, 130], knockX: 170, knockY: -80 },
     };
     const shot = SHOTS[bh];
     if (shot) {
@@ -1319,30 +1329,32 @@ export class Fighter {
       const ox = this.x + dir * (this.width * 0.65);
       const oy = this.centerY - 4;
       match.vfx.spawnShockwave(ox, oy, 74, shot.ring || shot.color, 6, 0.26);
-      match.spawnProjectile(this, {
-        kind: bh,
-        elemType,
-        category: 'special',
-        x: ox,
-        y: oy,
-        vx: dir * shot.vx,
-        vy: 0,
-        homing: shot.homing,
-        radius: shot.radius,
-        damage: skill.power,
-        color: shot.color,
-        coreColor: shot.core || '#ffffff',
-        knockX: dir * (shot.knockX || 360),
-        knockY: shot.knockY || -150,
-        hitstun: 0.28,
-        poiseDamage: 4,
-        burn: shot.burn || 0,
-        blackFlame: Boolean(shot.blackFlame),
-        paralyze: shot.paralyze || 0,
-        paralyzeStyle: shot.paralyzeStyle,
-        maxDistance: 900,
-        life: 1.7,
-      });
+      for (const spread of shot.fan || [0]) {
+        match.spawnProjectile(this, {
+          kind: shot.kind || bh,
+          elemType,
+          category: 'special',
+          x: ox,
+          y: oy,
+          vx: dir * shot.vx,
+          vy: spread,
+          homing: shot.homing,
+          radius: shot.radius,
+          damage: skill.power,
+          color: shot.color,
+          coreColor: shot.core || '#ffffff',
+          knockX: dir * (shot.knockX || 360),
+          knockY: shot.knockY || -150,
+          hitstun: 0.28,
+          poiseDamage: 4,
+          burn: shot.burn || 0,
+          blackFlame: Boolean(shot.blackFlame),
+          paralyze: shot.paralyze || 0,
+          paralyzeStyle: shot.paralyzeStyle,
+          maxDistance: 900,
+          life: 1.7,
+        });
+      }
       return;
     }
 
@@ -1621,7 +1633,7 @@ export class Fighter {
     this.comboResetTimer = 1.25;
     const isFinisher = this.comboStep === 4;
     // Golpes con magia u onda de choque en el puño
-    const aura = this.data.noType && this.data.moves.physical.color;
+    const aura = this.data.exclusive && this.data.moves.physical.color;
     if (aura) {
       const fx = this.x + this.facing * this.width * 0.7;
       match.vfx.spawnShockwave(fx, this.centerY, isFinisher ? 76 : 46, aura, isFinisher ? 6 : 4, 0.22);
@@ -2218,7 +2230,7 @@ export class Fighter {
       // Metagross, Lugia, Kyogre, Groudon, Rayquaza, Rotom y cualquier línea adicional
       const elem = move.type || this.data.type;
       // Los personajes secretos disparan lo suyo (telaraña, magia o rayo) en vez del proyectil del tipo
-      const own = this.data.noType && move.projKind;
+      const own = this.data.exclusive && move.projKind;
       const meta = own ? { color: move.color, core: '#ffffff', projKind: move.projKind, sfx: move.projKind === 'doom_bolt' ? 'blackFlame' : 'energyRay' } : getElementMeta(elem);
       audio.play(meta.sfx || 'aura');
       match.vfx.spawnBurst(ox, oy, 8, { color: meta.color, speedMax: 165 });
@@ -2268,7 +2280,7 @@ export class Fighter {
     this.invulnTimer = 0.24;
     this.attackAnimTimer = 0.36;
     audio.play('ultimate');
-    if (move.projKind) audio.play({ kirin: 'kirin', doomult: 'kirin', superghost: 'ghosts' }[move.projKind] || 'energyRay');
+    if (move.projKind) audio.play({ kirin: 'kirin', doomult: 'kirin', superghost: 'ghosts', tsunami: 'water', sahur_fire: 'fire' }[move.projKind] || 'energyRay');
     if (audio.playPokemonCry) {
       audio.playPokemonCry(this.data.id, 'ult');
     }
@@ -2325,9 +2337,9 @@ export class Fighter {
       }
     } else {
       // Ultimate DE LEJOS: lanza un Poder energético y si acierta el disparo se dispara la animación en primer plano
-      this.state = 'shoot';
+      this.state = move.swing ? 'attack2' : 'shoot';
       this.actionAnim = '';
-      this.setActionAnim('shoot');
+      this.setActionAnim(this.state);
 
       const ox = this.x + dir * (this.width * 0.66);
       const oy = this.y - (this.data.muzzleY || this.height * 0.58);
@@ -2364,7 +2376,7 @@ export class Fighter {
         hitstun: 0.38,
         heavy: true,
         poiseDamage: 4,
-        burn: ultType === 'fire' ? 3.0 : 0,
+        burn: move.burn || (ultType === 'fire' ? 3.0 : 0),
         type: ultType,
       };
 
@@ -2373,11 +2385,12 @@ export class Fighter {
         isUltimateShot: true,
         category: ultCat,
         x: ox,
-        y: oy,
-        vx: dir * 775,
+        // La ola sale del piso
+        y: move.wave ? match.stage.groundY - 90 : oy,
+        vx: dir * (move.speed || 775),
         vy: 0,
-        homing: ultProjKind === 'superghost' ? 2 : 0.5,
-        radius: 25,
+        homing: move.wave ? 0 : ultProjKind === 'superghost' ? 2 : 0.5,
+        radius: move.radius || 25,
         damage: move.power,
         color: ultColor,
         elemType: ultType,
@@ -2388,7 +2401,7 @@ export class Fighter {
         poiseDamage: 4,
         burn: ultPayload.burn,
         shuriken: ultProjKind === 'shuriken' || ultProjKind === 'leaf',
-        life: 1.75,
+        life: move.wave ? 2.8 : 1.75,
         ultPayload,
       });
     }

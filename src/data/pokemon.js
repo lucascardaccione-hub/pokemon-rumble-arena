@@ -2619,7 +2619,7 @@ const ALL_LINES = [...RAW_LINES, ...RAW_LEGENDARY_LINES, ...RAW_SECRET_LINES, ..
 // Personajes exclusivos de un código. Quedan fuera de ALL_GAME_LINES: no salen de rival ni de jefe, ni están en la
 // tienda, el Gacha o FASO. No tienen tipo (ni ventajas ni debilidades), Shiny ni equipamiento.
 const mewtwo = RAW_LEGENDARY_LINES.find((l) => l.lineId === 'mewtwo').stages[0];
-function exclusiveLine({ id, code, dex, name, color, role, passive, moves }) {
+function exclusiveLine({ id, code, dex, name, color, role, passive, moves, type, typeLabel }) {
   const line = hydrateLine({
     lineId: id,
     isSecret: true,
@@ -2633,10 +2633,11 @@ function exclusiveLine({ id, code, dex, name, color, role, passive, moves }) {
         name,
         isLegendary: false,
         isSecret: true,
-        noType: true,
-        type: 'normal',
+        exclusive: true,
+        noType: !type,
+        type: type || 'normal',
         secondaryType: null,
-        typeLabel: 'Sin tipo',
+        typeLabel: typeLabel || 'Sin tipo',
         role,
         passive: { kind: 'aura', ...passive },
         moves: {
@@ -2726,13 +2727,15 @@ export const EXCLUSIVE_LINES = [
     code: 'BRAINROT',
     dex: '#9006',
     name: 'Tung Tung Tung Sahur',
+    type: 'rock',
+    typeLabel: 'Roca',
     color: '#d97706',
     role: 'Secreto BRAINROT • Bateador nocturno',
     passive: { name: 'Hora del Sahur', badge: '🥁 SAHUR', desc: 'A 50% HP: su poder sube según la vida faltante.' },
     moves: {
-      physical: { name: 'Batazo', color: '#fbbf24', desc: 'Golpe de bate.' },
-      special: { name: 'Bola de Fuego del Bate', color: '#f59e0b', projKind: 'fire', desc: 'Llamarada dorada que sale del bate.' },
-      ultimate: { name: 'Tung Tung Tung', color: '#fbbf24', projKind: 'unibeam', desc: 'Descarga dorada a toda potencia.' },
+      physical: { name: 'Palazo', color: '#d6b08a', desc: 'Golpe con su palo de madera.' },
+      special: { name: 'Roca Bateada', color: '#a8a29e', projKind: 'bat_rock', desc: 'Lanza una roca de un batazo.' },
+      ultimate: { name: 'Palazo Ígneo', color: '#f97316', projKind: 'sahur_fire', swing: true, power: 245, burn: 3, radius: 40, speed: 850, desc: 'Un palazo dispara una roca en llamas demoledora.' },
     },
   }),
   exclusiveLine({
@@ -2740,13 +2743,15 @@ export const EXCLUSIVE_LINES = [
     code: 'BRAINROT',
     dex: '#9007',
     name: 'Tralalero Tralala',
+    type: 'water',
+    typeLabel: 'Agua',
     color: '#0ea5e9',
     role: 'Secreto BRAINROT • Tiburón con zapatillas',
     passive: { name: 'Zapatillas Turbo', badge: '👟 TURBO', desc: 'A 50% HP: su poder sube según la vida faltante.' },
     moves: {
-      physical: { name: 'Puño Tiburón', color: '#38bdf8', desc: 'Puñetazo con estela de agua.' },
-      special: { name: 'Chorro Marino', color: '#38bdf8', projKind: 'water', desc: 'Chorro de agua a presión.' },
-      ultimate: { name: 'Tsunami Tralala', color: '#0ea5e9', projKind: 'unibeam', desc: 'Un torrente que barre la arena.' },
+      physical: { name: 'Cañonazo a Quemarropa', color: '#38bdf8', desc: 'Golpe con estallido de agua.' },
+      special: { name: 'Cañón de Agua', color: '#38bdf8', projKind: 'water_cannon', desc: 'Cañonazo de agua a presión.' },
+      ultimate: { name: 'Tsunami Gigante', color: '#0ea5e9', projKind: 'tsunami', wave: true, power: 205, radius: 100, speed: 560, desc: 'Una ola gigante que arrasa la arena.' },
     },
   }),
 ];

@@ -47,6 +47,8 @@ export const DELTA_CANDIDATE_TYPES = [
 //      Solo 'pikachu' tiene Gigamax ('pichu'/'raichu' solo Dinamax).
 // ============================================================================
 export const MEGA_FORMS_BY_ID = {
+  tungsahur: { kind: 'mega', title: 'Sahur Gigante', badge: '🪵 GIGANTE', banner: '🪵 ¡SAHUR GIGANTE!', spriteId: 'tungsahur', bodyScale: 2, damageMult: 2 },
+  tralalero: { kind: 'mega', title: 'Tralalero Gigante', badge: '🦈 GIGANTE', banner: '🦈 ¡TRALALERO GIGANTE!', spriteId: 'tralalero', bodyScale: 2, damageMult: 2 },
   gotenks: { kind: 'mega', title: 'Gotenks Poder Máximo', badge: '⚡ PODER MÁXIMO', banner: '⚡ ¡PODER MÁXIMO SAIYAN!', spriteId: 'gotenks', scale: 1.14 },
   spiderman: { kind: 'mega', title: 'Spiderman Simbionte', badge: '🕷️ SIMBIONTE', banner: '🕷️ ¡EL SIMBIONTE!', spriteId: 'spiderman_mega', scale: 1.14 },
   ironman: { kind: 'mega', title: 'Iron Man del Trueno', badge: '⚡ ARMADURA DEL TRUENO', banner: '⚡ ¡ARMADURA DEL TRUENO!', spriteId: 'ironman_mega', scale: 1.14 },
@@ -148,7 +150,7 @@ export function resolveTransformationForForm(pokeData, combatSettings = {}) {
 
   const megaSpec = allowMega ? MEGA_FORMS_BY_ID[formId] || PRIMAL_FORMS_BY_ID[formId] || null : null;
   const gigaSpec = allowDyna ? GIGAMAX_FORMS_BY_ID[formId] || null : null;
-  const dynaSpec = allowDyna && !pokeData.noType
+  const dynaSpec = allowDyna && !pokeData.exclusive
     ? {
         kind: 'dynamax',
         title: `${pokeData.name} Dinamax`,
@@ -185,8 +187,8 @@ export const SIGNATURE_SKILLS_BY_LINE = {
   spiderman: { name: 'Red Paralizante', icon: '🕸️', type: 'normal', behavior: 'web_shot', power: 66, desc: 'Dispara una red que inmoviliza al rival por 1.75s.' },
   doom: { name: 'Rayo de Latveria', icon: '🟢', type: 'normal', behavior: 'doom_bolt', power: 90, desc: 'Un rayo de magia verde que cruza la arena.' },
   ironman: { name: 'Repulsor', icon: '💠', type: 'normal', behavior: 'repulsor', power: 88, desc: 'Disparo veloz de los propulsores de la mano.' },
-  tungsahur: { name: 'Llamada del Sahur', icon: '🥁', type: 'normal', behavior: 'sahur_wave', power: 70, desc: 'Ondas de sonido que aturden al rival por 1.5s.' },
-  tralalero: { name: 'Mordida de Marea', icon: '🌊', type: 'normal', behavior: 'tide_shot', power: 88, desc: 'Un torrente veloz disparado desde las fauces.' },
+  tungsahur: { name: 'Lluvia de Rocas', icon: '🪨', type: 'rock', behavior: 'rock_volley', power: 42, desc: 'Batea tres rocas que aturden al rival.' },
+  tralalero: { name: 'Triple Cañonazo', icon: '💦', type: 'water', behavior: 'water_volley', power: 44, desc: 'Tres cañonazos de agua en abanico.' },
   gotenks: { name: 'Rayo de Energía', icon: '⚡', type: 'normal', behavior: 'energy_ray', power: 92, desc: 'Un rayo de energía que cruza la arena.' },
   sasuke: { name: 'Amaterasu', icon: '🖤', type: 'fire', behavior: 'amaterasu', power: 66, desc: 'Llamas negras que siguen quemando al rival durante 10 segundos.' },
   alakazam: {
@@ -703,7 +705,7 @@ export function assignDistinctSkins(entries) {
   const lookOf = (f) => [Boolean(f.isShiny), f.altSkin || '', f.data.isDelta ? f.data.type : ''].join('|');
   const done = [];
   for (const { fighter } of [...entries].sort((a, b) => Number(a.cpu) - Number(b.cpu))) {
-    if (fighter.data.noType) continue; // los personajes de código no tienen Shiny ni aspectos
+    if (fighter.data.exclusive) continue; // los personajes de código no tienen Shiny ni aspectos
     const taken = new Set(done.filter((o) => o.team !== fighter.team && lineOf(o) === lineOf(fighter)).map(lookOf));
     const shiny = Boolean(fighter.isShiny);
     const options = [

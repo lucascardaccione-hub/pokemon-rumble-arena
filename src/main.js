@@ -1425,8 +1425,8 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
   const ult = (altType && altType !== poke.type && getAltUltimate(poke.moves.ultimate, altType)) || poke.moves.ultimate;
 
   let builderHtml = '';
-  if (poke.noType) {
-    builderHtml = `<div class="builder-box"><span class="builder-hint">✨ Personaje secreto: sin tipo, Shiny ni equipamiento.</span></div>`;
+  if (poke.exclusive) {
+    builderHtml = `<div class="builder-box"><span class="builder-hint">✨ Personaje secreto: ${poke.noType ? 'sin tipo, ' : 'sin '}Shiny ni equipamiento.</span></div>`;
   } else if (allowPlayerBuild && !progression.isUnlocked(evoStatus.lineId)) {
     builderHtml = `<div class="builder-box"><span class="builder-hint">🔒 Desbloquea este Pokémon para equiparle MT, Ultimate y skin.</span></div>`;
   } else if (canEquip) {

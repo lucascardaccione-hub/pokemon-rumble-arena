@@ -434,7 +434,7 @@ class ArcadeAudio {
     if (!this.ctx) return null;
     const poke = getPokemonById(idOrLineId);
     const dexNum = Number(String(poke?.dex || '').replace(/\D/g, '')) || 0;
-    if (!dexNum || poke.noType) return null; // los personajes de código no tienen grito
+    if (!dexNum || poke.exclusive) return null; // los personajes de código no tienen grito
 
     if (this.cryBufferCache.has(dexNum)) {
       const entry = this.cryBufferCache.get(dexNum);
