@@ -1300,6 +1300,7 @@ export class Fighter {
       this.state = 'shoot';
       this.actionAnim = '';
       this.setActionAnim('shoot');
+      audio.play(black ? 'blackFlame' : 'energyRay');
       const ox = this.x + dir * (this.width * 0.65);
       const oy = this.centerY - 4;
       match.vfx.spawnShockwave(ox, oy, 74, black ? '#7c3aed' : '#fde047', 6, 0.26);
@@ -2241,6 +2242,7 @@ export class Fighter {
     this.invulnTimer = 0.24;
     this.attackAnimTimer = 0.36;
     audio.play('ultimate');
+    if (move.projKind) audio.play(move.projKind === 'kirin' ? 'kirin' : 'ghosts');
     if (audio.playPokemonCry) {
       audio.playPokemonCry(this.data.id, 'ult');
     }

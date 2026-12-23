@@ -374,7 +374,7 @@ export class RumbleGame {
     assignDistinctSkins(this.fighters.map((fighter) => ({ fighter, cpu: Boolean(fighter.isCpuTag) })));
 
     this.teamSize = Math.max(teamCounts[0], teamCounts[1], 1);
-    audio.startBattleMusic({ boss: this.fighters.some((f) => f.isBoss) });
+    audio.startBattleMusic({ boss: this.fighters.some((f) => f.isBoss), secret: this.fighters.some((f) => f.data.noType) });
     this.beginRound();
   }
 
@@ -2375,6 +2375,7 @@ export class RumbleGame {
 
     const ctx = this.overlayCtx;
     const introFighter = this.phase === 'intro' && this.introSlot >= 0 ? this.fighters[this.introSlot] : null;
+    this.vfx.stageId = this.stage?.id;
     this.vfx.renderOverlay2D(
       ctx,
       ARENA_WIDTH,

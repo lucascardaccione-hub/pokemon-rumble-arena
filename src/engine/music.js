@@ -300,7 +300,66 @@ export const SONGS = {
   },
 };
 
-export const BATTLE_THEMES = ['battle1', 'battle2', 'battle3'];
+SONGS.battle4 = {
+  bpm: 140, root: 55, scale: DORIAN, kit: 'rock', bass: 'groove', guitar: 'gallop', pad: 0.05, arp: 'pluck',
+  form: ['a', 'a', 'b', 'a', 'b'],
+  sections: {
+    a: {
+      drums: 'four', chords: ['1', '4', '7', '3'],
+      lead: [
+        '5 - 8 - . 7 5 . 4 - 5 - . . 1 .',
+        '6 - 9 - . 8 6 . 4 - 6 - . . 4 .',
+        '7 - 9 - . 11 9 . 7 - 5 - . . 4 .',
+        '5 - 7 - 10 - - - 9 - 7 - 5 . . .',
+      ],
+    },
+    b: {
+      drums: 'chorus', chords: ['6', '7', '1', '1'],
+      lead: [
+        '10 - - 8 - - 6 - 8 - 10 - 11 - - -',
+        '11 - - 9 - - 7 - 9 - 11 - 12 - - -',
+        '12 - - - - - 11 - 8 - - - - - . .',
+        '8 . 8 . 11 . 8 . 12 - - - . . . .',
+      ],
+    },
+  },
+};
+
+SONGS.secret = {
+  bpm: 168, root: 49, scale: HARMONIC, kit: 'rock', bass: 'drive', guitar: 'gallop', pad: 0.07, choir: true, arp: 'high',
+  form: ['riff', 'a', 'b', 'a', 'b'],
+  sections: {
+    riff: {
+      drums: 'war', chords: ['1', '1', '6', '5M'],
+      lead: [
+        '1 1 . 8 1 1 . 7 1 1 . 8 7 . 5 .',
+        '1 1 . 8 1 1 . 9 1 1 . 8 7 . 5 .',
+        '6 6 . 10 6 6 . 9 6 6 . 10 9 . 8 .',
+        '5 5 . 9 5 5 . 8 7 - - - - - . .',
+      ],
+    },
+    a: {
+      drums: 'rock', chords: ['1', '6', '4', '5M'],
+      lead: [
+        '8 - - - - - 7 - 8 - 10 - 12 - - -',
+        '13 - - - 12 - 10 - 8 - - - - - . .',
+        '11 - - - - - 10 - 11 - 13 - 15 - - -',
+        '14 - - - - - - - 12 - - - 9 - - -',
+      ],
+    },
+    b: {
+      drums: 'chorus', chords: ['4', '1', '6', '5M'],
+      lead: [
+        '15 - - 13 - - 11 - 13 - - - 11 - - -',
+        '12 - - 10 - - 8 - 10 - - - 8 - - -',
+        '13 - - 10 - - 8 - 13 - 15 - 17 - - -',
+        '16 - - - - - - - 14 - 12 - 9 - . .',
+      ],
+    },
+  },
+};
+
+export const BATTLE_THEMES = ['battle1', 'battle2', 'battle3', 'battle4'];
 
 // Patrones de batería: cada carácter es una semicorchea ('x' golpe, 'o' suave, '.' nada)
 const DRUMS = {

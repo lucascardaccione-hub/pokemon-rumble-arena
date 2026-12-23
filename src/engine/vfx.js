@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { to3DX, to3DY } from '../render/threeArena.js';
 import { MEGA_FORMS_BY_ID, PRIMAL_FORMS_BY_ID, GIGAMAX_FORMS_BY_ID, getSpriteFit } from '../data/movesCatalog.js';
 import { preloadSprites } from '../render/spriteAnimator.js';
+import { drawAtmosphere } from './atmosphere.js';
 
 function hexToRgba(hex, alpha = 1) {
   const clean = String(hex || '#38bdf8').replace('#', '');
@@ -82,27 +83,76 @@ function drawMaxPower(ctx, x, footY, size, t) {
 // Guardián de energía violeta (diseño propio) que se alza por detrás al activar el Susanoo
 function drawGuardian(ctx, x, footY, size, t) {
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const h = size * 1.5;
+  const h = size * 1.55;
   const y = footY + Math.sin(t * 2.4) * 3;
-  const shape = (points) => {
+  const X = (v) => x + v * h;
+  const Y = (v) => y - v * h;
+  ctx.globalCompositeOperation = 'lighter';
+
+  // Aura en llamas que envuelve la figura
+  for (let i = 0; i < 16; i++) {
+    const k = i / 15;
+    const bx = (k - 0.5) * 0.95;
+    const height = 0.55 + 0.45 * Math.sin(Math.PI * k) + 0.12 * Math.sin(t * 7 + i * 1.9);
+    ctx.fillStyle = 'rgba(91, 33, 182, 0.13)';
     ctx.beginPath();
-    points.forEach(([px, py], i) => ctx[i ? 'lineTo' : 'moveTo'](x + px * h, y - py * h));
+    ctx.moveTo(X(bx - 0.07), Y(0));
+    ctx.quadraticCurveTo(X(bx - 0.09), Y(height * 0.6), X(bx + Math.sin(t * 9 + i) * 0.04), Y(height + 0.14));
+    ctx.quadraticCurveTo(X(bx + 0.1), Y(height * 0.55), X(bx + 0.07), Y(0));
+    ctx.fill();
+  }
+
+  ctx.shadowColor = '#8b5cf6';
+  ctx.shadowBlur = 18;
+  ctx.strokeStyle = 'rgba(221, 214, 254, 0.85)';
+  ctx.lineWidth = 2.2;
+  const body = ctx.createLinearGradient(x, Y(1.1), x, y);
+  body.addColorStop(0, 'rgba(167, 139, 250, 0.5)');
+  body.addColorStop(1, 'rgba(76, 29, 149, 0.08)');
+  ctx.fillStyle = body;
+  const shape = (start, curves) => {
+    ctx.beginPath();
+    ctx.moveTo(X(start[0]), Y(start[1]));
+    for (const [cx, cy, px, py] of curves) ctx.quadraticCurveTo(X(cx), Y(cy), X(px), Y(py));
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
   };
-  ctx.fillStyle = 'rgba(109, 40, 217, 0.2)';
-  ctx.strokeStyle = 'rgba(196, 181, 253, 0.7)';
-  ctx.lineWidth = 2;
-  shape([[-0.2, 0], [-0.26, 0.45], [-0.14, 0.68], [0.14, 0.68], [0.26, 0.45], [0.2, 0]]); // torso
-  shape([[-0.09, 0.68], [-0.12, 0.86], [-0.2, 1.02], [-0.05, 0.9], [0.05, 0.9], [0.2, 1.02], [0.12, 0.86], [0.09, 0.68]]); // yelmo
+
+  // Torso, cabeza con cuernos curvos, hombreras y brazos
+  shape([-0.16, 0.12], [[-0.34, 0.42, -0.24, 0.68], [0, 0.8, 0.24, 0.68], [0.34, 0.42, 0.16, 0.12], [0, 0.2, -0.16, 0.12]]);
+  shape([-0.11, 0.72], [[-0.17, 0.86, -0.09, 0.93], [-0.2, 0.98, -0.21, 1.12], [-0.08, 1.02, -0.04, 0.95], [0, 0.99, 0.04, 0.95], [0.08, 1.02, 0.21, 1.12], [0.2, 0.98, 0.09, 0.93], [0.17, 0.86, 0.11, 0.72], [0, 0.66, -0.11, 0.72]]);
   for (const s of [-1, 1]) {
-    shape([[s * 0.2, 0.66], [s * 0.42, 0.72], [s * 0.4, 0.56], [s * 0.26, 0.5]]); // hombro
-    shape([[s * 0.36, 0.56], [s * 0.46, 0.3], [s * 0.4, 0.18], [s * 0.32, 0.26], [s * 0.3, 0.5]]); // brazo
+    shape([s * 0.2, 0.68], [[s * 0.36, 0.88, s * 0.48, 0.66], [s * 0.46, 0.55, s * 0.36, 0.54], [s * 0.3, 0.62, s * 0.2, 0.68]]);
+    shape([s * 0.38, 0.56], [[s * 0.55, 0.46, s * 0.47, 0.28], [s * 0.54, 0.16, s * 0.44, 0.1], [s * 0.33, 0.15, s * 0.36, 0.27], [s * 0.4, 0.42, s * 0.28, 0.54]]);
   }
-  ctx.fillStyle = 'rgba(254, 240, 138, 0.95)';
-  for (const s of [-1, 1]) ctx.fillRect(x + s * h * 0.045 - 3, y - h * 0.8, 6, 3);
+
+  // Costillas
+  ctx.shadowBlur = 8;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(X(0), Y(0.62 - i * 0.11));
+      ctx.quadraticCurveTo(X(s * 0.24), Y(0.64 - i * 0.11), X(s * (0.19 - i * 0.015)), Y(0.5 - i * 0.11));
+      ctx.stroke();
+    }
+  }
+  ctx.beginPath();
+  ctx.moveTo(X(0), Y(0.68));
+  ctx.lineTo(X(0), Y(0.22));
+  ctx.stroke();
+
+  // Ojos
+  ctx.shadowColor = '#fde047';
+  ctx.fillStyle = '#fef9c3';
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(X(s * 0.02), Y(0.825));
+    ctx.lineTo(X(s * 0.085), Y(0.855));
+    ctx.lineTo(X(s * 0.065), Y(0.815));
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -783,6 +833,37 @@ export class VFXManager {
     if (clearFirst) ctx.clearRect(0, 0, width, height);
     const nowT = performance.now() / 1000;
 
+    drawAtmosphere(ctx, width, height, this.stageId, nowT);
+
+    // Mientras vuela una ulti, el estadio se oscurece y la luz la sigue
+    const ultShot = projectiles.find((p) => p.isUltimateShot);
+    if (ultShot) {
+      const at = this.projectToScreen(ultShot.x, ultShot.y, 0.18, width, height);
+      const dark = ctx.createRadialGradient(at.x, at.y, 40, at.x, at.y, width * 0.6);
+      dark.addColorStop(0, hexToRgba(ultShot.color || '#38bdf8', 0.32));
+      dark.addColorStop(0.3, 'rgba(3, 5, 18, 0.45)');
+      dark.addColorStop(1, 'rgba(3, 5, 18, 0.78)');
+      ctx.fillStyle = dark;
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    // Sombra de contacto y aro del color del equipo, para ubicar a cada uno de un vistazo
+    fighters.forEach((f) => {
+      if (f.isFainted || !f.onGround) return;
+      const at = this.projectToScreen(f.x, f.y, 0, width, height);
+      const rx = f.width * 0.72 * (f.visualScaleMult || 1);
+      const team = f.team === 0 ? '#38bdf8' : '#fb7185';
+      ctx.save();
+      ctx.fillStyle = 'rgba(2, 4, 12, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(at.x, at.y + 2, rx, rx * 0.24, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = hexToRgba(team, 0.85);
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+    });
+
     // 1. Sprites Pixel-Art GBA + Brillo de Pasiva activa + Poder Ultimate Disponible + Carga + Resurrección
     fighters.forEach((f, idx) => {
       const node = fighterNodes[idx];
@@ -1099,7 +1180,12 @@ export class VFXManager {
       if (activeVisualFilter && activeVisualFilter !== 'none') {
         ctx.filter = activeVisualFilter;
       }
+      ctx.scale(1.12, 1.12);
+      // Halo oscuro que despega al personaje del fondo
+      ctx.shadowColor = 'rgba(1, 3, 10, 0.95)';
+      ctx.shadowBlur = 9;
       ctx.drawImage(frame.image, frame.sx, frame.sy, frame.sw, frame.sh, -artW / 2, -artH + pivotOffsetY, artW, artH);
+      ctx.shadowBlur = 0;
       ctx.filter = 'none';
 
       const flashIntensity = Math.max(
@@ -1516,7 +1602,7 @@ export class VFXManager {
     for (const p of projectiles) {
       const pt = this.projectToScreen(p.x, p.y, 0.18, width, height);
       const dir = p.vx >= 0 ? 1 : -1;
-      const r = Math.max(13, (p.radius || 16) * 1.04);
+      const r = Math.max(18, (p.radius || 16) * 1.38);
 
       // Estela luminosa doble (núcleo + cinta energética helicoidal)
       if (Array.isArray(p.trail) && p.trail.length > 1) {
@@ -1569,6 +1655,21 @@ export class VFXManager {
         ctx.stroke();
         ctx.restore();
       }
+
+      // Resplandor sumado y chispas en órbita: el ataque se lee aunque el fondo sea claro
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = hexToRgba(p.color || '#38bdf8', 0.22);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * (p.isUltimateShot ? 3.4 : 2.3) * (1 + Math.sin(nowT * 30) * 0.06), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      for (let k = 0; k < (p.isUltimateShot ? 10 : 5); k++) {
+        const a = nowT * 9 + k * 2.4;
+        const d = r * (1.25 + 0.6 * Math.abs(Math.sin(nowT * 13 + k)));
+        ctx.fillRect(Math.cos(a) * d - dir * r * 0.5 - 2, Math.sin(a) * d * 0.7 - 2, 4, 4);
+      }
+      ctx.restore();
 
       if (p.kind === 'superghost') {
         // Fantasmas de energía: uno grande y dos que lo escoltan
@@ -2077,6 +2178,32 @@ export class VFXManager {
         ctx.fillStyle = '#fde047';
         ctx.strokeText('★ ULTIMATE ★', topPt.x, topPt.y - 14);
         ctx.fillText('★ ULTIMATE ★', topPt.x, topPt.y - 14);
+      }
+      ctx.restore();
+    }
+
+    this.impacts = (this.impacts || []).filter((h) => nowT - h.t < 0.22);
+    for (const f of fighters) {
+      if (f.hitFlash > (f.seenFlash || 0) + 0.3) this.impacts.push({ f, t: nowT, turn: Math.random() * 6 });
+      f.seenFlash = f.hitFlash;
+    }
+    for (const h of this.impacts) {
+      const k = (nowT - h.t) / 0.22;
+      const at = this.projectToScreen(h.f.x, h.f.centerY, 0.2, width, height);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 1 - k;
+      ctx.strokeStyle = '#fff7d6';
+      ctx.lineCap = 'round';
+      for (let s = 0; s < 9; s++) {
+        const a = h.turn + (s / 9) * Math.PI * 2;
+        const from = 12 + k * 42;
+        const to = from + (s % 2 ? 16 : 34) * (1 - k);
+        ctx.lineWidth = 5 * (1 - k) + 1;
+        ctx.beginPath();
+        ctx.moveTo(at.x + Math.cos(a) * from, at.y + Math.sin(a) * from);
+        ctx.lineTo(at.x + Math.cos(a) * to, at.y + Math.sin(a) * to);
+        ctx.stroke();
       }
       ctx.restore();
     }

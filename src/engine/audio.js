@@ -847,6 +847,31 @@ class ArcadeAudio {
         this.playFM(190, 760, 2.0, 2.8, 0.26, 0.28, 0, { reverb: 0.34 });
         this.playTone(120, 420, 0.24, 'sawtooth', 0.26, 0.02, { drive: true });
         this.playNoise(0.25, 1600, 0.28, 'bandpass', 0.02, 720, 1.6, { pink: true });
+        this.playTone(150, 32, 0.55, 'sine', 0.42, 0.03);
+        break;
+      case 'energyRay':
+        this.duckMusic(0.4, 0.5);
+        this.playFM(220, 1400, 1.5, 3.2, 0.42, 0.42, 0, { reverb: 0.3 });
+        this.playTone(330, 1250, 0.4, 'sawtooth', 0.26, 0, { drive: true });
+        this.playNoise(0.45, 900, 0.48, 'bandpass', 0.04, 5200, 1.6, { pink: true });
+        break;
+      case 'blackFlame':
+        this.duckMusic(0.4, 0.6);
+        this.playNoise(0.7, 420, 0.67, 'lowpass', 0, 1500, 1.1, { pink: true, reverb: 0.3 });
+        this.playTone(74, 41, 0.6, 'sawtooth', 0.48, 0, { drive: true });
+        this.playFM(160, 90, 0.5, 5, 0.45, 0.32, 0.05, { reverb: 0.4 });
+        break;
+      case 'kirin':
+        this.duckMusic(0.15, 1.3, 0.6);
+        this.playNoise(0.07, 6800, 0.46, 'highpass', 0, 2400);
+        this.playNoise(0.06, 5200, 0.34, 'highpass', 0.1, 1800);
+        this.playTone(1800, 90, 0.22, 'sawtooth', 0.3, 0.02, { drive: true });
+        this.playTone(68, 24, 1.1, 'sine', 0.55, 0.12);
+        this.playNoise(1.2, 1100, 0.44, 'lowpass', 0.12, 90, 1, { pink: true, reverb: 0.5 });
+        break;
+      case 'ghosts':
+        this.duckMusic(0.35, 0.8);
+        [0, 0.09, 0.18].forEach((d, i) => this.playFM(520 + i * 130, 880 + i * 160, 1.01, 1.4, 0.34, 0.32, d, { pan: (i - 1) * 0.5, reverb: 0.45 }));
         break;
       case 'ultCinematicHit':
         // Acto I: Carga ascendente cinematográfica -> Acto III: Detonación colosal sincronizada
@@ -1059,8 +1084,12 @@ class ArcadeAudio {
     if (this.music) this.music.play(name, opts);
   }
 
-  startBattleMusic({ boss = false } = {}) {
+  startBattleMusic({ boss = false, secret = false } = {}) {
     this.setBattleIntensity(0);
+    if (secret) {
+      this.playTheme('secret', { restart: true });
+      return;
+    }
     if (boss) {
       this.playTheme('boss', { restart: true });
       return;
