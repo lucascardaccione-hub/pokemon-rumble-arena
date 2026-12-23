@@ -2819,3 +2819,10 @@ kbd {
 
 .ult-buy-btn { width: 100%; margin-top: 4px; padding: 6px 8px; border: 1px solid #facc15; border-radius: 8px; background: rgba(250, 204, 21, 0.12); color: #fde047; font-weight: 800; font-size: 0.72rem; cursor: pointer; }
 .builder-row select { min-width: 0; }
+
+/* Festejo del ganador: el estadio sin marcadores */
+body.victory-scene .battle-hud,
+body.victory-scene #touchControls {
+  opacity: 0;
+  pointer-events: none;
+}

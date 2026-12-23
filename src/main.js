@@ -609,8 +609,8 @@ function showVictoryModal(result) {
   document.getElementById('btnVictoryToTitle').classList.toggle('hidden', inCup);
   // Primero la cinemática del ganador; el cartel con el resultado aparece al terminar
   const winners = game.fighters.filter((f) => f.team === result.winnerTeam);
+  game.startVictoryScene(winners.length ? winners : [wf]);
   playVictoryCinematic({
-    winners: winners.length ? winners : [wf],
     title: titleEl.textContent,
     color: winnerData.color,
   }).then(() => modals.victory.classList.remove('hidden'));

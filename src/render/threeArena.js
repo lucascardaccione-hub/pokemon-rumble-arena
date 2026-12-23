@@ -653,6 +653,19 @@ export class ThreeArenaRenderer {
     const shakeX = shake.x * SCALE * 0.55;
     const shakeY = shake.y * SCALE * 0.55;
 
+    // Festejo del ganador: el mismo tipo de plano que la presentación, con un paneo suave
+    if (match.victory?.winners.length) {
+      const team = match.victory.winners.length;
+      const sway = Math.cos(match.victory.t * 0.55) * (team > 1 ? 1.1 : 1.8);
+      const fy = to3DY(match.victory.winners[0].centerY);
+      const targetPos = new THREE.Vector3(sway, Math.max(1.3, fy + 0.65), team === 1 ? 6.4 : team === 2 ? 7.8 : 9);
+      this.camPos.lerp(targetPos, Math.min(1, dt * 4));
+      this.camLook.lerp(new THREE.Vector3(0, Math.max(0.85, fy + 0.22), 0), Math.min(1, dt * 6));
+      this.camera.position.copy(this.camPos);
+      this.camera.lookAt(this.camLook);
+      return;
+    }
+
     // Primer plano 3D dinámico durante la cinemática de presentación
     if (match.phase === 'intro' && match.introSlot >= 0 && match.fighters[match.introSlot]) {
       const focusF = match.fighters[match.introSlot];

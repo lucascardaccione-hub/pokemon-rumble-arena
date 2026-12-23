@@ -119,6 +119,7 @@ export class RumbleGame {
   }
 
   startMatch(config) {
+    this.clearVictoryScene();
     this.mode = config.mode || 'cpu';
     this.teamSize = Number(config.teamSize) || 1;
     this.netRole = config.netRole || 'offline';
@@ -513,6 +514,7 @@ export class RumbleGame {
   }
 
   stop() {
+    this.clearVictoryScene();
     this.running = false;
     this.paused = false;
     this.vfx.onNetEvent = null;
@@ -2375,17 +2377,56 @@ export class RumbleGame {
     };
   }
 
+  // Festejo del final: los ganadores se forman en el centro del estadio mientras la cámara se acerca
+  startVictoryScene(winners) {
+    this.victory = { winners: winners.slice(0, 3), t: 0 };
+    this.projectiles.length = 0;
+    this.activeCutscene = null;
+    this.statusNotice = null;
+    this.vfx.clear();
+    document.body.classList.add('victory-scene');
+  }
+
+  clearVictoryScene() {
+    this.victory = null;
+    document.body.classList.remove('victory-scene');
+  }
+
+  // Solo cambia lo que se dibuja: el combate ya terminó
+  poseWinners(dt) {
+    const scene = this.victory;
+    scene.t += dt;
+    const spread = scene.winners.length === 2 ? [-95, 95] : [0, -165, 165];
+    scene.winners.forEach((f, i) => {
+      const flourish = scene.t > 1.1 + i * 0.25 && scene.t < 2 + i * 0.25;
+      const hop = scene.t > 2.3 ? Math.abs(Math.sin((scene.t - 2.3) * 5 + i)) * 24 : 0;
+      f.x = ARENA_WIDTH / 2 + spread[i];
+      f.y = this.stage.groundY - hop;
+      f.vx = f.vy = 0;
+      f.onGround = !hop;
+      f.isFainted = false;
+      f.hitFlash = f.hitstunTimer = f.invulnTimer = f.burnTimer = f.paralyzeTimer = 0;
+      f.lungeTimer = f.visualAnimTimer = 0;
+      f.facing = spread[i] > 0 ? -1 : 1;
+      f.state = f.actionAnim = flourish ? 'attack2' : 'idle';
+      f.visualAnimState = f.state;
+      f.actionAnimTime = flourish ? (scene.t - 1.1 - i * 0.25) * 600 : scene.t * 1000;
+    });
+  }
+
   render(dt) {
+    if (this.victory) this.poseWinners(dt);
     this.renderer3D.updateAndRender(dt, this);
 
     const ctx = this.overlayCtx;
     const introFighter = this.phase === 'intro' && this.introSlot >= 0 ? this.fighters[this.introSlot] : null;
     this.vfx.stageId = this.stage?.id;
+    this.vfx.hideTags = Boolean(this.victory);
     this.vfx.renderOverlay2D(
       ctx,
       ARENA_WIDTH,
       ARENA_HEIGHT,
-      this.fighters,
+      this.victory ? this.victory.winners : this.fighters,
       this.renderer3D.fighterNodes,
       this.projectiles,
       this.activeCutscene,

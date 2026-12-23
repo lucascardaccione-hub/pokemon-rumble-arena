@@ -1699,6 +1699,7 @@ export class Scenery {
           this.add(n.g);
           if (this.host.low) n.g.traverse((m) => (m.castShadow = false));
         }
+        n.g.visible = !match.victory; // la pelota o la roca no tapan el festejo
         n.g.position.set(X(o.x), Y(o.y), o.kind === 'generator' ? -0.75 : -0.15);
         n.tick(o, t, dt);
         n.mark.visible = Boolean(o.ready && match.phase === 'fight' && !match.activeCutscene);

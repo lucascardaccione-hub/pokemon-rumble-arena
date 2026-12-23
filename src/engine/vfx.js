@@ -2324,7 +2324,7 @@ export class VFXManager {
     }
 
     // 4. Marcadores por Equipo (Azul vs Rojo)
-    for (const f of fighters) {
+    for (const f of this.hideTags ? [] : fighters) {
       const topPt = this.projectToScreen(f.x, f.y - f.height * 1.95, 0, width, height);
       const tagCol = f.isLocalPlayer ? '#fde047' : f.team === 0 ? '#38bdf8' : '#fb7185';
       const baseLbl = f.tagLabel || (f.isBoss ? 'JEFE' : f.isCpuTag ? 'CPU' : `J${f.slot + 1}`);
@@ -2540,13 +2540,13 @@ export class VFXManager {
 
       const headerLabel =
         (cs.spec || MEGA_FORMS_BY_ID[f.data.id])?.banner ||
-        tKind === 'primal'
+        (tKind === 'primal'
           ? '🌋 ¡REGRESIÓN PRIMIGENIA ACTIVADA!'
           : tKind === 'gigamax'
             ? '🌩️ ¡FORMA GIGAMAX ACTIVADA!'
             : tKind === 'dynamax'
               ? '🌩️ ¡FENÓMENO DINAMAX ACTIVADO!'
-              : '🧬 ¡MEGA EVOLUCIÓN ACTIVADA!';
+              : '🧬 ¡MEGA EVOLUCIÓN ACTIVADA!');
 
       ctx.save();
       ctx.globalAlpha = env;
