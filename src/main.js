@@ -769,6 +769,17 @@ function initAudioMenu() {
     });
     if (channel === 'sfx') input.addEventListener('change', () => audio.play('hitHeavy'));
   });
+  const shake = document.getElementById('rngShake');
+  const shakeOut = document.getElementById('outShake');
+  shake.value = localStorage.getItem('pokearena_shake') ?? '100';
+  shakeOut.textContent = shake.value;
+  shake.addEventListener('input', () => {
+    shakeOut.textContent = shake.value;
+    localStorage.setItem('pokearena_shake', shake.value);
+  });
+  const rumble = document.getElementById('chkRumble');
+  rumble.checked = localStorage.getItem('pokearena_rumble') !== '0';
+  rumble.addEventListener('change', () => localStorage.setItem('pokearena_rumble', rumble.checked ? '1' : '0'));
   const open = () => modals.audio.classList.remove('hidden');
   document.getElementById('btnOpenAudio').addEventListener('click', open);
   document.getElementById('btnPauseAudio').addEventListener('click', open);

@@ -1296,8 +1296,22 @@ export class RumbleGame {
         if (this.netRole === 'host' && this.running) this.sendNetState(rawDt);
       }
     }
+    if (!this.paused) this.rumbleLocalHits();
     if (draw) this.render(this.paused ? 0 : rawDt);
     this.input.endFrame();
+  }
+
+  // Mira la vida perdida, así vale igual contra la CPU, de anfitrión y de invitado
+  rumbleLocalHits() {
+    for (const f of this.fighters) {
+      const control = this.slotControls[f.slot]?.type;
+      const player = control === 'local1' ? 1 : control === 'local0' || f.isLocalPlayer ? 0 : -1;
+      if (player < 0) continue;
+      const lost = (f.lastRumbleHp ?? f.hp) - f.hp;
+      f.lastRumbleHp = f.hp;
+      // Las quemaduras quitan poco y seguido: no vibran
+      if (lost > 20) this.input.rumble(player, lost / 220);
+    }
   }
 
   updateGuest(rawDt) {

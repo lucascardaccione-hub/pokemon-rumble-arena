@@ -135,7 +135,9 @@ export class VFXManager {
     const dexNum = overrideApiId || Number(String(poke.dex || '').replace(/\D/g, '')) || 0;
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    const primaryUrl = dexNum
+    const primaryUrl = poke.noType
+      ? `./assets/pmd/${poke.id}_idle.png`
+      : dexNum
       ? `./media/art/${isShiny ? 'shiny/' : ''}${dexNum}.png`
       : `./assets/pokemon/${poke.id}_3d.png`;
     img.onerror = () => {
@@ -574,9 +576,10 @@ export class VFXManager {
 
   getShakeOffset() {
     if (this.shakeTime <= 0) return { x: 0, y: 0 };
+    const amount = this.shakeIntensity * (Number(localStorage.getItem('pokearena_shake') ?? 100) / 100);
     return {
-      x: (Math.random() - 0.5) * 2 * this.shakeIntensity,
-      y: (Math.random() - 0.5) * 2 * this.shakeIntensity,
+      x: (Math.random() - 0.5) * 2 * amount,
+      y: (Math.random() - 0.5) * 2 * amount,
     };
   }
 

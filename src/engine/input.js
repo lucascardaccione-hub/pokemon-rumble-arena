@@ -236,6 +236,17 @@ export class InputManager {
     }
   }
 
+  // Vibración al recibir un golpe: mando del jugador y, en pantallas táctiles, el teléfono
+  rumble(playerIndex, strength = 0.5) {
+    if (localStorage.getItem('pokearena_rumble') === '0') return;
+    const k = Math.min(1, Math.max(0.15, strength));
+    const actuator = this.resolvePlayerGamepad(playerIndex)?.vibrationActuator;
+    actuator?.playEffect?.('dual-rumble', { duration: 90 + k * 160, strongMagnitude: k, weakMagnitude: k * 0.7 })?.catch(() => {});
+    if (playerIndex === 0 && navigator.userActivation?.hasBeenActive && matchMedia('(pointer: coarse)').matches) {
+      navigator.vibrate?.(Math.round(25 + k * 60));
+    }
+  }
+
   getConnectedGamepads() {
     if (!navigator.getGamepads) return [];
     const list = navigator.getGamepads() || [];
