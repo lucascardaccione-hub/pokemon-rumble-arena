@@ -875,8 +875,27 @@ function canPickLineForSlot(lineId) {
 // Los propios primero; dentro de cada grupo, por número de Pokédex
 function getVisibleRosterLines() {
   const own = (l) => (progression.isUnlocked(l.lineId) ? 0 : 1);
-  const secret = EXCLUSIVE_LINES.filter((l) => progression.isUnlocked(l.lineId));
-  return [...secret, ...ALL_GAME_LINES].sort((a, b) => own(a) - own(b));
+  return [...ALL_GAME_LINES].sort((a, b) => own(a) - own(b));
+}
+
+function buildCrownSlot(count, open) {
+  const slot = document.createElement('button');
+  slot.type = 'button';
+  slot.id = 'crownSlot';
+  slot.className = 'crown-slot';
+  slot.disabled = count === 0;
+  slot.setAttribute('aria-expanded', String(open));
+  slot.title = count ? 'Personajes secretos' : 'Se habilita al canjear un código';
+  slot.innerHTML = `<span class="crown-icon">👑</span><span>${count ? `Secretos (${count}) ${open ? '▲' : '▼'}` : 'Bloqueado'}</span>`;
+  slot.addEventListener('click', () => {
+    state.secretOpen = !open;
+    buildRosterGrid();
+    refreshSelectionUI();
+    const next = document.getElementById('crownSlot');
+    if (!open) next.scrollIntoView({ block: 'start' });
+    next.focus({ preventScroll: true });
+  });
+  return slot;
 }
 
 function buildRosterGrid() {
@@ -884,7 +903,14 @@ function buildRosterGrid() {
   const scroll = grid.scrollTop;
   grid.innerHTML = '';
 
-  for (const line of getVisibleRosterLines()) {
+  // Los personajes de código van al final, plegados detrás de la corona; solo los que ya se canjearon
+  const secret = EXCLUSIVE_LINES.filter((l) => progression.isUnlocked(l.lineId));
+  const open = state.secretOpen && secret.length > 0;
+  for (const line of [...getVisibleRosterLines(), null, ...(open ? secret : [])]) {
+    if (!line) {
+      grid.appendChild(buildCrownSlot(secret.length, open));
+      continue;
+    }
     const form = progression.getCurrentForm(line.lineId);
     const card = document.createElement('button');
     card.type = 'button';
