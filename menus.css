@@ -1289,3 +1289,19 @@ body.pad-hint-on .select-layout, body.pad-hint-on .stage-screen-layout { height:
 .duel-bar.t3, .duel-bar > .t3 { background: #fde047; }
 .duel-prompt { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin-top: 6px; font-size: 0.85rem; }
 .duel-prompt kbd { padding: 0 7px; border-radius: 5px; background: #fde047; color: #0b1022; font-weight: 900; }
+
+/* Tabla final de Todos contra todos */
+.victory-stats { margin: 6px 0; text-align: center; }
+.victory-stats.hidden { display: none; }
+.victory-stats table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.victory-stats th { padding: 3px 6px; font-size: 0.7rem; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.7; }
+.victory-stats td { padding: 4px 6px; border-top: 1px solid rgba(148, 163, 184, 0.22); }
+.victory-stats td:nth-child(2) { text-align: left; }
+.victory-stats tbody tr:first-child { background: rgba(250, 204, 21, 0.16); font-weight: 800; }
+.victory-stats .t0 b { color: #38bdf8; }
+.victory-stats .t1 b { color: #fb7185; }
+.victory-stats .t2 b { color: #4ade80; }
+.victory-stats .t3 b { color: #fde047; }
+.victory-stats small { display: block; margin-top: 4px; opacity: 0.7; font-size: 0.72rem; }
+/* La cinemática ya mostró al ganador: la tabla ocupa su lugar y los botones quedan a la vista */
+.modal-card.with-stats .victory-art-box { display: none; }

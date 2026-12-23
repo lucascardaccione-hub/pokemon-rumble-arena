@@ -537,7 +537,7 @@ function showVictoryModal(result) {
     titleEl.textContent = `¡${result.winnerFighter.name.toUpperCase()} GANA!`;
   }
   scoreEl.textContent = result.ffa
-    ? `Rondas: ${result.wins.map((w, i) => `${result.labels[i]} ${w}`).join(' • ')}`
+    ? 'Ganador por estadísticas'
     : `Marcador de Rondas: ${result.wins[0]} - ${result.wins[1]}`;
 
   // Otorgar XP de evolución al Pokémon usado por el jugador local
@@ -634,6 +634,8 @@ function showVictoryModal(result) {
     evoBanner.classList.add('hidden');
   }
 
+  renderVictoryStats(result);
+
   const inCup = Boolean(state.cup);
   const rematchBtn = document.getElementById('btnRematch');
   rematchBtn.classList.toggle('hidden', state.isOnlineMatch);
@@ -650,6 +652,27 @@ function showVictoryModal(result) {
   }).then(() => modals.victory.classList.remove('hidden'));
 }
 
+// Todos contra todos: la tabla que decide quién ganó
+function renderVictoryStats(result) {
+  const box = document.getElementById('victoryStats');
+  const rows = result.ffa ? result.ranking || [] : [];
+  box.classList.toggle('hidden', !rows.length);
+  box.closest('.modal-card').classList.toggle('with-stats', rows.length > 0);
+  box.innerHTML = rows.length
+    ? `<table>
+        <thead><tr><th>#</th><th>Luchador</th><th>Bajas</th><th>Daño</th><th>Muertes</th><th>Rondas</th></tr></thead>
+        <tbody>${rows
+          .map((r, i) => `<tr class="t${r.team % 4}">
+            <td>${i ? i + 1 : '🏆'}</td>
+            <td><b>${escapeHtml(r.label)}</b> ${escapeHtml(r.name)}</td>
+            <td>${r.kos}</td><td>${r.damage}</td><td>${r.deaths}</td><td>${r.wins}</td>
+          </tr>`)
+          .join('')}</tbody>
+      </table>
+      <small>Gana quien hace más bajas; si empatan, más daño y después menos muertes.</small>`
+    : '';
+}
+
 function handleRemoteMatchEnd(res) {
   if (game.netRole !== 'guest') return;
   const localF = game.fighters.find((f) => f.isLocalPlayer) || game.fighters[0];
@@ -664,6 +687,7 @@ function handleRemoteMatchEnd(res) {
     localKos: 0,
     wins: res.wins,
     ffa: res.ffa,
+    ranking: res.ranking,
     labels: res.labels,
     mode: 'online',
   });

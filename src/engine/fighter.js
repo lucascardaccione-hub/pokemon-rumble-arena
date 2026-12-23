@@ -2783,7 +2783,9 @@ export class Fighter {
         return false;
       }
       const blockedDmg = Math.max(3, Math.round(rawScaledDmg * 0.2));
+      const hpBlocked = this.hp;
       this.hp = Math.max(1, this.hp - blockedDmg);
+      match.recordDamage?.(attacker, this, hpBlocked - this.hp);
       this.syncUltimateBar();
       // Incluso cubriéndose, los ataques a distancia o fuertes empujan ligeramente hacia atrás
       this.vx = (attackInfo.knockX || 0) * 0.34;
@@ -2795,7 +2797,9 @@ export class Fighter {
     const isCrit = Boolean(attackInfo.heavy && attackInfo.damage >= 115) || Math.random() < 0.1;
     const critMult = isCrit ? 1.35 : 1.0;
     const finalDmg = Math.max(5, Math.round(rawScaledDmg * critMult));
+    const hpBefore = this.hp;
     this.hp = Math.max(this.immortal ? 1 : 0, this.hp - finalDmg);
+    match.recordDamage?.(attacker, this, hpBefore - this.hp);
     this.syncUltimateBar();
     this.hitFlash = 1.0;
     if (this.canBattleEvolve && !this.inBattleEvolved) {

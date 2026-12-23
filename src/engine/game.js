@@ -346,6 +346,8 @@ export class RumbleGame {
     this.stage = stage;
     this.ffaCount = this.ffa ? lineup.length : 0;
     this.wins = this.ffa ? lineup.map(() => 0) : [0, 0];
+    // Estadísticas de toda la partida, por lugar (las rondas reinician a los peleadores, esto no)
+    this.stats = lineup.map(() => ({ damage: 0, kos: 0, deaths: 0, lastHitBy: null, down: false }));
     // Solo en Todos contra todos local se reparten los mandos entre J1..J4
     const humans = lineup.filter((e) => String(e.control).startsWith('local')).length;
     this.input.assignPads(this.ffa && this.netRole === 'offline' ? humans : 0);
@@ -867,6 +869,49 @@ export class RumbleGame {
     this.vfx.addShake(10, 0.25);
     audio.play('poiseBreak');
     this.triggerHitstop(0.09);
+  }
+
+  recordDamage(attacker, target, amount) {
+    const hurt = this.stats?.[target.slot];
+    if (!hurt || !attacker || attacker === target || amount <= 0) return;
+    hurt.lastHitBy = attacker.slot;
+    if (this.stats[attacker.slot]) this.stats[attacker.slot].damage += amount;
+  }
+
+  // Cada caída suma una muerte, y una baja al último que le pegó
+  countDeaths() {
+    for (const f of this.fighters) {
+      const s = this.stats?.[f.slot];
+      if (!s) continue;
+      const down = f.hp <= 0 || f.isFainted;
+      if (down && !s.down) {
+        s.deaths += 1;
+        if (s.lastHitBy !== null && this.stats[s.lastHitBy]) this.stats[s.lastHitBy].kos += 1;
+      }
+      if (!down && s.down) s.lastHitBy = null;
+      s.down = down;
+    }
+  }
+
+  // Tabla de Todos contra todos: más bajas; si empatan, más daño; después menos muertes y más rondas
+  standings() {
+    return this.fighters
+      .map((f) => {
+        const s = this.stats[f.slot];
+        return {
+          slot: f.slot,
+          team: f.team,
+          label: f.tagLabel,
+          name: f.name,
+          spriteId: f.activeSpriteId || f.data.id,
+          shiny: f.isShiny,
+          damage: Math.round(s.damage),
+          kos: s.kos,
+          deaths: s.deaths,
+          wins: this.wins[f.team] || 0,
+        };
+      })
+      .sort((a, b) => b.kos - a.kos || b.damage - a.damage || a.deaths - b.deaths || b.wins - a.wins || a.slot - b.slot);
   }
 
   getEnemiesOf(fighter) {
@@ -1624,6 +1669,7 @@ export class RumbleGame {
       }
     }
 
+    this.countDeaths();
     this.resolveFighterOverlap();
     if (this.netRole === 'host') this.recordTrail();
     updateDuels(this, rawDt);
@@ -2283,6 +2329,7 @@ export class RumbleGame {
   }
 
   handleRoundFinish(byTimeout = false) {
+    this.countDeaths();
     const ratios = this.wins.map((_, team) => {
       const members = this.fighters.filter((f) => f.team === team);
       return members.reduce((acc, f) => acc + Math.max(0, f.hp) / f.maxHp, 0) / Math.max(1, members.length);
@@ -2333,7 +2380,9 @@ export class RumbleGame {
     }
 
     if (isMatchClosing) {
-      const matchWinnerTeam = this.wins.findIndex((w) => w >= this.roundsToWin);
+      // En Todos contra todos no gana quien cierra la última ronda, sino el de mejores estadísticas
+      const ranking = this.ffa ? this.standings() : null;
+      const matchWinnerTeam = ranking ? ranking[0].team : this.wins.findIndex((w) => w >= this.roundsToWin);
       this.phase = 'matchEnd';
 
       setTimeout(() => {
@@ -2387,6 +2436,8 @@ export class RumbleGame {
           localMaxCombo: localF ? localF.maxCombo || 0 : 0,
           localDamageDealt: localF ? Math.round(localF.totalDamageDealt || 0) : 0,
           localWildShiny: Boolean(localF?.wildShinyProc),
+          // En Todos contra todos, las mismas cifras que muestra la tabla
+          ...(ranking && localF ? (({ damage, kos }) => ({ localDamageDealt: damage, localKos: kos }))(ranking.find((r) => r.slot === localF.slot)) : {}),
           wins: [...this.wins],
           isArcadeChampion: isArcadeChamp,
           isRaidVictory,
@@ -2394,6 +2445,7 @@ export class RumbleGame {
           coinsBonus,
           mode: this.mode,
           ffa: this.ffa,
+          ranking,
           winnerIsHuman: this.slotControls[mvp.slot]?.type !== 'cpu',
           labels: this.fighters.map((f) => f.tagLabel),
         };
@@ -2409,6 +2461,7 @@ export class RumbleGame {
             mvpLabel: mvp.tagLabel,
             wins: [...this.wins],
             ffa: this.ffa,
+            ranking,
             labels: this.fighters.map((f) => f.tagLabel),
           });
         }
