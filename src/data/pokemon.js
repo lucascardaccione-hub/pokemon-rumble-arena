@@ -2754,6 +2754,34 @@ export const EXCLUSIVE_LINES = [
       ultimate: { name: 'Tsunami Gigante', color: '#0ea5e9', projKind: 'tsunami', wave: true, power: 205, radius: 100, speed: 560, desc: 'Una ola gigante que arrasa la arena.' },
     },
   }),
+  exclusiveLine({
+    id: 'viale',
+    code: 'TVARGENTINA',
+    dex: '#9008',
+    name: 'Mauro Viale',
+    color: '#38bdf8',
+    role: 'Secreto TVARGENTINA • Conductor en vivo',
+    passive: { name: 'Al Aire', badge: '📺 AL AIRE', desc: 'A 50% HP: su poder sube según la vida faltante.' },
+    moves: {
+      physical: { name: 'Cachetazo en Vivo', color: '#7dd3fc', desc: 'Golpe de palma con estela celeste.' },
+      special: { name: 'Rayo de Estudio', color: '#38bdf8', projKind: 'tv_ray', desc: 'Rayo celeste disparado con las dos manos.' },
+      ultimate: { name: 'Último Momento', color: '#38bdf8', projKind: 'tv_ult', radius: 46, desc: 'Un rayo gigante que interrumpe la transmisión.' },
+    },
+  }),
+  exclusiveLine({
+    id: 'samid',
+    code: 'TVARGENTINA',
+    dex: '#9009',
+    name: 'Alberto Samid',
+    color: '#dc2626',
+    role: 'Secreto TVARGENTINA • El Rey de la Carne',
+    passive: { name: 'Parrilla Prendida', badge: '🥩 PARRILLA', desc: 'A 50% HP: su poder sube según la vida faltante.' },
+    moves: {
+      physical: { name: 'Puño de Matarife', color: '#f87171', desc: 'Golpe pesado de carnicero.' },
+      special: { name: 'Bife Volador', color: '#ef4444', projKind: 'steak', desc: 'Revolea un bife de costilla.' },
+      ultimate: { name: 'Asado Completo', color: '#f97316', projKind: 'asado', swing: true, radius: 52, speed: 640, desc: 'Una parrillada entera a las brasas.' },
+    },
+  }),
 ];
 
 // Líneas que pueden aparecer como rival al azar (sin legendarios)

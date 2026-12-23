@@ -1246,7 +1246,7 @@ export class RumbleGame {
         } else if (ev.t === 'wave') {
           this.vfx.spawnShockwave(ev.x, ev.y, ev.r, ev.col, 4, ev.d, true);
         } else if (ev.t === 'spark') {
-          this.vfx.spawnHitSpark(ev.x, ev.y, ev.col, Boolean(ev.b), ev.dir, ev.ph || 0, true);
+          this.vfx.spawnHitSpark(ev.x, ev.y, ev.col, Boolean(ev.b), ev.dir, ev.ph || 0, true, ev.el);
         } else if (ev.t === 'burst') {
           this.vfx.spawnBurst(ev.x, ev.y, ev.c, { color: ev.col }, true);
         } else if (ev.t === 'txt') {

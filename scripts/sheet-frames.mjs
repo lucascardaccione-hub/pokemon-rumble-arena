@@ -72,11 +72,12 @@ import path from 'node:path';
 import { PNG } from 'pngjs';
 
 export function sheetFrames(root, id) {
-  const { bg, rows, tint, sheet, fringe, flood, holes } = JSON.parse(fs.readFileSync(path.join(root, 'art-src/frames.json'), 'utf8'))[id];
+  const { bg, rows, tint, sheet, fringe, flood, erase, alpha } = JSON.parse(fs.readFileSync(path.join(root, 'art-src/frames.json'), 'utf8'))[id];
   const img = PNG.sync.read(fs.readFileSync(path.join(root, 'art-src', `${sheet || id}.png`)));
   const { width: W, height: H, data: d } = img;
   const far = (i) => Math.abs(d[i * 4] - bg[0]) + Math.abs(d[i * 4 + 1] - bg[1]) + Math.abs(d[i * 4 + 2] - bg[2]);
-  const solid = (i) => far(i) > 90;
+  // Con transparencia real no hay que adivinar qué es fondo
+  const solid = alpha ? (i) => d[i * 4 + 3] >= 128 : (i) => far(i) > 90;
 
   const darkened = new Set(); // los cuadros repetidos no se oscurecen dos veces
   function cut([x0, y0, x1, y1]) {
@@ -88,7 +89,7 @@ export function sheetFrames(root, id) {
       halo.forEach((i) => left.delete(i));
     }
     // Lo morado que sobra en el contorno pasa a ser línea oscura
-    if (fringe) {
+    if (fringe && bg[0] < 200) {
       const rim = [...left].filter((i) => d[i * 4 + 2] > 50 && d[i * 4 + 2] > d[i * 4] * 0.7 && d[i * 4] < 200 && [-1, 1, -W, W].some((step) => !left.has(i + step)));
       for (const i of rim) if (!darkened.has(i)) { darkened.add(i); d.set([d[i * 4] * 0.35, d[i * 4 + 1] * 0.35, d[i * 4 + 2] * 0.35], i * 4); }
     }
@@ -109,13 +110,11 @@ export function sheetFrames(root, id) {
       }
       left.clear();
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (!seen.has(y * W + x)) left.add(y * W + x);
-      // Huecos de fondo encerrados (entre el bate y la cabeza): blanco puro y grande; los ojos son más chicos
-      const pure = new Set([...left].filter((i) => far(i) < 14));
-      for (const start of pure) {
-        pure.delete(start);
-        const hole = [start];
-        for (let n = 0; n < hole.length; n++) for (const step of [-1, 1, -W, W]) if (pure.delete(hole[n] + step)) hole.push(hole[n] + step);
-        if (hole.length >= (holes || Infinity)) hole.forEach((i) => left.delete(i));
+      // Huecos de fondo encerrados (entre el bate y las piernas): se señalan uno por uno en frames.json
+      for (const [sx, sy] of erase || []) {
+        const hole = left.has(sy * W + sx) ? [sy * W + sx] : [];
+        left.delete(sy * W + sx);
+        for (let n = 0; n < hole.length; n++) for (const step of [-1, 1, -W, W]) if (far(hole[n] + step) < 40 && left.delete(hole[n] + step)) hole.push(hole[n] + step);
       }
     }
     const blobs = [];

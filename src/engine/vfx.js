@@ -157,6 +157,103 @@ function figureTop({ image, sx, sy, sw, sh }) {
 }
 
 // Tsunami: una pared de agua con cresta enrollada que avanza apoyada en el piso
+// Bife de costilla: carne, grasa en el borde y el hueso
+function drawSteak(ctx, s) {
+  ctx.lineJoin = 'round';
+  ctx.fillStyle = '#fde8d0';
+  ctx.strokeStyle = '#431407';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, s * 1.2, s * 0.88, -0.25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#b91c1c';
+  ctx.beginPath();
+  ctx.ellipse(s * 0.08, s * 0.04, s * 0.92, s * 0.62, -0.25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#fecaca';
+  ctx.lineWidth = 2;
+  for (const [x, y] of [[-0.45, 0.1], [0, -0.25], [0.35, 0.2]]) {
+    ctx.beginPath();
+    ctx.moveTo(s * x, s * y);
+    ctx.quadraticCurveTo(s * (x + 0.18), s * (y - 0.2), s * (x + 0.36), s * y);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#fffbeb';
+  ctx.strokeStyle = '#78350f';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(-s * 1.55, -s * 0.2, s * 0.75, s * 0.4, s * 0.2);
+  ctx.fill();
+  ctx.stroke();
+}
+
+// Parrillada: brasas, humo y varios cortes girando alrededor del principal
+function drawAsado(ctx, r, dir, t) {
+  for (let k = 0; k < 10; k++) {
+    const back = k / 10;
+    ctx.fillStyle = k % 3 ? hexToRgba('#f97316', 0.75 - back * 0.6) : hexToRgba('#71717a', 0.55 - back * 0.4);
+    ctx.beginPath();
+    ctx.arc(-dir * r * (0.8 + back * 3.6), Math.sin(t * 14 + k * 1.9) * r * 0.9 - (k % 3 ? 0 : r * back), r * (0.9 - back * 0.45), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let k = 0; k < 4; k++) {
+    const a = t * 7 * dir + (k * Math.PI) / 2;
+    ctx.save();
+    ctx.translate(Math.cos(a) * r * 1.9, Math.sin(a) * r * 1.5);
+    ctx.rotate(a * 2);
+    if (k % 2) drawSteak(ctx, r * 0.55);
+    else {
+      // Chorizo
+      ctx.fillStyle = '#9a3412';
+      ctx.strokeStyle = '#431407';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.75, -r * 0.24, r * 1.5, r * 0.48, r * 0.24);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.rotate(t * 9 * dir);
+  drawSteak(ctx, r * 1.45);
+  ctx.restore();
+}
+
+// Rayo de la tele: haz celeste con bordes dentados, anillos y destello en la punta
+function drawTvRay(ctx, r, dir, t, big) {
+  ctx.scale(dir, 1);
+  const len = r * (big ? 9 : 5.5);
+  for (const [color, h] of [['rgba(14, 165, 233, 0.6)', 1.15], ['#7dd3fc', 0.72], ['#ffffff', 0.32]]) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(r * 1.3, 0);
+    const n = 12;
+    for (let k = 1; k <= n; k++) ctx.lineTo(r * 1.3 - (k / n) * len, -r * h * (k % 2 ? 1.25 : 0.7) * (1 - (k / n) * 0.55) + Math.sin(t * 40 + k) * 2);
+    for (let k = n; k >= 1; k--) ctx.lineTo(r * 1.3 - (k / n) * len, r * h * (k % 2 ? 1.25 : 0.7) * (1 - (k / n) * 0.55) + Math.cos(t * 37 + k) * 2);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.strokeStyle = '#e0f2fe';
+  ctx.lineWidth = big ? 4 : 2.5;
+  for (let k = 0; k < (big ? 4 : 2); k++) {
+    const x = r * 0.4 - ((t * 5 + k / (big ? 4 : 2)) % 1) * len * 0.8;
+    ctx.beginPath();
+    ctx.ellipse(x, 0, r * 0.35, r * (big ? 1.7 : 1.35), 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  for (let k = 0; k < 14; k++) {
+    const a = (k / 14) * Math.PI * 2 + t * 8;
+    const d = k % 2 ? r * 0.5 : r * (1.25 + Math.sin(t * 30 + k) * 0.25);
+    ctx.lineTo(r + Math.cos(a) * d, Math.sin(a) * d);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
 function drawTsunami(ctx, base, dir, t) {
   ctx.save();
   ctx.translate(base.x, base.y);
@@ -613,7 +710,7 @@ export class VFXManager {
     }
   }
 
-  spawnHitSpark(x, y, color = '#fde047', isBreak = true, dir = 1, poiseHits = 0, fromNet = false) {
+  spawnHitSpark(x, y, color = '#fde047', isBreak = true, dir = 1, poiseHits = 0, fromNet = false, elem = 'normal') {
     this.hitSparks2D.push({
       x,
       y,
@@ -621,9 +718,10 @@ export class VFXManager {
       isBreak,
       dir: dir || 1,
       poiseHits,
+      elem,
       seed: Math.random() * Math.PI * 2,
-      life: isBreak ? 0.22 : 0.24,
-      maxLife: isBreak ? 0.22 : 0.24,
+      life: isBreak ? 0.32 : 0.24,
+      maxLife: isBreak ? 0.32 : 0.24,
     });
     if (isBreak && this.renderer3D) {
       this.renderer3D.spawnShockwave3D(x, y, 64, color, 0.2);
@@ -637,6 +735,7 @@ export class VFXManager {
         b: isBreak ? 1 : 0,
         dir: dir || 1,
         ph: poiseHits,
+        el: elem,
       });
     }
   }
@@ -852,7 +951,44 @@ export class VFXManager {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
-    if (type === 'electric') {
+    if (type === 'poison') {
+      // Burbuja tóxica
+      ctx.fillStyle = '#a855f7';
+      ctx.strokeStyle = '#e9d5ff';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, size * 0.85, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-size * 0.4, -size * 0.4, size * 0.3, size * 0.3);
+    } else if (type === 'dragon') {
+      // Llama dracónica violeta
+      ctx.fillStyle = '#6d28d9';
+      ctx.beginPath();
+      ctx.moveTo(0, -size * 1.5);
+      ctx.quadraticCurveTo(size * 1.1, 0, 0, size);
+      ctx.quadraticCurveTo(-size * 1.1, 0, 0, -size * 1.5);
+      ctx.fill();
+      ctx.fillStyle = '#5eead4';
+      ctx.beginPath();
+      ctx.arc(0, size * 0.15, size * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (type === 'steel' || type === 'fighting') {
+      // Destello metálico de cuatro puntas (naranja para los golpes de lucha)
+      ctx.fillStyle = type === 'steel' ? '#e2e8f0' : '#fb923c';
+      ctx.strokeStyle = type === 'steel' ? '#64748b' : '#7c2d12';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4;
+        const d = k % 2 ? size * 0.35 : size * 1.35;
+        ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (type === 'electric') {
       // Rayo quebrado gráfico real
       ctx.strokeStyle = '#ffffff';
       ctx.fillStyle = '#facc15';
@@ -1715,6 +1851,15 @@ export class VFXManager {
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = ratio;
 
+        // Esquirlas del elemento del atacante volando desde el golpe
+        ctx.globalCompositeOperation = 'source-over';
+        for (let k = 0; k < 11; k++) {
+          const a = (k / 11) * Math.PI * 2 + sp.seed;
+          const d = 16 + prog * (58 + (k % 3) * 22);
+          this.drawElementalMote(ctx, sp.elem, Math.cos(a) * d + sp.dir * prog * 26, Math.sin(a) * d * 0.8 + prog * prog * 30, 10 - prog * 4, sp.color, a + prog * 5);
+        }
+        ctx.globalCompositeOperation = 'lighter';
+
         // Anillo de choque expansivo instantáneo
         const ringR = 14 + prog * 48;
         ctx.strokeStyle = sp.color;
@@ -1772,6 +1917,8 @@ export class VFXManager {
         continue;
       }
 
+      const elem = p.elemType || p.kind;
+
       // Estela luminosa doble (núcleo + cinta energética helicoidal)
       if (Array.isArray(p.trail) && p.trail.length > 1) {
         ctx.save();
@@ -1800,8 +1947,34 @@ export class VFXManager {
         ctx.restore();
       }
 
+      // Partículas propias del elemento que se desprenden del proyectil
+      const big = p.isUltimateShot;
+      for (let k = 0; k < (big ? 16 : 7); k++) {
+        const phase = (nowT * (big ? 1.7 : 2.3) + k * 0.618) % 1;
+        const spread = Math.sin(k * 2.4 + nowT * 5) * r * (big ? 2.2 : 1.15) * (0.35 + phase);
+        ctx.globalAlpha = 1 - phase;
+        this.drawElementalMote(ctx, elem, pt.x - dir * r * (0.7 + phase * (big ? 6 : 4)), pt.y + spread, r * (big ? 0.48 : 0.36) * (1 - phase * 0.5), p.color, nowT * 6 + k);
+      }
+      ctx.globalAlpha = 1;
+
       ctx.save();
       ctx.translate(pt.x, pt.y);
+
+      // Las definitivas llevan además una corona del elemento y anillos que se abren
+      if (big) {
+        for (let k = 0; k < 10; k++) {
+          const a = nowT * 4 * dir + (k / 10) * Math.PI * 2;
+          this.drawElementalMote(ctx, elem, Math.cos(a) * r * 2.5, Math.sin(a) * r * 2.5, r * 0.55, p.color, a + Math.PI / 2);
+        }
+        for (let k = 0; k < 2; k++) {
+          const wave = (nowT * 2.2 + k / 2) % 1;
+          ctx.strokeStyle = hexToRgba(p.color || '#38bdf8', (1 - wave) * 0.8);
+          ctx.lineWidth = 5 * (1 - wave) + 1;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, r * (1.6 + wave * 2.6), r * (2 + wave * 3), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
 
       const glow = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r * (p.isUltimateShot ? 2.6 : 2.05));
       glow.addColorStop(0, hexToRgba('#ffffff', p.isUltimateShot ? 0.9 : 0.65));
@@ -1934,6 +2107,13 @@ export class VFXManager {
         ctx.lineTo(0, s * 0.1);
         ctx.lineTo(s * 0.35, -s * 0.35);
         ctx.stroke();
+      } else if (p.kind === 'tv_ray' || p.kind === 'tv_ult') {
+        drawTvRay(ctx, r * (p.kind === 'tv_ult' ? 1.25 : 0.95), dir, nowT, p.kind === 'tv_ult');
+      } else if (p.kind === 'steak') {
+        ctx.rotate(nowT * 12 * dir);
+        drawSteak(ctx, r * 1.05);
+      } else if (p.kind === 'asado') {
+        drawAsado(ctx, r, dir, nowT);
       } else if (p.kind === 'water_cannon') {
         ctx.scale(dir, 1);
         ctx.fillStyle = 'rgba(14, 165, 233, 0.75)';

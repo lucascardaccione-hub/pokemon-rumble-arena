@@ -1275,7 +1275,7 @@ export class Fighter {
     match.triggerHitstop(0.024);
     match.vfx.addShake(9, 0.18);
     if (match.vfx.spawnHitSpark) {
-      match.vfx.spawnHitSpark(target.x, target.centerY, this.data.color, true, Math.sign(throwVx) || this.facing, 0);
+      match.vfx.spawnHitSpark(target.x, target.centerY, this.data.color, true, Math.sign(throwVx) || this.facing, 0, false, this.data.type);
     }
     match.vfx.spawnBurst(target.x, target.centerY, 16, { color: this.data.color, speedMax: 320 });
     const holdLabel = holdDuration >= 1.0 ? '¡AGARRE CARGADO!' : '¡LANZADO!';
@@ -1318,6 +1318,8 @@ export class Fighter {
       repulsor: { color: '#7dd3fc', vx: 1080, homing: 0.6, radius: 21, sfx: 'energyRay' },
       rock_volley: { kind: 'bat_rock', color: '#a8a29e', vx: 780, homing: 0.9, radius: 22, sfx: 'energyRay', paralyze: 1, fan: [-150, 0, 110], knockX: 130, knockY: -90 },
       water_volley: { kind: 'water_cannon', color: '#38bdf8', vx: 900, homing: 0.7, radius: 22, sfx: 'water', fan: [-160, 0, 130], knockX: 170, knockY: -80 },
+      tv_volley: { kind: 'tv_ray', color: '#38bdf8', vx: 980, homing: 0.7, radius: 22, sfx: 'energyRay', fan: [-160, 0, 130], knockX: 170, knockY: -90 },
+      meat_volley: { kind: 'steak', color: '#ef4444', vx: 780, homing: 0.9, radius: 24, sfx: 'energyRay', fan: [-170, 0, 120], knockX: 180, knockY: -110 },
     };
     const shot = SHOTS[bh];
     if (shot) {
@@ -2818,7 +2820,9 @@ export class Fighter {
           attacker ? attacker.data.color : '#fde047',
           true,
           hitDir,
-          0
+          0,
+          false,
+          attacker ? attacker.data.type : 'normal'
         );
       }
       match.vfx.spawnBurst(this.x, this.centerY, isBig ? 16 : 10, {
