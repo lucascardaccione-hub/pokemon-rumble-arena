@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
-import { sheetFrames } from './sheet-frames.mjs';
+import { sheetFrames, armFrames } from './sheet-frames.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pmd = path.join(root, 'assets/pmd');
@@ -303,7 +303,8 @@ function recolor(cell, rules) {
 }
 
 // ---------- Cuadro al tamaño de píxel del juego ----------
-function paint(sheet, frame, anchor, CELL, k, palette) {
+function paint(sheet, frame, anchor, CELL, k, palette, tall = 1) {
+  const ky = k * tall; // tall > 1 estira la figura hacia arriba
   const mine = new Set(frame.list);
   const src = sheet.img.data;
   const W = sheet.W;
@@ -311,14 +312,14 @@ function paint(sheet, frame, anchor, CELL, k, palette) {
   for (let y = 0; y < CELL; y++) {
     for (let x = 0; x < CELL; x++) {
       const fx = (x - CELL / 2) / k + anchor.ax;
-      const fy = (y - CELL * 0.875) / k + anchor.ay;
+      const fy = (y - CELL * 0.875) / ky + anchor.ay;
       const all = [0, 0, 0, 0];
       const ink = [0, 0, 0, 0];
-      for (let py = Math.floor(fy); py < fy + 1 / k; py++) {
+      for (let py = Math.floor(fy); py < fy + 1 / ky; py++) {
         for (let px = Math.floor(fx); px < fx + 1 / k; px++) {
           const j = py * W + px;
           if (px < 0 || px >= W || !mine.has(j)) continue;
-          const w = (Math.min(py + 1, fy + 1 / k) - Math.max(py, fy)) * (Math.min(px + 1, fx + 1 / k) - Math.max(px, fx));
+          const w = (Math.min(py + 1, fy + 1 / ky) - Math.max(py, fy)) * (Math.min(px + 1, fx + 1 / k) - Math.max(px, fx));
           const c = src.subarray(j * 4, j * 4 + 3);
           for (const sum of dark(c) ? [all, ink] : [all]) {
             sum[0] += c[0] * w;
@@ -328,7 +329,7 @@ function paint(sheet, frame, anchor, CELL, k, palette) {
           }
         }
       }
-      if (all[3] < 0.45 / (k * k)) continue;
+      if (all[3] < 0.45 / (k * ky)) continue;
       const sum = ink[3] > all[3] * 0.36 ? ink : all;
       small.set(y * CELL + x, nearest(palette, [sum[0] / sum[3], sum[1] / sum[3], sum[2] / sum[3]]));
     }
@@ -381,7 +382,7 @@ const sheetActions = (frames) =>
 
 function importForm(entry) {
   const { id, base } = entry;
-  const { sheet, frames } = entry.frames ? sheetFrames(root, id) : cutFrames(entry);
+  let { sheet, frames } = entry.frames ? sheetFrames(root, id) : cutFrames(entry);
   const still = frames.reposo[0];
   const body = blobs(still.list, sheet.W)[0];
   const xs = body.map((j) => j % sheet.W);
@@ -391,12 +392,16 @@ function importForm(entry) {
     ay: body.reduce((a, j) => Math.max(a, Math.floor(j / sheet.W)), 0) + 1,
     size: Math.sqrt(body.length),
   };
-  const anchors = Object.fromEntries(
+  let anchors = Object.fromEntries(
     Object.entries(frames).map(([row, list]) => [
       row,
       list.map((f) => (f === still ? ref : row === 'dano' || row === 'caido' ? { ax: (f.x0 + f.x1) / 2, ay: f.y1 } : align(sheet, f, ref))),
     ])
   );
+
+  // La altura se sigue midiendo por el cuerpo, sin las armas
+  const headTop = still.y0;
+  if (entry.frames) ({ sheet, frames, anchors } = armFrames(root, id, sheet, frames, anchors));
 
   const target = baseSize(base);
   let k = Math.min(1, (target.pixels * (entry.detail || DETAIL)) / ref.size);
@@ -410,7 +415,8 @@ function importForm(entry) {
       above = Math.max(above, a.ay - f.y0);
     });
   }
-  const need = Math.max(2 * half, above / 0.875);
+  const tall = entry.tall || 1;
+  const need = Math.max(2 * half, (above * tall) / 0.875);
   let CELL = Math.max(96, Math.ceil((need * k + 4) / 16) * 16);
   if (CELL > 192) {
     CELL = 192;
@@ -418,12 +424,12 @@ function importForm(entry) {
   }
 
   const palette = paletteOf(sheet, Object.values(frames).flatMap((l) => l.map((f) => f.list)), 40);
-  const cut = Object.fromEntries(Object.entries(frames).map(([row, list]) => [row, list.map((f, i) => paint(sheet, f, anchors[row][i], CELL, k, palette))]));
+  const cut = Object.fromEntries(Object.entries(frames).map(([row, list]) => [row, list.map((f, i) => paint(sheet, f, anchors[row][i], CELL, k, palette, tall))]));
 
   let area = 0;
   for (let i = 3; i < cut.reposo[0].length; i += 4) if (cut.reposo[0][i]) area++;
   const fitBySize = (SIZE * target.size * CELL) / (Math.sqrt(area) * TRANSFORM_SCALE);
-  const fitByHeight = (MAX_HEIGHT * target.height * CELL) / ((ref.ay - still.y0) * k * TRANSFORM_SCALE);
+  const fitByHeight = (MAX_HEIGHT * target.height * CELL) / ((ref.ay - headTop) * k * TRANSFORM_SCALE);
   // Las figuras de capa ancha se miden solo por el alto
   const fit = +(entry.byHeight ? fitByHeight * 0.92 : Math.min(fitBySize, fitByHeight)).toFixed(2);
 

@@ -138,11 +138,7 @@ function drawDoomStrike(ctx, x, footY, t, now) {
   ctx.restore();
 }
 
-let thunderImages = null;
-const thunderArt = () =>
-  (thunderImages ||= ['thunder_hammer', 'thunder_shield'].map((name) => Object.assign(new Image(), { src: assetUrl(`pixel/${name}.png`) })));
-
-// Armadura del trueno: resplandor blanco, martillo y escudo
+// Armadura del trueno: resplandor y chispas (el martillo y el escudo vienen en el sprite)
 function drawThunderArms(ctx, x, footY, size, t, dir) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -154,20 +150,6 @@ function drawThunderArms(ctx, x, footY, size, t, dir) {
   ctx.globalCompositeOperation = 'source-over';
 
   // Martillo a la espalda y escudo al frente
-  const [hammer, shield] = thunderArt();
-  ctx.imageSmoothingEnabled = false;
-  if (hammer.complete && hammer.naturalWidth) {
-    const h = size * 0.52;
-    ctx.save();
-    ctx.translate(x - dir * size * 0.34, footY - size * 0.62 + Math.sin(t * 3) * 3);
-    ctx.scale(-dir, 1);
-    ctx.drawImage(hammer, -h / 2, -h / 2, h, (h * hammer.naturalHeight) / hammer.naturalWidth);
-    ctx.restore();
-  }
-  if (shield.complete && shield.naturalWidth) {
-    const w = size * 0.42;
-    ctx.drawImage(shield, x + dir * size * 0.27 - w * 0.42, footY - size * 0.46 - w / 2, w * 0.84, w);
-  }
 
   // Chispas eléctricas
   ctx.strokeStyle = '#bae6fd';

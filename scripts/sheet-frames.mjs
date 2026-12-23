@@ -1,17 +1,97 @@
+// Pega un arma girada y reducida: `from` es su punto de agarre en la imagen, `to` dónde va en el lienzo
+function stamp(canvas, art, from, to, turn, scale, ink) {
+  const cos = Math.cos(turn);
+  const sin = Math.sin(turn);
+  const reach = Math.ceil(Math.hypot(art.width, art.height) * scale);
+  for (let y = to[1] - reach; y <= to[1] + reach; y++) {
+    for (let x = to[0] - reach; x <= to[0] + reach; x++) {
+      const sum = [0, 0, 0, 0];
+      for (let n = 0; n < 16; n++) {
+        const dx = (x + ((n % 4) + 0.5) / 4 - to[0] - 0.5) / scale;
+        const dy = (y + (Math.floor(n / 4) + 0.5) / 4 - to[1] - 0.5) / scale;
+        const u = Math.floor(from[0] + dx * cos + dy * sin);
+        const v = Math.floor(from[1] - dx * sin + dy * cos);
+        if (u < 0 || v < 0 || u >= art.width || v >= art.height) continue;
+        const i = (v * art.width + u) * 4;
+        if (art.data[i + 3] < 128) continue;
+        for (let c = 0; c < 3; c++) sum[c] += art.data[i + c];
+        sum[3]++;
+      }
+      if (sum[3] < 8 || x < 0 || y < 0 || x >= canvas.width || y >= canvas.height) continue;
+      const j = y * canvas.width + x;
+      canvas.data.set([sum[0] / sum[3], sum[1] / sum[3], sum[2] / sum[3], 255], j * 4);
+      ink.add(j);
+    }
+  }
+}
+
+// Vuelve a armar cada cuadro en su propio lugar, con las armas en las manos
+export function armFrames(root, id, sheet, frames, anchors) {
+  const { rows, props } = JSON.parse(fs.readFileSync(path.join(root, 'art-src/frames.json'), 'utf8'))[id];
+  if (!props) return { sheet, frames, anchors };
+  const art = (name) => PNG.sync.read(fs.readFileSync(path.join(root, 'art-src', `thunder_${name}.png`)));
+  const hammer = art('hammer');
+  const shield = art('shield');
+  const M = 48; // aire alrededor para las armas
+  const SW = 200;
+  const SH = 200;
+  const list = Object.entries(frames).flatMap(([row, all]) => all.map((f, i) => ({ row, i, f })));
+  const canvas = new PNG({ width: SW * 8, height: SH * Math.ceil(list.length / 8) });
+  const armed = {};
+  const moved = {};
+  list.forEach(({ row, i, f }, n) => {
+    const [bx, by] = rows[row][i];
+    const ox = (n % 8) * SW + M - bx;
+    const oy = Math.floor(n / 8) * SH + M - by;
+    const ink = new Set();
+    const copy = (j) => {
+      const at = (Math.floor(j / sheet.W) + oy) * canvas.width + (j % sheet.W) + ox;
+      canvas.data.set(sheet.img.data.subarray(j * 4, j * 4 + 4), at * 4);
+      ink.add(at);
+    };
+    f.list.forEach(copy);
+    const { h, s } = props[`${bx},${by}`];
+    const hand = [bx + h[0], by + h[1]];
+    // En la imagen, la cabeza del martillo queda a 322 grados del mango
+    stamp(canvas, hammer, [18, 62], [hand[0] + ox, hand[1] + oy], ((h[2] - 322) * Math.PI) / 180, 0.3, ink);
+    // El puño queda por encima del mango
+    f.list.filter((j) => Math.hypot((j % sheet.W) - hand[0], Math.floor(j / sheet.W) - hand[1]) < 4).forEach(copy);
+    stamp(canvas, shield, [shield.width / 2, shield.height / 2], [bx + s[0] + ox, by + s[1] + oy], 0, 0.24, ink);
+    const all = [...ink];
+    const xs = all.map((j) => j % canvas.width);
+    const ys = all.map((j) => Math.floor(j / canvas.width));
+    (armed[row] ||= [])[i] = { list: all, x0: Math.min(...xs), x1: Math.max(...xs) + 1, y0: Math.min(...ys), y1: Math.max(...ys) + 1 };
+    (moved[row] ||= [])[i] = { ...anchors[row][i], ax: anchors[row][i].ax + ox, ay: anchors[row][i].ay + oy };
+  });
+  return { sheet: { img: canvas, W: canvas.width, H: canvas.height }, frames: armed, anchors: moved };
+}
+
 // Cuadros sueltos de una hoja de sprites con fondo liso; art-src/frames.json dice qué recuadro va en cada acción
 import fs from 'node:fs';
 import path from 'node:path';
 import { PNG } from 'pngjs';
 
 export function sheetFrames(root, id) {
-  const { bg, rows, tint, sheet } = JSON.parse(fs.readFileSync(path.join(root, 'art-src/frames.json'), 'utf8'))[id];
+  const { bg, rows, tint, sheet, fringe } = JSON.parse(fs.readFileSync(path.join(root, 'art-src/frames.json'), 'utf8'))[id];
   const img = PNG.sync.read(fs.readFileSync(path.join(root, 'art-src', `${sheet || id}.png`)));
   const { width: W, height: H, data: d } = img;
-  const solid = (i) => Math.abs(d[i * 4] - bg[0]) + Math.abs(d[i * 4 + 1] - bg[1]) + Math.abs(d[i * 4 + 2] - bg[2]) > 90;
+  const far = (i) => Math.abs(d[i * 4] - bg[0]) + Math.abs(d[i * 4 + 1] - bg[1]) + Math.abs(d[i * 4 + 2] - bg[2]);
+  const solid = (i) => far(i) > 90;
 
+  const darkened = new Set(); // los cuadros repetidos no se oscurecen dos veces
   function cut([x0, y0, x1, y1]) {
     const left = new Set();
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (solid(y * W + x)) left.add(y * W + x);
+    // Hojas comprimidas: se pela el borde que quedó mezclado con el color del fondo
+    for (let pass = 0; fringe && pass < 2; pass++) {
+      const halo = [...left].filter((i) => far(i) < fringe && [-1, 1, -W, W].some((step) => !left.has(i + step)));
+      halo.forEach((i) => left.delete(i));
+    }
+    // Lo morado que sobra en el contorno pasa a ser línea oscura
+    if (fringe) {
+      const rim = [...left].filter((i) => d[i * 4 + 2] > 50 && d[i * 4 + 2] > d[i * 4] * 0.7 && d[i * 4] < 200 && [-1, 1, -W, W].some((step) => !left.has(i + step)));
+      for (const i of rim) if (!darkened.has(i)) { darkened.add(i); d.set([d[i * 4] * 0.35, d[i * 4 + 1] * 0.35, d[i * 4 + 2] * 0.35], i * 4); }
+    }
     const blobs = [];
     for (const start of left) {
       left.delete(start);
