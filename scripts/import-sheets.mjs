@@ -383,7 +383,7 @@ function importForm(entry) {
   );
 
   const target = baseSize(base);
-  let k = Math.min(1, (target.pixels * DETAIL) / ref.size);
+  let k = Math.min(1, (target.pixels * (entry.detail || DETAIL)) / ref.size);
   // Lo que ocupa el cuadro más grande alrededor del punto de apoyo
   let half = 0;
   let above = 0;
@@ -408,7 +408,8 @@ function importForm(entry) {
   for (let i = 3; i < cut.reposo[0].length; i += 4) if (cut.reposo[0][i]) area++;
   const fitBySize = (SIZE * target.size * CELL) / (Math.sqrt(area) * TRANSFORM_SCALE);
   const fitByHeight = (MAX_HEIGHT * target.height * CELL) / ((ref.ay - still.y0) * k * TRANSFORM_SCALE);
-  const fit = +Math.min(fitBySize, fitByHeight).toFixed(2);
+  // Las figuras de capa ancha se miden solo por el alto
+  const fit = +(entry.byHeight ? fitByHeight * 0.92 : Math.min(fitBySize, fitByHeight)).toFixed(2);
 
   const rules = shinyRules(id);
   for (const [suffix, tint] of [['', null], ['_shiny', rules]]) {

@@ -2679,6 +2679,48 @@ export const EXCLUSIVE_LINES = [
       ultimate: { name: 'Kirin', type: 'electric', color: '#7dd3fc', projKind: 'kirin', desc: 'El dios del trueno cae sobre el rival.' },
     },
   }),
+  exclusiveLine({
+    id: 'spiderman',
+    code: 'DOOM',
+    dex: '#9003',
+    name: 'Spiderman',
+    color: '#ef4444',
+    role: 'Secreto DOOM • Trepamuros',
+    passive: { name: 'Sentido Arácnido', badge: '🕷️ SENTIDO ARÁCNIDO', desc: 'A 50% HP: su poder sube según la vida faltante.' },
+    moves: {
+      physical: { name: 'Combo Acrobático', desc: 'Golpes y patadas veloces.' },
+      special: { name: 'Bola de Telaraña', desc: 'Proyectil de telaraña.' },
+      ultimate: { name: 'Telaraña Máxima', color: '#e2e8f0', projKind: 'webult', desc: 'Una red gigante que envuelve al rival.' },
+    },
+  }),
+  exclusiveLine({
+    id: 'doom',
+    code: 'DOOM',
+    dex: '#9004',
+    name: 'Doctor Doom',
+    color: '#22c55e',
+    role: 'Secreto DOOM • Hechicero blindado',
+    passive: { name: 'Armadura de Latveria', badge: '🛡️ LATVERIA', desc: 'A 50% HP: su poder sube según la vida faltante.' },
+    moves: {
+      physical: { name: 'Guantelete de Hierro', desc: 'Golpe pesado con la armadura.' },
+      special: { name: 'Esfera Arcana', desc: 'Energía mística.' },
+      ultimate: { name: 'Sentencia de Doom', color: '#4ade80', projKind: 'doomult', desc: 'Una esfera de magia y rayos verdes.' },
+    },
+  }),
+  exclusiveLine({
+    id: 'ironman',
+    code: 'DOOM',
+    dex: '#9005',
+    name: 'Iron Man',
+    color: '#f59e0b',
+    role: 'Secreto DOOM • Armadura voladora',
+    passive: { name: 'Reactor Arc', badge: '💠 REACTOR', desc: 'A 50% HP: su poder sube según la vida faltante.' },
+    moves: {
+      physical: { name: 'Puño Propulsado', desc: 'Golpe con propulsores.' },
+      special: { name: 'Misiles', desc: 'Andanada de la armadura.' },
+      ultimate: { name: 'Unirayo', color: '#7dd3fc', projKind: 'unibeam', desc: 'Descarga total del reactor del pecho.' },
+    },
+  }),
 ];
 
 // Líneas que pueden aparecer como rival al azar (sin legendarios)

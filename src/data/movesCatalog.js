@@ -145,7 +145,7 @@ export function resolveTransformationForForm(pokeData, combatSettings = {}) {
 
   const megaSpec = allowMega ? MEGA_FORMS_BY_ID[formId] || PRIMAL_FORMS_BY_ID[formId] || null : null;
   const gigaSpec = allowDyna ? GIGAMAX_FORMS_BY_ID[formId] || null : null;
-  const dynaSpec = allowDyna
+  const dynaSpec = allowDyna && !pokeData.noType
     ? {
         kind: 'dynamax',
         title: `${pokeData.name} Dinamax`,
@@ -179,6 +179,9 @@ export function resolveTransformationForForm(pokeData, combatSettings = {}) {
 export const SIGNATURE_COOLDOWN_SECONDS = 30.0;
 
 export const SIGNATURE_SKILLS_BY_LINE = {
+  spiderman: { name: 'Red Paralizante', icon: '🕸️', type: 'normal', behavior: 'web_shot', power: 66, desc: 'Dispara una red que inmoviliza al rival por 1.75s.' },
+  doom: { name: 'Rayo de Latveria', icon: '🟢', type: 'normal', behavior: 'doom_bolt', power: 90, desc: 'Un rayo de magia verde que cruza la arena.' },
+  ironman: { name: 'Repulsor', icon: '💠', type: 'normal', behavior: 'repulsor', power: 88, desc: 'Disparo veloz de los propulsores de la mano.' },
   gotenks: { name: 'Rayo de Energía', icon: '⚡', type: 'normal', behavior: 'energy_ray', power: 92, desc: 'Un rayo de energía que cruza la arena.' },
   sasuke: { name: 'Amaterasu', icon: '🖤', type: 'fire', behavior: 'amaterasu', power: 66, desc: 'Llamas negras que siguen quemando al rival durante 10 segundos.' },
   alakazam: {

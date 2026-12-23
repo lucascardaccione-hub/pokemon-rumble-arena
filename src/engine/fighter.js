@@ -1294,35 +1294,45 @@ export class Fighter {
 
     const bh = skill.behavior;
 
-    if (bh === 'energy_ray' || bh === 'amaterasu') {
-      const black = bh === 'amaterasu';
+    // Disparos característicos de los personajes secretos
+    const SHOTS = {
+      energy_ray: { color: '#fde047', vx: 980, homing: 0.8, radius: 26, sfx: 'energyRay' },
+      amaterasu: { color: '#4c1d95', core: '#09090b', ring: '#7c3aed', vx: 700, homing: 2.2, radius: 22, sfx: 'blackFlame', burn: 10, blackFlame: true, knockX: 120, knockY: -60 },
+      web_shot: { color: '#e2e8f0', vx: 760, homing: 1.4, radius: 22, sfx: 'energyRay', paralyze: 1.75, paralyzeStyle: 'web', knockX: 80, knockY: -40 },
+      doom_bolt: { color: '#4ade80', vx: 860, homing: 1.2, radius: 25, sfx: 'blackFlame' },
+      repulsor: { color: '#7dd3fc', vx: 1080, homing: 0.6, radius: 21, sfx: 'energyRay' },
+    };
+    const shot = SHOTS[bh];
+    if (shot) {
       this.attackAnimTimer = 0.34;
       this.state = 'shoot';
       this.actionAnim = '';
       this.setActionAnim('shoot');
-      audio.play(black ? 'blackFlame' : 'energyRay');
+      audio.play(shot.sfx);
       const ox = this.x + dir * (this.width * 0.65);
       const oy = this.centerY - 4;
-      match.vfx.spawnShockwave(ox, oy, 74, black ? '#7c3aed' : '#fde047', 6, 0.26);
+      match.vfx.spawnShockwave(ox, oy, 74, shot.ring || shot.color, 6, 0.26);
       match.spawnProjectile(this, {
         kind: bh,
         elemType,
         category: 'special',
         x: ox,
         y: oy,
-        vx: dir * (black ? 700 : 980),
+        vx: dir * shot.vx,
         vy: 0,
-        homing: black ? 2.2 : 0.8,
-        radius: black ? 22 : 26,
+        homing: shot.homing,
+        radius: shot.radius,
         damage: skill.power,
-        color: black ? '#4c1d95' : '#fde047',
-        coreColor: black ? '#09090b' : '#ffffff',
-        knockX: dir * (black ? 120 : 360),
-        knockY: black ? -60 : -150,
+        color: shot.color,
+        coreColor: shot.core || '#ffffff',
+        knockX: dir * (shot.knockX || 360),
+        knockY: shot.knockY || -150,
         hitstun: 0.28,
         poiseDamage: 4,
-        burn: black ? 10 : 0,
-        blackFlame: black,
+        burn: shot.burn || 0,
+        blackFlame: Boolean(shot.blackFlame),
+        paralyze: shot.paralyze || 0,
+        paralyzeStyle: shot.paralyzeStyle,
         maxDistance: 900,
         life: 1.7,
       });
@@ -2242,7 +2252,7 @@ export class Fighter {
     this.invulnTimer = 0.24;
     this.attackAnimTimer = 0.36;
     audio.play('ultimate');
-    if (move.projKind) audio.play(move.projKind === 'kirin' ? 'kirin' : 'ghosts');
+    if (move.projKind) audio.play({ kirin: 'kirin', doomult: 'kirin', superghost: 'ghosts' }[move.projKind] || 'energyRay');
     if (audio.playPokemonCry) {
       audio.playPokemonCry(this.data.id, 'ult');
     }
@@ -2662,7 +2672,9 @@ export class Fighter {
       this.paralyzeTimer = Math.max(this.paralyzeTimer || 0, attackInfo.paralyze);
       this.paralyzeStyle = attackInfo.paralyzeStyle || 'electric';
       const pText =
-        this.paralyzeStyle === 'vines'
+        this.paralyzeStyle === 'web'
+          ? '🕸️ ¡ENREDADO!'
+          : this.paralyzeStyle === 'vines'
           ? '🌿 ¡ATRAPADO!'
           : this.paralyzeStyle === 'electric'
             ? '⚡ ¡PARALIZADO!'

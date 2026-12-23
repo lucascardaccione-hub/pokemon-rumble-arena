@@ -166,6 +166,7 @@ class DailyAndEvolutionProgression {
       rotomHackUnlocked: false, // Solo true tras introducir literalmente "FASO" en Rotom
       saiyanUnlocked: false, // Solo con el código "SAIYAN"
       uchihaUnlocked: false, // Solo con el código "UCHIHA"
+      doomUnlocked: false, // Solo con el código "DOOM"
       unlockedTms: [], // IDs de TM_CATALOG obtenidos jugando o en tienda
       shinyLines: {}, // { [lineId]: true }
       deltaLines: {}, // { [lineId]: 'electric' | 'fire' | ... }
@@ -184,6 +185,7 @@ class DailyAndEvolutionProgression {
             rotomHackUnlocked: Boolean(parsed.rotomHackUnlocked),
             saiyanUnlocked: Boolean(parsed.saiyanUnlocked),
             uchihaUnlocked: Boolean(parsed.uchihaUnlocked),
+            doomUnlocked: Boolean(parsed.doomUnlocked),
             unlockedTms: parsed.rotomHackUnlocked
               ? TM_CATALOG.map((t) => t.id)
               : Array.isArray(parsed.unlockedTms) ? parsed.unlockedTms : [],
@@ -513,7 +515,8 @@ class DailyAndEvolutionProgression {
     if (secret) {
       this.buildsData[`${secret.code.toLowerCase()}Unlocked`] = true;
       this.saveBuildsData();
-      return { ok: true, message: `💥 ¡CÓDIGO ${secret.code} ACEPTADO! ${secret.basicForm.name} se unió a tu plantel.` };
+      const names = EXCLUSIVE_LINES.filter((l) => l.code === rawInput).map((l) => l.basicForm.name).join(', ');
+      return { ok: true, message: `💥 ¡CÓDIGO ${secret.code} ACEPTADO! Se unieron a tu plantel: ${names}.` };
     }
     // Validación 100% literal y case-sensitive: SOLO "FASO" es válido
     if (rawInput !== 'FASO') {

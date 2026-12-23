@@ -1715,8 +1715,49 @@ export class VFXManager {
         ctx.fill();
       } else if (p.kind === 'amaterasu') {
         drawBlackFlames(ctx, 0, r * 0.9, r * 2.4, r * 2.6, nowT);
-      } else if (p.kind === 'energy_ray') {
-        for (const [color, h] of [['rgba(250, 204, 21, 0.55)', 1.25], ['#fde047', 0.8], ['#ffffff', 0.38]]) {
+      } else if (p.kind === 'web_shot' || p.kind === 'webult') {
+        // Red: radios y anillos blancos
+        const s = r * (p.kind === 'webult' ? 2.1 : 1.3);
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2 + nowT * 3;
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s);
+        }
+        for (const ring of [0.4, 0.68, 0.95]) {
+          for (let k = 0; k <= 8; k++) {
+            const a = (k / 8) * Math.PI * 2 + nowT * 3;
+            ctx[k ? 'lineTo' : 'moveTo'](Math.cos(a) * s * ring, Math.sin(a) * s * ring);
+          }
+        }
+        ctx.moveTo(-dir * s, 0);
+        ctx.lineTo(-dir * s * 3.4, 0);
+        ctx.stroke();
+      } else if (p.kind === 'doom_bolt' || p.kind === 'doomult') {
+        const s = r * (p.kind === 'doomult' ? 1.7 : 1.05);
+        ctx.fillStyle = '#052e16';
+        ctx.strokeStyle = '#4ade80';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#bbf7d0';
+        ctx.lineWidth = 2.5;
+        for (let k = 0; k < 6; k++) {
+          const a = nowT * 7 + k * 1.05;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(a) * s * 0.9 + Math.sin(nowT * 40 + k) * 6, Math.sin(a) * s * 0.9);
+          ctx.lineTo(Math.cos(a + 0.2) * s * 1.9, Math.sin(a + 0.2) * s * 1.9);
+          ctx.stroke();
+        }
+      } else if (p.kind === 'energy_ray' || p.kind === 'repulsor' || p.kind === 'unibeam') {
+        const thick = p.kind === 'unibeam' ? 1.5 : p.kind === 'repulsor' ? 0.75 : 1;
+        for (const [color, h] of [[hexToRgba(p.color || '#fde047', 0.55), 1.25 * thick], [p.color || '#fde047', 0.8 * thick], ['#ffffff', 0.38 * thick]]) {
           ctx.fillStyle = color;
           ctx.beginPath();
           ctx.ellipse(-dir * r * 3.2, 0, r * 4.4, r * h * (1 + Math.sin(nowT * 36) * 0.08), 0, 0, Math.PI * 2);

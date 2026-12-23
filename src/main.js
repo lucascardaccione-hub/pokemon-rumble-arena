@@ -1,3 +1,4 @@
+import { playVictoryCinematic } from './render/victoryCinematic.js';
 // Interfaz Poke-BattleArena:
 // - 38 Líneas Evolutivas + legendarios: comienzas con un Pokémon aleatorio en Fase Básica y evolucionas jugando
 // - 6 Estadios Pokémon dinámicos por Tipo + desmoronamiento a los 15s
@@ -606,7 +607,13 @@ function showVictoryModal(result) {
   // En la copa se sigue siempre por el cuadro: así nadie la abandona sin querer
   document.getElementById('btnVictoryToSelect').classList.toggle('hidden', inCup);
   document.getElementById('btnVictoryToTitle').classList.toggle('hidden', inCup);
-  modals.victory.classList.remove('hidden');
+  // Primero la cinemática del ganador; el cartel con el resultado aparece al terminar
+  const winners = game.fighters.filter((f) => f.team === result.winnerTeam);
+  playVictoryCinematic({
+    winners: winners.length ? winners : [wf],
+    title: titleEl.textContent,
+    color: winnerData.color,
+  }).then(() => modals.victory.classList.remove('hidden'));
 }
 
 function handleRemoteMatchEnd(res) {
