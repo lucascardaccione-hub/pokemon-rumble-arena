@@ -1306,6 +1306,8 @@ export class Fighter {
       web_shot: { color: '#e2e8f0', vx: 760, homing: 1.4, radius: 22, sfx: 'energyRay', paralyze: 1.75, paralyzeStyle: 'web', knockX: 80, knockY: -40 },
       doom_bolt: { color: '#4ade80', vx: 860, homing: 1.2, radius: 25, sfx: 'blackFlame' },
       repulsor: { color: '#7dd3fc', vx: 1080, homing: 0.6, radius: 21, sfx: 'energyRay' },
+      sahur_wave: { color: '#fbbf24', vx: 720, homing: 1.4, radius: 28, sfx: 'energyRay', paralyze: 1.5, knockX: 90, knockY: -50 },
+      tide_shot: { color: '#38bdf8', vx: 920, homing: 1, radius: 25, sfx: 'water' },
     };
     const shot = SHOTS[bh];
     if (shot) {

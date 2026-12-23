@@ -185,6 +185,8 @@ export const SIGNATURE_SKILLS_BY_LINE = {
   spiderman: { name: 'Red Paralizante', icon: '🕸️', type: 'normal', behavior: 'web_shot', power: 66, desc: 'Dispara una red que inmoviliza al rival por 1.75s.' },
   doom: { name: 'Rayo de Latveria', icon: '🟢', type: 'normal', behavior: 'doom_bolt', power: 90, desc: 'Un rayo de magia verde que cruza la arena.' },
   ironman: { name: 'Repulsor', icon: '💠', type: 'normal', behavior: 'repulsor', power: 88, desc: 'Disparo veloz de los propulsores de la mano.' },
+  tungsahur: { name: 'Llamada del Sahur', icon: '🥁', type: 'normal', behavior: 'sahur_wave', power: 70, desc: 'Ondas de sonido que aturden al rival por 1.5s.' },
+  tralalero: { name: 'Mordida de Marea', icon: '🌊', type: 'normal', behavior: 'tide_shot', power: 88, desc: 'Un torrente veloz disparado desde las fauces.' },
   gotenks: { name: 'Rayo de Energía', icon: '⚡', type: 'normal', behavior: 'energy_ray', power: 92, desc: 'Un rayo de energía que cruza la arena.' },
   sasuke: { name: 'Amaterasu', icon: '🖤', type: 'fire', behavior: 'amaterasu', power: 66, desc: 'Llamas negras que siguen quemando al rival durante 10 segundos.' },
   alakazam: {

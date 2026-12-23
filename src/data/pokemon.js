@@ -2721,6 +2721,34 @@ export const EXCLUSIVE_LINES = [
       ultimate: { name: 'Unirayo', color: '#7dd3fc', projKind: 'unibeam', desc: 'Descarga total del reactor del pecho.' },
     },
   }),
+  exclusiveLine({
+    id: 'tungsahur',
+    code: 'BRAINROT',
+    dex: '#9006',
+    name: 'Tung Tung Tung Sahur',
+    color: '#d97706',
+    role: 'Secreto BRAINROT • Bateador nocturno',
+    passive: { name: 'Hora del Sahur', badge: '🥁 SAHUR', desc: 'A 50% HP: su poder sube según la vida faltante.' },
+    moves: {
+      physical: { name: 'Batazo', color: '#fbbf24', desc: 'Golpe de bate.' },
+      special: { name: 'Bola de Fuego del Bate', color: '#f59e0b', projKind: 'fire', desc: 'Llamarada dorada que sale del bate.' },
+      ultimate: { name: 'Tung Tung Tung', color: '#fbbf24', projKind: 'unibeam', desc: 'Descarga dorada a toda potencia.' },
+    },
+  }),
+  exclusiveLine({
+    id: 'tralalero',
+    code: 'BRAINROT',
+    dex: '#9007',
+    name: 'Tralalero Tralala',
+    color: '#0ea5e9',
+    role: 'Secreto BRAINROT • Tiburón con zapatillas',
+    passive: { name: 'Zapatillas Turbo', badge: '👟 TURBO', desc: 'A 50% HP: su poder sube según la vida faltante.' },
+    moves: {
+      physical: { name: 'Puño Tiburón', color: '#38bdf8', desc: 'Puñetazo con estela de agua.' },
+      special: { name: 'Chorro Marino', color: '#38bdf8', projKind: 'water', desc: 'Chorro de agua a presión.' },
+      ultimate: { name: 'Tsunami Tralala', color: '#0ea5e9', projKind: 'unibeam', desc: 'Un torrente que barre la arena.' },
+    },
+  }),
 ];
 
 // Líneas que pueden aparecer como rival al azar (sin legendarios)

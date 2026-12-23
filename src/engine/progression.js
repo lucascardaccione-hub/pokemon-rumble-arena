@@ -167,6 +167,7 @@ class DailyAndEvolutionProgression {
       saiyanUnlocked: false, // Solo con el código "SAIYAN"
       uchihaUnlocked: false, // Solo con el código "UCHIHA"
       doomUnlocked: false, // Solo con el código "DOOM"
+      brainrotUnlocked: false, // Solo con el código "BRAINROT"
       unlockedTms: [], // IDs de TM_CATALOG obtenidos jugando o en tienda
       shinyLines: {}, // { [lineId]: true }
       deltaLines: {}, // { [lineId]: 'electric' | 'fire' | ... }
@@ -186,6 +187,7 @@ class DailyAndEvolutionProgression {
             saiyanUnlocked: Boolean(parsed.saiyanUnlocked),
             uchihaUnlocked: Boolean(parsed.uchihaUnlocked),
             doomUnlocked: Boolean(parsed.doomUnlocked),
+            brainrotUnlocked: Boolean(parsed.brainrotUnlocked),
             unlockedTms: parsed.rotomHackUnlocked
               ? TM_CATALOG.map((t) => t.id)
               : Array.isArray(parsed.unlockedTms) ? parsed.unlockedTms : [],

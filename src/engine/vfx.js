@@ -138,6 +138,24 @@ function drawDoomStrike(ctx, x, footY, t, now) {
   ctx.restore();
 }
 
+// Dónde empieza la figura dentro de su cuadro (0 = arriba); se mide una vez por cuadro
+const figureTops = new Map();
+function figureTop({ image, sx, sy, sw, sh }) {
+  const key = `${image.src}:${sx}:${sy}`;
+  if (!figureTops.has(key)) {
+    const probe = document.createElement('canvas');
+    probe.width = sw;
+    probe.height = sh;
+    const g = probe.getContext('2d', { willReadFrequently: true });
+    g.drawImage(image, sx, sy, sw, sh, 0, 0, sw, sh);
+    const { data } = g.getImageData(0, 0, sw, sh);
+    let i = 3;
+    while (i < data.length && !data[i]) i += 4;
+    figureTops.set(key, i < data.length ? Math.floor(i / 4 / sw) / sh : 0);
+  }
+  return figureTops.get(key);
+}
+
 // Armadura del trueno: resplandor y chispas (el martillo y el escudo vienen en el sprite)
 function drawThunderArms(ctx, x, footY, size, t, dir) {
   ctx.save();
@@ -360,7 +378,11 @@ export class VFXManager {
     ctx.imageSmoothingEnabled = false;
     const filter = f.getVisualFilter ? f.getVisualFilter() : 'none';
     if (filter && filter !== 'none') ctx.filter = filter;
-    ctx.drawImage(frame.image, frame.sx, frame.sy, frame.sw, frame.sh, -size / 2, -size * 0.71, size, size);
+    // Los secretos llenan casi todo su cuadro: se ajustan a la franja para que no se corte la cabeza
+    const top = f.data?.noType ? figureTop(frame) : null;
+    const box = top === null ? size : 176 / Math.max(0.2, 0.875 - top);
+    const boxY = top === null ? -size * 0.71 : -26 - 78 - top * box;
+    ctx.drawImage(frame.image, frame.sx, frame.sy, frame.sw, frame.sh, -box / 2, boxY, box, box);
     ctx.restore();
     ctx.strokeStyle = '#fef9c3';
     ctx.lineWidth = 4;
@@ -1842,6 +1864,17 @@ export class VFXManager {
         ctx.moveTo(-dir * s, 0);
         ctx.lineTo(-dir * s * 3.4, 0);
         ctx.stroke();
+      } else if (p.kind === 'sahur_wave') {
+        // Ondas de sonido que avanzan
+        ctx.scale(dir, 1);
+        ctx.lineCap = 'round';
+        for (let k = 0; k < 3; k++) {
+          ctx.strokeStyle = k ? hexToRgba('#fbbf24', 0.9 - k * 0.25) : '#fef3c7';
+          ctx.lineWidth = 5 - k;
+          ctx.beginPath();
+          ctx.arc(-k * 15 - r * 0.6, 0, r * (1.25 - k * 0.2 + Math.sin(nowT * 24 + k) * 0.08), -1, 1);
+          ctx.stroke();
+        }
       } else if (p.kind === 'doom_bolt' || p.kind === 'doomult') {
         const s = r * (p.kind === 'doomult' ? 1.7 : 1.05);
         ctx.fillStyle = '#052e16';
@@ -1861,7 +1894,7 @@ export class VFXManager {
           ctx.lineTo(Math.cos(a + 0.2) * s * 1.9, Math.sin(a + 0.2) * s * 1.9);
           ctx.stroke();
         }
-      } else if (p.kind === 'energy_ray' || p.kind === 'repulsor' || p.kind === 'unibeam') {
+      } else if (p.kind === 'energy_ray' || p.kind === 'tide_shot' || p.kind === 'repulsor' || p.kind === 'unibeam') {
         const thick = p.kind === 'unibeam' ? 1.5 : p.kind === 'repulsor' ? 0.75 : 1;
         for (const [color, h] of [[hexToRgba(p.color || '#fde047', 0.55), 1.25 * thick], [p.color || '#fde047', 0.8 * thick], ['#ffffff', 0.38 * thick]]) {
           ctx.fillStyle = color;

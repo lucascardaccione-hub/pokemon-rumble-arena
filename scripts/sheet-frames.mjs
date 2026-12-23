@@ -72,7 +72,7 @@ import path from 'node:path';
 import { PNG } from 'pngjs';
 
 export function sheetFrames(root, id) {
-  const { bg, rows, tint, sheet, fringe } = JSON.parse(fs.readFileSync(path.join(root, 'art-src/frames.json'), 'utf8'))[id];
+  const { bg, rows, tint, sheet, fringe, flood, holes } = JSON.parse(fs.readFileSync(path.join(root, 'art-src/frames.json'), 'utf8'))[id];
   const img = PNG.sync.read(fs.readFileSync(path.join(root, 'art-src', `${sheet || id}.png`)));
   const { width: W, height: H, data: d } = img;
   const far = (i) => Math.abs(d[i * 4] - bg[0]) + Math.abs(d[i * 4 + 1] - bg[1]) + Math.abs(d[i * 4 + 2] - bg[2]);
@@ -91,6 +91,32 @@ export function sheetFrames(root, id) {
     if (fringe) {
       const rim = [...left].filter((i) => d[i * 4 + 2] > 50 && d[i * 4 + 2] > d[i * 4] * 0.7 && d[i * 4] < 200 && [-1, 1, -W, W].some((step) => !left.has(i + step)));
       for (const i of rim) if (!darkened.has(i)) { darkened.add(i); d.set([d[i * 4] * 0.35, d[i * 4 + 1] * 0.35, d[i * 4 + 2] * 0.35], i * 4); }
+    }
+    // Fondo blanco con personajes que también tienen blanco: se quita solo lo conectado con el borde del recuadro
+    if (flood) {
+      const out = [];
+      const seen = new Set();
+      const visit = (x, y) => {
+        const i = y * W + x;
+        if (x >= x0 && x < x1 && y >= y0 && y < y1 && !seen.has(i) && far(i) < flood) { seen.add(i); out.push(i); }
+      };
+      for (let x = x0; x < x1; x++) { visit(x, y0); visit(x, y1 - 1); }
+      for (let y = y0; y < y1; y++) { visit(x0, y); visit(x1 - 1, y); }
+      for (let n = 0; n < out.length; n++) {
+        const x = out[n] % W;
+        const y = (out[n] - x) / W;
+        visit(x - 1, y); visit(x + 1, y); visit(x, y - 1); visit(x, y + 1);
+      }
+      left.clear();
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (!seen.has(y * W + x)) left.add(y * W + x);
+      // Huecos de fondo encerrados (entre el bate y la cabeza): blanco puro y grande; los ojos son más chicos
+      const pure = new Set([...left].filter((i) => far(i) < 14));
+      for (const start of pure) {
+        pure.delete(start);
+        const hole = [start];
+        for (let n = 0; n < hole.length; n++) for (const step of [-1, 1, -W, W]) if (pure.delete(hole[n] + step)) hole.push(hole[n] + step);
+        if (hole.length >= (holes || Infinity)) hole.forEach((i) => left.delete(i));
+      }
     }
     const blobs = [];
     for (const start of left) {
