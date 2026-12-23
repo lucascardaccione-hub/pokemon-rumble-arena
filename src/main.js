@@ -225,7 +225,9 @@ function pickRandomCpuRival(excludeLineId, playerTier = 0) {
 
 // Todos contra todos: cuántos pelean y cuántos son personas (sin mandos suficientes, el teclado alcanza para dos)
 const ffaCount = () => Number(document.getElementById('selFfaCount')?.value) || 4;
+const isFfaSetup = () => state.mode === 'ffa' || (state.mode === 'spectate' && state.spectateKind === 'ffa');
 const ffaHumans = () =>
+  state.mode === 'spectate' ? 0 :
   Math.min(Number(document.getElementById('selFfaHumans')?.value) || 1, ffaCount(), game.input.getConnectedGamepads().length + 2);
 function humanP2() {
   return state.mode === 'pvp' || state.mode === 'raid_local' || (state.mode === 'ffa' && ffaHumans() >= 2);
@@ -1784,7 +1786,7 @@ function renderTeamMates() {
   const bar = document.getElementById('teamMates');
   const size = localTeamSize();
   const online = Boolean(state.activeMate?.key);
-  if (state.mode === 'ffa' && !roomClient.room && !online) {
+  if (isFfaSetup() && !roomClient.room && !online) {
     renderFfaPicks(bar);
     return;
   }
@@ -1909,7 +1911,7 @@ function refreshSelectionUI() {
     training: '🥊 ENTRENAMIENTO',
     ffa: '💥 TODOS CONTRA TODOS',
   };
-  const watchNames = { arcade: '🍿 MIRAR ARCADE', run: '🍿 MIRAR RUN', cup: '🍿 MIRAR CUP' };
+  const watchNames = { ffa: '🍿 MIRAR TODOS CONTRA TODOS', arcade: '🍿 MIRAR ARCADE', run: '🍿 MIRAR RUN', cup: '🍿 MIRAR CUP' };
 
   const isSpectate = state.mode === 'spectate';
   const watched = isSpectate ? state.spectateKind : null;
@@ -1931,18 +1933,19 @@ function refreshSelectionUI() {
         : isSpectate
           ? isRunWatch
             ? 'CPU ALIADO'
-            : 'CPU ROJO'
+            : watched === 'ffa' ? 'CPU 2' : 'CPU ROJO'
           : 'RIVAL CPU';
 
+  document.getElementById('btnPickForP1').textContent = isSpectate ? 'CPU 1' : 'J1';
   const pickP2Btn = document.getElementById('btnPickForP2');
   pickP2Btn.classList.toggle('hidden', isOnlinePick);
   pickP2Btn.textContent = isRaidLocal ? 'J2 Aliado' : isPvp ? 'J2' : isSpectate ? 'CPU 2' : 'Rival CPU';
 
-  document.getElementById('optTeamSizeWrap').classList.toggle('hidden', isArcade || isRaidLocal || isRunWatch || isCup || isOnlinePick || state.mode === 'ffa');
-  const isFfa = state.mode === 'ffa' && !isOnlinePick;
+  document.getElementById('optTeamSizeWrap').classList.toggle('hidden', isArcade || isRaidLocal || isRunWatch || isCup || isOnlinePick || isFfaSetup());
+  const isFfa = isFfaSetup() && !isOnlinePick;
   document.getElementById('optFfaCountWrap').classList.toggle('hidden', !isFfa);
-  document.getElementById('optFfaHumansWrap').classList.toggle('hidden', !isFfa);
-  if (isFfa) {
+  document.getElementById('optFfaHumansWrap').classList.toggle('hidden', !isFfa || isSpectate);
+  if (isFfa && !isSpectate) {
     // Los jugadores posibles dependen de cuántos pelean y de los mandos conectados
     const selHumans = document.getElementById('selFfaHumans');
     const max = Math.min(ffaCount(), game.input.getConnectedGamepads().length + 2);
@@ -2585,7 +2588,7 @@ function launchBattle() {
     side: 2,
   });
 
-  if (state.mode === 'ffa') {
+  if (isFfaSetup()) {
     const total = ffaCount();
     const humans = ffaHumans();
     const used = [p1Form.lineId, p2Form.lineId, ...state.ffaPicks.filter(Boolean).map((p) => p.lineId)];
@@ -2601,7 +2604,7 @@ function launchBattle() {
       }),
     ].slice(0, total);
     game.startMatch({
-      mode: 'ffa',
+      mode: state.mode, // mirando ('spectate') no hay premios
       ffa: true,
       teamSize: 1,
       combatSettings,
@@ -2615,7 +2618,7 @@ function launchBattle() {
         team: i,
         label: i < humans ? `J${i + 1}` : `CPU ${i + 1}`,
         control: i < humans ? `local${i}` : 'cpu',
-        isLocalPlayer: i === 0,
+        isLocalPlayer: i === 0 && humans > 0,
       })),
     });
     return;
