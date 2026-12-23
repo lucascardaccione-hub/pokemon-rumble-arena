@@ -1,4 +1,4 @@
-# Sprites para redibujar (1)
+# Sprites para redibujar (0)
 
 ## Cómo entregarlos
 
@@ -8,9 +8,8 @@
 - Cuadros: `reposo` (2), `caminar` (4), `ataque` (3: preparar, golpear, volver), `disparo` (3), `dano` (1).
 - Versión shiny opcional: mismo nombre con `_shiny` antes de la acción.
 
-## Mega (1)
+## Mega (0)
 
 | Pokémon | id |
 |---|---|
-| Mega Glimmora | `glimmora_mega` |
 
