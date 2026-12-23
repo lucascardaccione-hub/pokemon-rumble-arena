@@ -223,6 +223,18 @@ function pickRandomCpuRival(excludeLineId, playerTier = 0) {
   return { lineId: form.lineId, form };
 }
 
+// En Combate, si el rival salió al azar, cada pelea nueva trae otro (el elegido a mano se mantiene)
+const rivalVaries = () => state.mode === 'cpu' && state.cpuRandomRival && !roomClient.room;
+function rollNextCpuRival() {
+  if (!rivalVaries()) return;
+  const tier = progression.getCurrentForm(state.p1Id).tier;
+  const form = pickRivalForm(tier - 1 + Math.floor(Math.random() * 3), [state.p1Id, state.p2Id]);
+  state.p2Id = form.lineId;
+  state.p2FormOverride = form;
+  state.p2StageOverride = null;
+  refreshSelectionUI();
+}
+
 const WELCOME_SEEN_KEY = 'poke_battlearena_welcomed_v1';
 const lastLineId = getPref('fighter');
 const starterLineId = getLineById(
@@ -603,7 +615,7 @@ function showVictoryModal(result) {
   const inCup = Boolean(state.cup);
   const rematchBtn = document.getElementById('btnRematch');
   rematchBtn.classList.toggle('hidden', state.isOnlineMatch);
-  rematchBtn.textContent = inCup ? '🏆 Ver el cuadro' : state.mode === 'spectate' ? '⚡ Ver otra vez' : '⚡ Revancha Inmediata';
+  rematchBtn.textContent = inCup ? '🏆 Ver el cuadro' : state.mode === 'spectate' ? '⚡ Ver otra vez' : rivalVaries() ? '⚡ Siguiente rival' : '⚡ Revancha Inmediata';
   // En la copa se sigue siempre por el cuadro: así nadie la abandona sin querer
   document.getElementById('btnVictoryToSelect').classList.toggle('hidden', inCup);
   document.getElementById('btnVictoryToTitle').classList.toggle('hidden', inCup);
@@ -4050,6 +4062,7 @@ function bindEvents() {
       renderCup();
       return;
     }
+    rollNextCpuRival();
     launchBattle();
   });
 
@@ -4061,6 +4074,7 @@ function bindEvents() {
       modals.online.classList.remove('hidden');
       return;
     }
+    rollNextCpuRival();
     showScreen('select');
   });
 
