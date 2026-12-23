@@ -2689,7 +2689,7 @@ export const EXCLUSIVE_LINES = [
     passive: { name: 'Sentido Arácnido', badge: '🕷️ SENTIDO ARÁCNIDO', desc: 'A 50% HP: su poder sube según la vida faltante.' },
     moves: {
       physical: { name: 'Combo Acrobático', desc: 'Golpes y patadas veloces.' },
-      special: { name: 'Bola de Telaraña', desc: 'Proyectil de telaraña.' },
+      special: { name: 'Bola de Telaraña', color: '#e2e8f0', projKind: 'web_shot', desc: 'Proyectil de telaraña.' },
       ultimate: { name: 'Telaraña Máxima', color: '#e2e8f0', projKind: 'webult', desc: 'Una red gigante que envuelve al rival.' },
     },
   }),
@@ -2702,8 +2702,8 @@ export const EXCLUSIVE_LINES = [
     role: 'Secreto DOOM • Hechicero blindado',
     passive: { name: 'Armadura de Latveria', badge: '🛡️ LATVERIA', desc: 'A 50% HP: su poder sube según la vida faltante.' },
     moves: {
-      physical: { name: 'Guantelete de Hierro', desc: 'Golpe pesado con la armadura.' },
-      special: { name: 'Esfera Arcana', desc: 'Energía mística.' },
+      physical: { name: 'Guantelete Arcano', color: '#4ade80', desc: 'Golpe cargado de magia.' },
+      special: { name: 'Esfera Arcana', color: '#4ade80', projKind: 'doom_bolt', desc: 'Energía mística.' },
       ultimate: { name: 'Sentencia de Doom', color: '#4ade80', projKind: 'doomult', desc: 'Una esfera de magia y rayos verdes.' },
     },
   }),
@@ -2716,8 +2716,8 @@ export const EXCLUSIVE_LINES = [
     role: 'Secreto DOOM • Armadura voladora',
     passive: { name: 'Reactor Arc', badge: '💠 REACTOR', desc: 'A 50% HP: su poder sube según la vida faltante.' },
     moves: {
-      physical: { name: 'Puño Propulsado', desc: 'Golpe con propulsores.' },
-      special: { name: 'Misiles', desc: 'Andanada de la armadura.' },
+      physical: { name: 'Puño de Choque', color: '#7dd3fc', desc: 'Golpe con onda de choque.' },
+      special: { name: 'Onda de Choque', color: '#7dd3fc', projKind: 'repulsor', desc: 'Rayo celeste de la armadura.' },
       ultimate: { name: 'Unirayo', color: '#7dd3fc', projKind: 'unibeam', desc: 'Descarga total del reactor del pecho.' },
     },
   }),

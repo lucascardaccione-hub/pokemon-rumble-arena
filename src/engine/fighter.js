@@ -1613,6 +1613,13 @@ export class Fighter {
 
     this.comboResetTimer = 1.25;
     const isFinisher = this.comboStep === 4;
+    // Golpes con magia u onda de choque en el puño
+    const aura = this.data.noType && this.data.moves.physical.color;
+    if (aura) {
+      const fx = this.x + this.facing * this.width * 0.7;
+      match.vfx.spawnShockwave(fx, this.centerY, isFinisher ? 76 : 46, aura, isFinisher ? 6 : 4, 0.22);
+      match.vfx.spawnBurst(fx, this.centerY, isFinisher ? 10 : 5, { color: aura, speedMax: 170 });
+    }
     const isSpinFlurry = this.comboStep === 3 && !isUppercut && !isMeteor && !isCharged;
     const isCrossHook = this.comboStep === 2 && !isUppercut && !isMeteor && !isCharged;
 
@@ -1829,7 +1836,7 @@ export class Fighter {
     const radMult = 1 + chargeRatio * 0.4;
 
     if (match.vfx.spawnMuzzleFlash) {
-      match.vfx.spawnMuzzleFlash(ox, oy, dir, this.data.color, this.data.type, 1 + chargeRatio * 0.55);
+      match.vfx.spawnMuzzleFlash(ox, oy, dir, move.projKind && move.color ? move.color : this.data.color, this.data.type, 1 + chargeRatio * 0.55);
     }
     if (chargeRatio >= 0.25) {
       match.vfx.spawnShockwave(ox, oy, 54 + chargeRatio * 30, this.data.color, 4, 0.2);
@@ -2203,7 +2210,9 @@ export class Fighter {
     } else {
       // Metagross, Lugia, Kyogre, Groudon, Rayquaza, Rotom y cualquier línea adicional
       const elem = move.type || this.data.type;
-      const meta = getElementMeta(elem);
+      // Los personajes secretos disparan lo suyo (telaraña, magia o rayo) en vez del proyectil del tipo
+      const own = this.data.noType && move.projKind;
+      const meta = own ? { color: move.color, core: '#ffffff', projKind: move.projKind, sfx: move.projKind === 'doom_bolt' ? 'blackFlame' : 'energyRay' } : getElementMeta(elem);
       audio.play(meta.sfx || 'aura');
       match.vfx.spawnBurst(ox, oy, 8, { color: meta.color, speedMax: 165 });
       match.spawnProjectile(this, {
