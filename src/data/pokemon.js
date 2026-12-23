@@ -2,6 +2,7 @@
 // Todos los Pokémon comienzan en su Fase Básica (ej. Charmander, Bulbasaur, Squirtle, Pichu, Riolu, Froakie...)
 // y al jugar combates ganan Experiencia (XP) evolucionando progresivamente hasta su Fase Final.
 
+import { N3_CHARACTERS } from './n3.js';
 import { SPECIES_LINES } from './species.js';
 
 export const TYPE_CHART = {
@@ -2651,6 +2652,21 @@ function exclusiveLine({ id, code, dex, name, color, role, passive, moves, type,
   return Object.assign(rateLine(line), { exclusive: true, code });
 }
 
+const n3Lines = N3_CHARACTERS.map((c, i) => exclusiveLine({
+  id: c.id,
+  code: 'N3',
+  dex: `#${9011 + i}`,
+  name: c.name,
+  color: c.color,
+  role: `Secreto N3 • ${c.role}`,
+  passive: { name: c.role, badge: c.form.badge, desc: 'A 50% HP: su poder sube según la vida faltante.' },
+  moves: {
+    physical: { name: c.physical, color: c.color, desc: c.role },
+    special: { name: c.specialName, color: c.color, projKind: `fx:${c.special}`, desc: c.role },
+    ultimate: { name: c.ultName, color: c.color, projKind: `fx:${c.ult}`, radius: 44, desc: c.role },
+  },
+}));
+
 export const EXCLUSIVE_LINES = [
   exclusiveLine({
     id: 'gotenks',
@@ -2782,6 +2798,7 @@ export const EXCLUSIVE_LINES = [
       ultimate: { name: 'Asado Completo', color: '#f97316', projKind: 'asado', swing: true, radius: 52, speed: 640, desc: 'Una parrillada entera a las brasas.' },
     },
   }),
+  ...n3Lines,
   exclusiveLine({
     id: 'genio',
     code: 'GENIO',

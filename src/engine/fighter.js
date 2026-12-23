@@ -3,6 +3,7 @@
 // - Empuje real en ataques de alcance (Z)
 // - Estado de derrota (faint) + resurrección iluminada al volver el alma fantasmita en el siguiente round.
 
+import { N3_CHARACTERS } from '../data/n3.js';
 import { getPokemonById, getTypeMultiplier } from '../data/pokemon.js';
 import { isFighterImmuneToStage } from '../data/stages.js';
 import { damageRatio, typeDamage, balancedHp, FURY_ULT_THRESHOLD, ULT_THRESHOLD } from './balance.js';
@@ -1360,6 +1361,9 @@ export class Fighter {
       genio_volley: { kind: 'genio_shout', color: '#facc15', vx: 800, homing: 0.9, radius: 24, sfx: 'energyRay', fan: [-170, 0, 120], knockX: 180, knockY: -110 },
       meat_volley: { kind: 'steak', color: '#ef4444', vx: 780, homing: 0.9, radius: 24, sfx: 'energyRay', fan: [-170, 0, 120], knockX: 180, knockY: -110 },
     };
+    // Código N3: dispara el dibujo de su hoja (el de su forma transformada, si tiene otro)
+    const n3 = N3_CHARACTERS.find((c) => c.id === this.data.id);
+    if (n3) SHOTS.fx_volley = { kind: `fx:${(this.transformedMode && n3.special_t) || n3.special}`, color: n3.color, vx: 800, homing: 0.9, radius: 22, sfx: 'energyRay', fan: [-170, 0, 120], knockX: 180, knockY: -110 };
     const shot = SHOTS[bh];
     if (shot) {
       this.attackAnimTimer = 0.34;
@@ -2272,7 +2276,8 @@ export class Fighter {
       const elem = move.type || this.data.type;
       // Los personajes secretos disparan lo suyo (telaraña, magia o rayo) en vez del proyectil del tipo
       const own = this.data.exclusive && move.projKind;
-      const meta = own ? { color: move.color, core: '#ffffff', projKind: move.projKind, sfx: move.projKind === 'doom_bolt' ? 'blackFlame' : 'energyRay' } : getElementMeta(elem);
+      const altFx = this.transformedMode && N3_CHARACTERS.find((c) => c.id === this.data.id)?.special_t;
+      const meta = own ? { color: move.color, core: '#ffffff', projKind: altFx ? `fx:${altFx}` : move.projKind, sfx: move.projKind === 'doom_bolt' ? 'blackFlame' : 'energyRay' } : getElementMeta(elem);
       audio.play(meta.sfx || 'aura');
       match.vfx.spawnBurst(ox, oy, 8, { color: meta.color, speedMax: 165 });
       match.spawnProjectile(this, {
@@ -2639,16 +2644,19 @@ export class Fighter {
 
   // Doom transformado: el campo pesa sobre los rivales y les caen rayos del cielo, con aviso para esquivarlos
   updateDoomField(dt, match) {
+    // Los postes de Kevin caen con el mismo aviso que los rayos de Doom, pero solo tras acertar la ulti
+    const poles = this.data.id === 'kevin' && this.doomStrikes?.length && match.canControl;
     const active = this.data.id === 'doom' && this.transformedMode && !this.isFainted && match.canControl;
-    if (!active) {
+    if (!active && !poles) {
+      if (this.data.id === 'kevin' && !match.canControl && match.phase === 'fight') return; // pausa de la cinemática
       if (this.doomStrikes?.length) this.doomStrikes = [];
       return;
     }
     const enemies = match.getEnemiesOf(this).filter((e) => !e.isFainted);
-    for (const e of enemies) e.heavyTimer = 0.2;
+    if (!poles) for (const e of enemies) e.heavyTimer = 0.2;
     this.doomStrikes ||= [];
     this.doomStrikeCd = (this.doomStrikeCd ?? 1.2) - dt;
-    if (this.doomStrikeCd <= 0) {
+    if (!poles && this.doomStrikeCd <= 0) {
       this.doomStrikeCd = 2.4;
       // t baja de 0.7 (aviso) a 0 (cae) y sigue hasta -0.3 (se ve el rayo)
       this.doomStrikes.push(...enemies.map((e) => ({ x: Math.round(e.x), y: match.stage.groundY, t: 0.7 })));
@@ -2661,13 +2669,14 @@ export class Fighter {
       match.vfx.addShake(8, 0.18);
       for (const e of enemies) {
         if (Math.abs(e.x - s.x) > 55 || e.invulnTimer > 0) continue;
-        e.hp = Math.max(e.immortal ? 1 : 0, e.hp - 45);
+        const harm = poles ? 32 : 45;
+        e.hp = Math.max(e.immortal ? 1 : 0, e.hp - harm);
         e.syncUltimateBar();
-        e.invulnTimer = 0.4;
+        e.invulnTimer = poles ? 0.12 : 0.4;
         e.hitstunTimer = 0.2;
         e.hitFlash = 0.9;
         match.vfx.spawnBurst(e.x, e.centerY, 12, { color: '#4ade80' });
-        match.vfx.spawnText(e.x, e.y - e.height - 10, 'RAYO -45', '#4ade80', 0.95);
+        match.vfx.spawnText(e.x, e.y - e.height - 10, poles ? `POSTE -${harm}` : 'RAYO -45', poles ? '#fbbf24' : '#4ade80', 0.95);
         if (e.hp <= 0) e.triggerFaint(match);
       }
     }

@@ -624,6 +624,11 @@ export class RumbleGame {
 
   triggerUltHitCutscene(attacker, defender, attackInfo = null, fromNet = false) {
     if (!attacker || !defender) return;
+    // Kevin: al acertar la ulti, llueven postes alrededor del rival
+    if (!fromNet && attacker.data.id === 'kevin') {
+      const clamp = (x) => Math.max(this.stage.wallLeft + 40, Math.min(this.stage.wallRight - 40, x));
+      attacker.doomStrikes = [0, -90, 80, -30, 130, -140, 30, 0].map((dx, k) => ({ x: Math.round(clamp(defender.x + dx)), y: this.stage.groundY, t: 0.8 + k * 0.22 }));
+    }
     audio.play('ultCinematicHit');
     if (audio.playPokemonCry) {
       audio.playPokemonCry(attacker.data.id, 'ult');

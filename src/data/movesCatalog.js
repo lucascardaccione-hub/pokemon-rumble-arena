@@ -1,6 +1,7 @@
 // Catálogo de Tipos Elementales, Movimientos Aprendibles por Nivel/Combates,
 // Máquinas Técnicas (MT) desbloqueables jugando, Especies Delta (δ) y Transformaciones (Mega / Gigamax).
 
+import { N3_CHARACTERS } from './n3.js';
 import { SPECIES_LINES } from './species.js';
 import { OFFICIAL_TRANSFORMS } from './transforms.js';
 
@@ -47,6 +48,12 @@ export const DELTA_CANDIDATE_TYPES = [
 //      Solo 'pikachu' tiene Gigamax ('pichu'/'raichu' solo Dinamax).
 // ============================================================================
 export const MEGA_FORMS_BY_ID = {
+  // Código N3: la forma sale de su tabla
+  ...Object.fromEntries(N3_CHARACTERS.map((c) => [c.id, {
+    kind: 'mega', title: c.form.title, badge: c.form.badge, banner: `¡${c.form.title.toUpperCase()}!`, spriteId: `${c.id}_mega`,
+    ...(c.form.body ? { bodyScale: c.form.body } : { scale: 1.14 }),
+    ...(c.form.damage ? { damageMult: c.form.damage } : {}),
+  }])),
   tungsahur: { kind: 'mega', title: 'Sahur Gigante', badge: '🪵 GIGANTE', banner: '🪵 ¡SAHUR GIGANTE!', spriteId: 'tungsahur', bodyScale: 2, damageMult: 2 },
   tralalero: { kind: 'mega', title: 'Tralalero Gigante', badge: '🦈 GIGANTE', banner: '🦈 ¡TRALALERO GIGANTE!', spriteId: 'tralalero', bodyScale: 2, damageMult: 2 },
   genio: { kind: 'mega', title: 'Genio Gigante', badge: '📢 GIGANTE', banner: '📢 ¡GENIOOOOO!', spriteId: 'genio_mega', bodyScale: 2 },
@@ -626,6 +633,8 @@ export const SIGNATURE_SKILLS_BY_LINE = {
 export function getSignatureSkillForPokemon(pokeData) {
   if (!pokeData) return SIGNATURE_SKILLS_BY_LINE.pikachu;
   const lineId = pokeData.lineId || pokeData.id;
+  const n3 = N3_CHARACTERS.find((c) => c.id === lineId);
+  if (n3) return { name: `${n3.specialName} x3`, icon: '✳️', type: 'normal', behavior: 'fx_volley', power: 44, desc: 'Tres disparos en abanico.' };
   return SIGNATURE_SKILLS_BY_LINE[lineId] || SIGNATURE_BY_TYPE[pokeData.naturalType || pokeData.type] || SIGNATURE_BY_TYPE.normal;
 }
 

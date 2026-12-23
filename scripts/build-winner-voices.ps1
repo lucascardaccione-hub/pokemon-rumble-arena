@@ -29,7 +29,7 @@ New-Item -ItemType Directory -Force $raw, $mastered | Out-Null
 # Nombres que la voz en español pronunciaría mal
 $say = @{
   gotenks = 'Gotenks'; sasuke = 'Sásuke'; spiderman = 'Espáiderman'; doom = 'Doctor Dum'; ironman = 'Áiron Man'
-  tungsahur = 'Tung Tung Tung Sajúr'; nidoran_f = 'Nidoran hembra'; nidoran_m = 'Nidoran macho'; genio = 'Genio'
+  tungsahur = 'Tung Tung Tung Sajúr'; nidoran_f = 'Nidoran hembra'; nidoran_m = 'Nidoran macho'; genio = 'Genio'; matt = 'Mat'; josa = 'Yosa'
 }
 
 Push-Location $root

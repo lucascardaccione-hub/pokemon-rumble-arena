@@ -208,6 +208,8 @@ export const TUNING = {
   golem: 0.91,
   golisopod: 0.96,
   gotenks: 1.12, sasuke: 1.12, spiderman: 1.12, doom: 1.12, ironman: 1.12, tungsahur: 1.12, tralalero: 1.12, viale: 1.12, samid: 1.12, genio: 1.12,
+  kevin: 1.12, nico: 1.12, nahu: 1.12, lucas: 1.12, alex: 1.12, ceci: 1.12, juli: 1.12, luca: 1.12, emma: 1.12,
+  diego: 1.12, matt: 1.12, matos: 1.12, ibacache: 1.12, conti: 1.12, yanina: 1.12, josa: 1.12, omar: 1.12, nacho: 1.12,
   golurk: 0.89,
   goodra: 1.02,
   gorebyss: 1.07,

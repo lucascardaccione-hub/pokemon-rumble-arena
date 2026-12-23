@@ -4,6 +4,7 @@
 // - Indicador visual de Agarre + Flecha de puntería para Revoleo (B) y medidor de escape (← → ← →)
 // - Proyectiles elementales detallados con estelas luminosas y Alma Fantasmita en K.O. / Resurrección.
 
+import { N3_CHARACTERS, N3_MANY, N3_NO_MIRROR } from '../data/n3.js';
 import * as THREE from 'three';
 import { to3DX, to3DY } from '../render/threeArena.js';
 import { MEGA_FORMS_BY_ID, PRIMAL_FORMS_BY_ID, GIGAMAX_FORMS_BY_ID, getSpriteFit } from '../data/movesCatalog.js';
@@ -188,6 +189,87 @@ function figureTop({ image, sx, sy, sw, sh }) {
 // Tsunami: una pared de agua con cresta enrollada que avanza apoyada en el piso
 // Bife de costilla: carne, grasa en el borde y el hueso
 // El grito de Genio: la palabra sale volando entre ondas de sonido (nunca espejada)
+// Proyectiles del código N3: el dibujo recortado de la hoja de cada uno
+const fxImages = {};
+const fxImage = (name) => (fxImages[name] ||= Object.assign(new Image(), { src: `assets/fx/${name}.png` }));
+
+// Los dibujos de cada uno se piden al entrar a la arena, para que estén en el primer disparo
+function preloadFx(fighters) {
+  for (const f of fighters) {
+    const c = !f.fxLoaded && N3_CHARACTERS.find((x) => x.id === f.data.id);
+    if (!c) continue;
+    f.fxLoaded = true;
+    for (const name of [c.special, c.special_t, c.ult]) if (name && name !== 'gas' && name !== 'hours') fxImage(name);
+  }
+}
+
+function drawFx(ctx, name, r, dir, t, big) {
+  if (name === 'gas' || name === 'hours') return name === 'gas' ? drawGas(ctx, r, dir, t) : drawHours(ctx, r, dir, t);
+  const img = fxImage(name);
+  if (!img.complete || !img.width) return;
+  const size = r * (big ? 4.6 : 4.4);
+  const k = size / Math.max(img.width, img.height);
+  const w = img.width * k;
+  const h = img.height * k;
+  const copies = big && N3_MANY.has(name) ? [[0, 0, 1], [-w * 0.55, -h * 0.55, 0.65], [-w * 0.6, h * 0.5, 0.65]] : [[0, 0, 1]];
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  for (const [x, y, s] of copies) {
+    ctx.save();
+    ctx.translate(x * dir, y + Math.sin(t * 18 + y) * 3);
+    if (dir < 0 && !N3_NO_MIRROR.has(name)) ctx.scale(-1, 1);
+    ctx.drawImage(img, (-w * s) / 2, (-h * s) / 2, w * s, h * s);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// Nube verde que avanza
+function drawGas(ctx, r, dir, t) {
+  ctx.save();
+  for (let k = 0; k < 9; k++) {
+    const a = k * 2.4 + t * 3;
+    ctx.fillStyle = k % 3 ? 'rgba(132, 204, 22, 0.55)' : 'rgba(77, 124, 15, 0.6)';
+    ctx.beginPath();
+    ctx.arc(-dir * k * r * 0.2 + Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.55, r * (0.9 - k * 0.04), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.font = `900 ${Math.round(r * 0.8)}px "Segoe UI", system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#1a2e05';
+  ctx.strokeText('¡PRRRT!', 0, 0);
+  ctx.fillStyle = '#ecfccb';
+  ctx.fillText('¡PRRRT!', 0, 0);
+  ctx.restore();
+}
+
+// Un reloj que gira con el cartel de horas extra
+function drawHours(ctx, r, dir, t) {
+  ctx.save();
+  ctx.fillStyle = '#f8fafc';
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(0, -r * 0.2, r * 1.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  for (const [speed, len] of [[9, 0.85], [1.5, 0.55]]) {
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.2);
+    ctx.lineTo(Math.cos(t * speed) * r * len * dir, -r * 0.2 + Math.sin(t * speed) * r * len);
+    ctx.stroke();
+  }
+  ctx.font = `italic 900 ${Math.round(r * 0.75)}px "Segoe UI", system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = '#450a0a';
+  ctx.strokeText('¡HORAS EXTRAS!', 0, r * 1.5);
+  ctx.fillStyle = '#fca5a5';
+  ctx.fillText('¡HORAS EXTRAS!', 0, r * 1.5);
+  ctx.restore();
+}
+
 function drawShout(ctx, r, dir, t, big) {
   const size = r * (big ? 0.8 : 1.15);
   ctx.save();
@@ -1192,6 +1274,8 @@ export class VFXManager {
       ctx.fillRect(0, 0, width, height);
     }
 
+    preloadFx(fighters);
+
     // Sombra de contacto y aro del color del equipo, para ubicar a cada uno de un vistazo
     fighters.forEach((f) => {
       if (f.isFainted || !f.onGround) return;
@@ -1435,7 +1519,19 @@ export class VFXManager {
       if (!f.isFainted && f.transformedMode && f.data.id === 'ironman') drawThunderArms(ctx, footPt.x, footPt.y + offsetY, dh * 0.4, nowT, f.facing || 1);
       for (const s of f.doomStrikes || []) {
         const ground = this.projectToScreen(s.x, s.y, zOff, width, height);
-        drawDoomStrike(ctx, ground.x, ground.y, s.t, nowT);
+        if (f.data.id !== 'kevin') drawDoomStrike(ctx, ground.x, ground.y, s.t, nowT);
+        else if (s.t < 0.8) {
+          // Sombra de aviso y el poste que cae de punta
+          ctx.save();
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+          ctx.beginPath();
+          ctx.ellipse(ground.x, ground.y, 34, 9, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.translate(ground.x, ground.y - 60 - Math.max(0, s.t) * 520);
+          ctx.rotate(0.9);
+          drawFx(ctx, 'kevin', 24, 1, 0, false);
+          ctx.restore();
+        }
       }
       if (!f.isFainted && f.blackFlame && f.burnTimer > 0) drawBlackFlames(ctx, footPt.x, footPt.y + offsetY, dh * 0.34, dh * 0.5, nowT);
 
@@ -2174,6 +2270,8 @@ export class VFXManager {
         ctx.stroke();
       } else if (p.kind === 'tv_ray' || p.kind === 'tv_ult') {
         drawTvRay(ctx, r * (p.kind === 'tv_ult' ? 1.25 : 0.95), dir, nowT, p.kind === 'tv_ult');
+      } else if (p.kind?.startsWith('fx:')) {
+        drawFx(ctx, p.kind.slice(3), r, dir, nowT, p.isUltimateShot);
       } else if (p.kind === 'genio_shout' || p.kind === 'genio_ult') {
         drawShout(ctx, r, dir, nowT, p.kind === 'genio_ult');
       } else if (p.kind === 'steak') {
