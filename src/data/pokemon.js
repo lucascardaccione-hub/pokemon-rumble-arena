@@ -2813,6 +2813,20 @@ export const EXCLUSIVE_LINES = [
       ultimate: { name: '¡GENIOOOOO!', color: '#facc15', projKind: 'genio_ult', radius: 52, desc: 'Un grito gigante que arrasa la arena.' },
     },
   }),
+  exclusiveLine({
+    id: 'lucho',
+    code: 'GENIO',
+    dex: '#9029',
+    name: 'Lucho',
+    color: '#facc15',
+    role: 'Secreto GENIO • Látigo, auriculares y rayos',
+    passive: { name: 'Tres Deseos', badge: '🧞 DESEOS', desc: 'A 50% HP: su poder sube según la vida faltante.' },
+    moves: {
+      physical: { name: 'Latigazo', color: '#d6b08a', desc: 'Chasquea el látigo.' },
+      special: { name: 'Rayo del Deseo', color: '#facc15', formColor: '#38bdf8', projKind: 'energy_ray', desc: 'Rayo amarillo; azul cuando es Genio.' },
+      ultimate: { name: 'Rayo de la Lámpara', color: '#facc15', formColor: '#38bdf8', projKind: 'unibeam', radius: 48, desc: 'Un rayo gigante salido de la lámpara.' },
+    },
+  }),
 ];
 
 // Líneas que pueden aparecer como rival al azar (sin legendarios)

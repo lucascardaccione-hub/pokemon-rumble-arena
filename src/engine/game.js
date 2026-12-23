@@ -601,6 +601,7 @@ export class RumbleGame {
       maxTimer: 1.15,
     };
     if (fighter.data.id === 'genio') audio.playAnnouncer('win/genio_grito'); // ¡GENIOOOOO!
+    if (fighter.data.id === 'lucho') audio.playAnnouncer('win/lucho_grito'); // ¡GENIO LUCHO!
     if (!fromNet && this.netRole === 'host') {
       this.pendingNetVfx.push({ t: 'csTrans', slot: fighter.slot, k: transformKind });
     }

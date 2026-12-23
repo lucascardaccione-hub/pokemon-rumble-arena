@@ -1360,6 +1360,7 @@ export class Fighter {
       tv_volley: { kind: 'tv_ray', color: '#38bdf8', vx: 980, homing: 0.7, radius: 22, sfx: 'energyRay', fan: [-160, 0, 130], knockX: 170, knockY: -90 },
       genio_volley: { kind: 'genio_shout', color: '#facc15', vx: 800, homing: 0.9, radius: 24, sfx: 'energyRay', fan: [-170, 0, 120], knockX: 180, knockY: -110 },
       meat_volley: { kind: 'steak', color: '#ef4444', vx: 780, homing: 0.9, radius: 24, sfx: 'energyRay', fan: [-170, 0, 120], knockX: 180, knockY: -110 },
+      lucho_volley: { kind: 'energy_ray', color: this.transformedMode ? '#38bdf8' : '#facc15', vx: 940, homing: 0.8, radius: 20, sfx: 'energyRay', fan: [-170, 0, 120], knockX: 180, knockY: -100 },
     };
     // Código N3: dispara el dibujo de su hoja (el de su forma transformada, si tiene otro)
     const n3 = N3_CHARACTERS.find((c) => c.id === this.data.id);
@@ -2277,7 +2278,7 @@ export class Fighter {
       // Los personajes secretos disparan lo suyo (telaraña, magia o rayo) en vez del proyectil del tipo
       const own = this.data.exclusive && move.projKind;
       const altFx = this.transformedMode && N3_CHARACTERS.find((c) => c.id === this.data.id)?.special_t;
-      const meta = own ? { color: move.color, core: '#ffffff', projKind: altFx ? `fx:${altFx}` : move.projKind, sfx: move.projKind === 'doom_bolt' ? 'blackFlame' : 'energyRay' } : getElementMeta(elem);
+      const meta = own ? { color: (this.transformedMode && move.formColor) || move.color, core: '#ffffff', projKind: altFx ? `fx:${altFx}` : move.projKind, sfx: move.projKind === 'doom_bolt' ? 'blackFlame' : 'energyRay' } : getElementMeta(elem);
       audio.play(meta.sfx || 'aura');
       match.vfx.spawnBurst(ox, oy, 8, { color: meta.color, speedMax: 165 });
       match.spawnProjectile(this, {
@@ -2311,7 +2312,8 @@ export class Fighter {
     const move = this.data.moves.ultimate;
     // La alternativa trae su propio tipo y color
     const ultType = move.type || this.data.type;
-    const ultColor = move.color || this.data.color;
+    // Algunos cambian el color de sus rayos al transformarse
+    const ultColor = (this.transformedMode && move.formColor) || move.color || this.data.color;
     const ultCat = move.category || 'special';
     const rival = match.getOpponent(this);
     const id = this.data.lineId || this.data.id;
