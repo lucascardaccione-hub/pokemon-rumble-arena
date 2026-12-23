@@ -54,18 +54,27 @@ export const DEFAULT_P2 = {
 };
 
 export const DEFAULT_GAMEPAD = {
-  up: { type: 'button', index: 0 }, // A / ✕
+  up: { type: 'button', index: 12 }, // D-Pad ↑
   down: { type: 'button', index: 13 }, // D-Pad ↓
   left: { type: 'button', index: 14 }, // D-Pad ←
   right: { type: 'button', index: 15 }, // D-Pad →
   physical: { type: 'button', index: 2 }, // X / □
   special: { type: 'button', index: 1 }, // B / ○
-  signature: { type: 'button', index: 6 }, // LT / L2 (Habilidad Característica 30s)
-  guard: { type: 'button', index: 4 }, // LB / L1
-  grab: { type: 'button', index: 3 }, // Y / △
-  transform: { type: 'button', index: 10 }, // L3 (Mega / Gigamax / Dinamax)
-  ultimate: { type: 'button', index: 5 }, // RB / R1
+  signature: { type: 'button', index: 3 }, // Y / △ (Habilidad Característica 30s)
+  guard: { type: 'button', index: 7 }, // RT / R2
+  grab: { type: 'button', index: 0 }, // A / ✕
+  transform: { type: 'button', index: 5 }, // RB / R1 (Mega / Gigamax / Dinamax)
+  ultimate: { type: 'button', index: 6 }, // LT / L2
 };
+
+// Los mandos que guardaron la distribución original anterior (sin tocarla) pasan a la nueva
+const OLD_DEFAULT_BUTTONS = {
+  up: 0, down: 13, left: 14, right: 15, physical: 2, special: 1, signature: 6, guard: 4, grab: 3, transform: 10, ultimate: 5,
+};
+function savedGamepadMap(saved) {
+  const untouched = saved && Object.entries(OLD_DEFAULT_BUTTONS).every(([k, i]) => saved[k]?.type === 'button' && saved[k].index === i);
+  return untouched ? {} : saved || {};
+}
 
 export const ACTION_LABELS = [
   { action: 'up', label: 'Saltar / Arriba' },
@@ -331,8 +340,8 @@ export class InputManager {
             p2: { ...DEFAULT_P2, ...(parsed.p2 || {}) },
           },
           gpControls: {
-            p1: { ...cloneGamepadMap(DEFAULT_GAMEPAD), ...(parsed.gp1 || {}) },
-            p2: { ...cloneGamepadMap(DEFAULT_GAMEPAD), ...(parsed.gp2 || {}) },
+            p1: { ...cloneGamepadMap(DEFAULT_GAMEPAD), ...savedGamepadMap(parsed.gp1) },
+            p2: { ...cloneGamepadMap(DEFAULT_GAMEPAD), ...savedGamepadMap(parsed.gp2) },
           },
         };
       }
@@ -691,8 +700,6 @@ export class InputManager {
       const isDefaultLeft = stickFree(0, -1, 'left');
       const isDefaultRight = stickFree(0, 1, 'right');
       const isDefaultDown = stickFree(1, 1, 'down');
-      const isDefaultGuard = sameGamepadBinding(gpCfg.guard, DEFAULT_GAMEPAD.guard);
-      const isDefaultUlt = sameGamepadBinding(gpCfg.ultimate, DEFAULT_GAMEPAD.ultimate);
 
       const gpLeft = this.evalGamepadBinding(gp, gpCfg.left, 0.38) || (isDefaultLeft && axX < -0.38);
       const gpRight = this.evalGamepadBinding(gp, gpCfg.right, 0.38) || (isDefaultRight && axX > 0.38);
@@ -713,9 +720,7 @@ export class InputManager {
       const gpTransform =
         this.evalGamepadBinding(gp, gpCfg.transform, 0.45) ||
         (sameGamepadBinding(gpCfg.transform, DEFAULT_GAMEPAD.transform) && Boolean(gp.buttons[8]?.pressed));
-      const gpUltimate =
-        this.evalGamepadBinding(gp, gpCfg.ultimate, 0.45) ||
-        (isDefaultUlt && Boolean(gp.buttons[7]?.pressed || (gp.buttons[7]?.value || 0) > 0.5));
+      const gpUltimate = this.evalGamepadBinding(gp, gpCfg.ultimate, 0.45);
 
       if (gpLeft) out.left = true;
       if (gpRight) out.right = true;
