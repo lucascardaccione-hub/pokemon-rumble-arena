@@ -1177,7 +1177,8 @@ export class VFXManager {
 
     // 1. Sprites Pixel-Art GBA + Brillo de Pasiva activa + Poder Ultimate Disponible + Carga + Resurrección
     fighters.forEach((f, idx) => {
-      const node = fighterNodes[idx];
+      // Por puesto del peleador, no por orden en la lista: en el festejo solo llegan los ganadores
+      const node = fighterNodes[f.slot ?? idx];
       if (!node || !node.animator) return;
       const frame = node.animator.getFrameRect(f.actionAnim, f.actionAnimTime);
       if (!frame) return;
