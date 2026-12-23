@@ -11,6 +11,7 @@ Juego de combate Pokémon 2.5D en tiempo real para **PC (Teclado / Joystick)** y
 ## Créditos de los recursos
 
 - Sprites animados: [PMD SpriteCollab](https://sprites.pmdcollab.org), licencia CC BY-NC 4.0. Los autores de cada hoja figuran en ese sitio.
+- Personajes secretos: Iron Man, hoja de *Marvel Super Heroes: War of the Gems* extraída por Bonzai (http://sdb.neuropod.net); Doctor Doom, hoja de *Spider-Man: The Video Game* extraída por Apocalypse. Marvel y sus personajes son de Marvel.
 - Datos, ilustraciones y gritos: [PokeAPI](https://pokeapi.co).
 - Proyecto de fans sin fines de lucro. Pokémon es marca de Nintendo, Game Freak y Creatures.
 

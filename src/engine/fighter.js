@@ -254,6 +254,9 @@ export class Fighter {
     this.burnTimer = 0;
     this.burnTick = 0;
     this.blackFlame = false;
+    this.heavyTimer = 0;
+    this.doomStrikes = [];
+    this.doomStrikeCd = 1.2;
     this.slowTimer = 0;
     this.attackBuffTimer = 0;
     this.regenTick = 0;
@@ -486,6 +489,7 @@ export class Fighter {
     const ignoreSlow = this.passiveActive && this.data.passive?.kind === 'guts';
     if (this.slowTimer > 0 && !ignoreSlow) mult *= 0.76;
     if (this.pushResistance > 0) mult *= 0.55;
+    if (this.heavyTimer > 0) mult *= 0.7;
     if (this.passiveActive) {
       const kind = this.data.passive?.kind;
       if (kind === 'speed') mult *= 1.26;
@@ -517,6 +521,7 @@ export class Fighter {
       animRate = 1.3;
     }
     this.actionAnimTime += dt * animRate;
+    if (this.heavyTimer > 0) this.heavyTimer -= dt;
     this.displayHp += (this.hp - this.displayHp) * Math.min(1, dt * 9);
 
     if (this.visualAnimTimer > 0) this.visualAnimTimer = Math.max(0, this.visualAnimTimer - dt);
@@ -905,7 +910,7 @@ export class Fighter {
         }
         if (input.jumpBuffered && this.jumpsLeft > 0) {
           input.consume('jump');
-          this.vy = -this.data.jumpForce * 0.88;
+          this.vy = -this.data.jumpForce * 0.88 * (this.heavyTimer > 0 ? 0.8 : 1);
           this.onGround = false;
           this.jumpsLeft--;
         }
@@ -1048,7 +1053,7 @@ export class Fighter {
       if (this.jumpsLeft > 0) {
         input.consume('jump');
         const isAirJump = !this.onGround;
-        this.vy = -this.data.jumpForce * (isAirJump ? 0.93 : 1.0);
+        this.vy = -this.data.jumpForce * (isAirJump ? 0.93 : 1.0) * (this.heavyTimer > 0 ? 0.8 : 1);
         this.onGround = false;
         this.crouching = false;
         this.jumpsLeft--;
@@ -2574,6 +2579,43 @@ export class Fighter {
       this.state = 'idle';
       this.setActionAnim('idle');
     }
+  }
+
+  // Doom transformado: el campo pesa sobre los rivales y les caen rayos del cielo, con aviso para esquivarlos
+  updateDoomField(dt, match) {
+    const active = this.data.id === 'doom' && this.transformedMode && !this.isFainted && match.canControl;
+    if (!active) {
+      if (this.doomStrikes?.length) this.doomStrikes = [];
+      return;
+    }
+    const enemies = match.getEnemiesOf(this).filter((e) => !e.isFainted);
+    for (const e of enemies) e.heavyTimer = 0.2;
+    this.doomStrikes ||= [];
+    this.doomStrikeCd = (this.doomStrikeCd ?? 1.2) - dt;
+    if (this.doomStrikeCd <= 0) {
+      this.doomStrikeCd = 2.4;
+      // t baja de 0.7 (aviso) a 0 (cae) y sigue hasta -0.3 (se ve el rayo)
+      this.doomStrikes.push(...enemies.map((e) => ({ x: Math.round(e.x), y: match.stage.groundY, t: 0.7 })));
+    }
+    for (const s of this.doomStrikes) {
+      const before = s.t;
+      s.t -= dt;
+      if (before <= 0 || s.t > 0) continue;
+      audio.play('kirin');
+      match.vfx.addShake(8, 0.18);
+      for (const e of enemies) {
+        if (Math.abs(e.x - s.x) > 55 || e.invulnTimer > 0) continue;
+        e.hp = Math.max(0, e.hp - 45);
+        e.syncUltimateBar();
+        e.invulnTimer = 0.4;
+        e.hitstunTimer = 0.2;
+        e.hitFlash = 0.9;
+        match.vfx.spawnBurst(e.x, e.centerY, 12, { color: '#4ade80' });
+        match.vfx.spawnText(e.x, e.y - e.height - 10, 'RAYO -45', '#4ade80', 0.95);
+        if (e.hp <= 0) e.triggerFaint(match);
+      }
+    }
+    this.doomStrikes = this.doomStrikes.filter((s) => s.t > -0.3);
   }
 
   takeEnvironmentalDamage(amount, label, color, match) {

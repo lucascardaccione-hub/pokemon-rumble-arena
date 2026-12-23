@@ -48,6 +48,9 @@ export const DELTA_CANDIDATE_TYPES = [
 // ============================================================================
 export const MEGA_FORMS_BY_ID = {
   gotenks: { kind: 'mega', title: 'Gotenks Poder Máximo', badge: '⚡ PODER MÁXIMO', banner: '⚡ ¡PODER MÁXIMO SAIYAN!', spriteId: 'gotenks', scale: 1.14 },
+  spiderman: { kind: 'mega', title: 'Spiderman Simbionte', badge: '🕷️ SIMBIONTE', banner: '🕷️ ¡EL SIMBIONTE!', spriteId: 'spiderman_mega', scale: 1.14 },
+  ironman: { kind: 'mega', title: 'Iron Man del Trueno', badge: '⚡ ARMADURA DEL TRUENO', banner: '⚡ ¡ARMADURA DEL TRUENO!', spriteId: 'ironman_mega', scale: 1.14 },
+  doom: { kind: 'mega', title: 'Doom Supremo', badge: '🟢 PODER SUPREMO', banner: '🟢 ¡PODER SUPREMO DE DOOM!', spriteId: 'doom', scale: 1.14 },
   sasuke: { kind: 'mega', title: 'Sasuke Susanoo', badge: '🟣 SUSANOO', banner: '🟣 ¡SUSANOO COMPLETO!', spriteId: 'sasuke', scale: 1.14 },
   venusaur: { kind: 'mega', title: 'Mega Venusaur', badge: '🧬 MEGA', spriteId: 'venusaur_mega', pokeApiId: 10033, scale: 1.14 },
   charizard: { kind: 'mega', title: 'Mega Charizard X', badge: '🧬 MEGA', spriteId: 'charizard_mega', pokeApiId: 10034, scale: 1.14 },

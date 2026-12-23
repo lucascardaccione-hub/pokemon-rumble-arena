@@ -9,6 +9,7 @@ import { to3DX, to3DY } from '../render/threeArena.js';
 import { MEGA_FORMS_BY_ID, PRIMAL_FORMS_BY_ID, GIGAMAX_FORMS_BY_ID, getSpriteFit } from '../data/movesCatalog.js';
 import { preloadSprites } from '../render/spriteAnimator.js';
 import { drawAtmosphere } from './atmosphere.js';
+import { assetUrl } from '../assetUrl.js';
 
 function hexToRgba(hex, alpha = 1) {
   const clean = String(hex || '#38bdf8').replace('#', '');
@@ -77,6 +78,113 @@ function drawMaxPower(ctx, x, footY, size, t) {
   ctx.beginPath();
   ctx.ellipse(x, footY, size * (0.36 + 0.04 * Math.sin(t * 8)), size * 0.08, 0, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.restore();
+}
+
+// Poder supremo de Doom: llamas verdes, anillos que aplastan el suelo y descargas
+function drawDoomAura(ctx, x, footY, size, t) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [color, scale] of [['rgba(22, 163, 74, 0.3)', 1.25], ['rgba(74, 222, 128, 0.22)', 0.9], ['rgba(187, 247, 208, 0.14)', 0.55]]) {
+    const half = size * 0.42 * scale;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x - half, footY);
+    for (let i = 0; i <= 12; i++) {
+      const k = i / 12;
+      const spike = i % 2 ? 0.3 + 0.18 * Math.sin(t * 13 + i) : 0;
+      ctx.lineTo(x - half * (1 - 2 * k), footY - size * 1.2 * scale * (Math.sin(Math.PI * k) * 0.8 + spike * 0.6 + 0.1));
+    }
+    ctx.lineTo(x + half, footY);
+    ctx.fill();
+  }
+  ctx.strokeStyle = '#4ade80';
+  for (let r = 0; r < 3; r++) {
+    const k = (t * 0.9 + r / 3) % 1;
+    ctx.globalAlpha = 1 - k;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(x, footY, size * (0.3 + k * 0.9), size * (0.07 + k * 0.2), 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Aviso en el suelo y después el rayo verde que baja desde arriba
+function drawDoomStrike(ctx, x, footY, t, now) {
+  ctx.save();
+  if (t > 0) {
+    ctx.strokeStyle = 'rgba(74, 222, 128, 0.95)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(x, footY, 24 + t * 40, 7 + t * 11, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = Math.max(0, 1 + t / 0.3);
+    for (const [color, width] of [['rgba(22, 163, 74, 0.55)', 22], ['#4ade80', 9], ['#f0fdf4', 3]]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      for (let i = 1; i <= 9; i++) ctx.lineTo(x + (i === 9 ? 0 : Math.sin(i * 7.3 + Math.floor(now * 30)) * 18), (footY * i) / 9);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(134, 239, 172, 0.6)';
+    ctx.beginPath();
+    ctx.ellipse(x, footY, 55, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+let thunderImages = null;
+const thunderArt = () =>
+  (thunderImages ||= ['thunder_hammer', 'thunder_shield'].map((name) => Object.assign(new Image(), { src: assetUrl(`pixel/${name}.png`) })));
+
+// Armadura del trueno: resplandor blanco, martillo y escudo
+function drawThunderArms(ctx, x, footY, size, t, dir) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const glow = ctx.createRadialGradient(x, footY - size * 0.5, 4, x, footY - size * 0.5, size * 0.75);
+  glow.addColorStop(0, 'rgba(255, 255, 255, 0.45)');
+  glow.addColorStop(1, 'rgba(147, 197, 253, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(x - size, footY - size * 1.4, size * 2, size * 1.5);
+  ctx.globalCompositeOperation = 'source-over';
+
+  // Martillo a la espalda y escudo al frente
+  const [hammer, shield] = thunderArt();
+  ctx.imageSmoothingEnabled = false;
+  if (hammer.complete && hammer.naturalWidth) {
+    const h = size * 0.52;
+    ctx.save();
+    ctx.translate(x - dir * size * 0.34, footY - size * 0.62 + Math.sin(t * 3) * 3);
+    ctx.scale(-dir, 1);
+    ctx.drawImage(hammer, -h / 2, -h / 2, h, (h * hammer.naturalHeight) / hammer.naturalWidth);
+    ctx.restore();
+  }
+  if (shield.complete && shield.naturalWidth) {
+    const w = size * 0.42;
+    ctx.drawImage(shield, x + dir * size * 0.27 - w * 0.42, footY - size * 0.46 - w / 2, w * 0.84, w);
+  }
+
+  // Chispas eléctricas
+  ctx.strokeStyle = '#bae6fd';
+  ctx.lineWidth = 1.8;
+  for (let b = 0; b < 3; b++) {
+    const a = Math.floor(t * 12) * 1.7 + b * 2.2;
+    let px = x + Math.cos(a) * size * 0.32;
+    let py = footY - size * (0.3 + 0.22 * b);
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    for (let i = 0; i < 4; i++) {
+      px += Math.sin(a + i * 2.7) * 10;
+      py += 7;
+      ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -1074,6 +1182,22 @@ export class VFXManager {
 
       if (!f.isFainted && f.transformedMode && f.data.id === 'gotenks') drawMaxPower(ctx, footPt.x, footPt.y + offsetY, dh, nowT);
       if (!f.isFainted && f.transformedMode && f.data.id === 'sasuke') drawGuardian(ctx, footPt.x, footPt.y + offsetY, dh, nowT);
+      if (!f.isFainted && f.transformedMode && f.data.id === 'spiderman') {
+        ctx.save();
+        const halo = ctx.createRadialGradient(footPt.x, footPt.y + offsetY - dh * 0.4, 3, footPt.x, footPt.y + offsetY - dh * 0.4, dh * 0.6);
+        halo.addColorStop(0, 'rgba(167, 139, 250, 0.4)');
+        halo.addColorStop(1, 'rgba(167, 139, 250, 0)');
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = halo;
+        ctx.fillRect(footPt.x - dh, footPt.y + offsetY - dh * 1.2, dh * 2, dh * 1.4);
+        ctx.restore();
+      }
+      if (!f.isFainted && f.transformedMode && f.data.id === 'doom') drawDoomAura(ctx, footPt.x, footPt.y + offsetY, dh, nowT);
+      if (!f.isFainted && f.transformedMode && f.data.id === 'ironman') drawThunderArms(ctx, footPt.x, footPt.y + offsetY, dh * 0.4, nowT, f.facing || 1);
+      for (const s of f.doomStrikes || []) {
+        const ground = this.projectToScreen(s.x, s.y, zOff, width, height);
+        drawDoomStrike(ctx, ground.x, ground.y, s.t, nowT);
+      }
       if (!f.isFainted && f.blackFlame && f.burnTimer > 0) drawBlackFlames(ctx, footPt.x, footPt.y + offsetY, dh * 0.34, dh * 0.5, nowT);
 
       // 1b. Pilar y halo de luz brillante cuando el alma vuelve al iniciar el siguiente round

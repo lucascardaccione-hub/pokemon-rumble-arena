@@ -1041,6 +1041,8 @@ export class RumbleGame {
         tr: f.transformReady ? 1 : 0,
         tm: f.transformedMode || '',
         bf: f.blackFlame && f.burnTimer > 0 ? 1 : 0,
+        hv: f.heavyTimer > 0 ? 1 : 0,
+        ds: f.doomStrikes?.length ? f.doomStrikes.map((s) => [s.x, Math.round(s.t * 100) / 100, s.y]) : undefined,
         as: f.activeSpriteId || f.data.id,
         nx: f.data.nextEvoId || null,
         fid: f.data.id,
@@ -1175,6 +1177,8 @@ export class RumbleGame {
         f.transformReady = Boolean(sf.tr);
         f.transformedMode = sf.tm || null;
         f.blackFlame = Boolean(sf.bf);
+        f.heavyTimer = sf.hv ? 0.2 : 0;
+        f.doomStrikes = (sf.ds || []).map(([x, t, y]) => ({ x, y, t }));
         f.burnTimer = sf.bf ? 1 : 0;
         if (sf.fid && sf.fid !== f.data.id) {
           const nextBase = getPokemonById(sf.fid);
@@ -1525,6 +1529,7 @@ export class RumbleGame {
       }
       this.netOwner = i;
       f.update(dt, playerInput, this);
+      f.updateDoomField(dt, this);
       this.netOwner = null;
     }
 

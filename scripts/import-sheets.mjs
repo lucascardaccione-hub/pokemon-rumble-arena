@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
-import { rigFrames } from './rig-frames.mjs';
+import { sheetFrames } from './sheet-frames.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pmd = path.join(root, 'assets/pmd');
@@ -364,23 +364,24 @@ function baseSize(id) {
   return { size: (Math.sqrt(area) * fit) / cell, height: ((bottom - top) * fit) / cell, pixels: Math.sqrt(area) };
 }
 
-// Los personajes articulados tienen más cuadros por acción que las láminas dibujadas
-const RIG_ACTIONS = {
-  idle: ['reposo', [0, 1, 2, 3], 170, 1, 1],
-  walk: ['caminar', [0, 1, 2, 3, 4, 5], 95, 1, 1],
-  attack1: ['ataque', [0, 1, 2, 3], 80, 2, 0],
-  attack2: ['ataque', [0, 1, 2, 3], 90, 2, 0],
-  shoot: ['disparo', [0, 1, 2, 3], 100, 2, 0],
-  jump: ['caminar', [1, 4], 160, 1, 0],
-  hurt: ['dano', [0], 220, 0, 0],
-  guard: ['reposo', [2], 160, 0, 1],
-  faint: ['dano', [0], 440, 0, 0],
+// Las hojas de sprites traen acciones con distinta cantidad de cuadros: [fila, ms, cuadro de impacto (0 a 1), se repite]
+const SHEET_ACTIONS = {
+  idle: ['reposo', 170, 0.3, 1],
+  walk: ['caminar', 100, 0.3, 1],
+  attack1: ['ataque', 85, 0.5, 0],
+  attack2: ['ataque2', 90, 0.5, 0],
+  shoot: ['disparo', 90, 0.5, 0],
+  jump: ['salto', 160, 0.3, 0],
+  hurt: ['dano', 220, 0, 0],
+  guard: ['guardia', 160, 0, 1],
+  faint: ['caido', 440, 0, 0],
 };
+const sheetActions = (frames) =>
+  Object.values(SHEET_ACTIONS).map(([row, ms, hit, loop]) => [row, frames[row].map((_, i) => i), ms, Math.floor(frames[row].length * hit), loop]);
 
 function importForm(entry) {
   const { id, base } = entry;
-  const rig = entry.rig ? rigFrames(root, id) : null;
-  const { sheet, frames } = rig || cutFrames(entry);
+  const { sheet, frames } = entry.frames ? sheetFrames(root, id) : cutFrames(entry);
   const still = frames.reposo[0];
   const body = blobs(still.list, sheet.W)[0];
   const xs = body.map((j) => j % sheet.W);
@@ -390,14 +391,12 @@ function importForm(entry) {
     ay: body.reduce((a, j) => Math.max(a, Math.floor(j / sheet.W)), 0) + 1,
     size: Math.sqrt(body.length),
   };
-  const anchors = rig ? rig.anchors : Object.fromEntries(
+  const anchors = Object.fromEntries(
     Object.entries(frames).map(([row, list]) => [
       row,
-      list.map((f) => (f === still ? ref : row === 'dano' ? { ax: (f.x0 + f.x1) / 2, ay: f.y1 } : align(sheet, f, ref))),
+      list.map((f) => (f === still ? ref : row === 'dano' || row === 'caido' ? { ax: (f.x0 + f.x1) / 2, ay: f.y1 } : align(sheet, f, ref))),
     ])
   );
-
-  if (rig) Object.assign(ref, rig.anchors.reposo[0]);
 
   const target = baseSize(base);
   let k = Math.min(1, (target.pixels * (entry.detail || DETAIL)) / ref.size);
@@ -432,7 +431,7 @@ function importForm(entry) {
   for (const [suffix, tint] of [['', null], ['_shiny', rules]]) {
     const cells = [];
     const used = new Map();
-    const meta = Object.values(rig ? RIG_ACTIONS : ACTIONS).map(([row, picks, ms, hit, loop]) => {
+    const meta = (entry.frames ? sheetActions(frames) : Object.values(ACTIONS)).map(([row, picks, ms, hit, loop]) => {
       const ids = picks.map((i) => {
         const name = `${row}/${i}`;
         if (!used.has(name)) {
