@@ -84,7 +84,16 @@ export class AIController {
     if (!rival || !match.canControl || this.difficulty === 'train_dummy') return out;
 
     // Si la IA fue agarrada con B, mueve Izquierda-Derecha-Izquierda-Derecha para intentar soltarse
+    if (!self.grabbedBy) this.clashTried = false;
     if (self.grabbedBy) {
+      // Algunas veces responde al agarre a tiempo y provoca el choque (más seguido cuanto más difícil)
+      if (!this.clashTried && self.grabbedBy.grabHoldTimer <= 0.18) {
+        this.clashTried = true;
+        if (Math.random() < Math.min(0.6, this.aggression * 0.35)) {
+          out.grabBuffered = true;
+          return out;
+        }
+      }
       this.wiggleTimer -= dt;
       if (this.wiggleTimer <= 0) {
         this.wiggleTimer = this.wiggleInterval * (0.85 + Math.random() * 0.35);

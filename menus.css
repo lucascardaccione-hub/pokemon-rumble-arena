@@ -1267,3 +1267,25 @@ body.pad-hint-on .select-layout, body.pad-hint-on .stage-screen-layout { height:
 @media (min-width: 1000px) {
   .select-header #btnOpenShopSelect, .select-header #btnOpenCombatSettings { display: none; }
 }
+
+/* Duelo de poderes */
+#screenBattle { position: relative; }
+#duelHud { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); z-index: 30; display: flex; flex-direction: column; gap: 8px; width: min(440px, 86vw); pointer-events: none; }
+#duelHud.hidden { display: none; }
+.duel { padding: 8px 14px 10px; background: rgba(8, 13, 28, 0.9); border: 2px solid #fde047; border-radius: 12px; text-align: center; }
+.duel-title { font-weight: 900; letter-spacing: 0.04em; color: #fde047; }
+.duel-title b { display: inline-block; min-width: 1.6em; margin-left: 6px; color: #fff; }
+.duel-names { display: flex; justify-content: space-between; margin: 4px 0; font-weight: 800; }
+.duel-names em { font-style: normal; font-size: 1.3rem; margin: 0 4px; }
+.duel-names .t0 { color: #38bdf8; }
+.duel-names .t1 { color: #fb7185; }
+.duel-names .t2 { color: #4ade80; }
+.duel-names .t3 { color: #fde047; }
+.duel-bar { height: 14px; border-radius: 7px; overflow: hidden; }
+.duel-bar > div { height: 100%; border-right: 3px solid #fff; transition: width 0.08s linear; }
+.duel-bar.t0, .duel-bar > .t0 { background: #38bdf8; }
+.duel-bar.t1, .duel-bar > .t1 { background: #fb7185; }
+.duel-bar.t2, .duel-bar > .t2 { background: #4ade80; }
+.duel-bar.t3, .duel-bar > .t3 { background: #fde047; }
+.duel-prompt { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin-top: 6px; font-size: 0.85rem; }
+.duel-prompt kbd { padding: 0 7px; border-radius: 5px; background: #fde047; color: #0b1022; font-weight: 900; }

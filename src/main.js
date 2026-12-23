@@ -2889,6 +2889,7 @@ let lastPortraitKeyP2 = '';
 
 function updateBattleHud(snap) {
   if (!snap) return;
+  renderDuelHud(snap.duels);
   document.querySelector('.battle-hud').classList.toggle('ffa', Boolean(snap.ffa));
   if (snap.ffa) renderFfaHud(snap);
 
@@ -2994,6 +2995,45 @@ function renderFfaHud(snap) {
       card.querySelectorAll('u').forEach((dot, n) => dot.classList.toggle('won', n < snap.wins[f.team]));
     });
   }
+}
+
+// Marcador del duelo de poderes: quién va ganando y qué botón tiene que pulsar cada persona de este equipo
+function duelKey(side) {
+  const mine = side.control.startsWith('local') && !state.isOnlineMatch
+    ? Number(side.control.slice(5))
+    : state.isOnlineMatch && side.clientId && side.clientId === roomClient.clientId ? 0
+    : state.isOnlineMatch && side.control === 'local0' && roomClient.isHost() ? 0
+    : -1;
+  if (mine < 0) return '';
+  const who = mine === 1 ? 'p2' : 'p1';
+  const pad = game.input.resolvePlayerGamepad(mine) ? formatGamepadBinding(game.input.gpControls[who][side.button]) : '';
+  const key = mine < 2 ? formatKeyCode(game.input.controls[who][side.button]) : '';
+  return [key, pad && `🎮 ${pad}`].filter(Boolean).join(' / ');
+}
+
+function renderDuelHud(duels = []) {
+  let box = document.getElementById('duelHud');
+  if (!box) {
+    if (!duels.length) return;
+    box = document.createElement('div');
+    box.id = 'duelHud';
+    document.getElementById('screenBattle').appendChild(box);
+  }
+  box.classList.toggle('hidden', !duels.length);
+  if (!duels.length) return;
+  box.innerHTML = duels
+    .map(({ t, sides }) => {
+      const [a, b] = sides;
+      const share = ((a.presses + 1) / (a.presses + b.presses + 2)) * 100;
+      const prompts = sides.map((s) => ({ s, key: duelKey(s) })).filter((x) => x.key);
+      return `<div class="duel">
+        <div class="duel-title">⚡ CHOQUE DE PODERES ⚡ <b>${Math.ceil(t)}</b></div>
+        <div class="duel-names">${sides.map((s) => `<span class="t${s.team % 4}">${escapeHtml(s.label)} <em>${s.presses}</em></span>`).join('')}</div>
+        <div class="duel-bar t${b.team % 4}"><div class="t${a.team % 4}" style="width:${share}%"></div></div>
+        <div class="duel-prompt">${prompts.map((x) => `<span>${escapeHtml(x.s.label)}: ¡pulsá <kbd>${escapeHtml(x.key)}</kbd>!</span>`).join('')}</div>
+      </div>`;
+    })
+    .join('');
 }
 
 function renderTeamMiniStrip(elId, teamList) {

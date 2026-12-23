@@ -5,6 +5,7 @@
 
 import { N3_CHARACTERS } from '../data/n3.js';
 import { getPokemonById, getTypeMultiplier } from '../data/pokemon.js';
+import { duelInput } from './duel.js';
 import { isFighterImmuneToStage } from '../data/stages.js';
 import { damageRatio, typeDamage, balancedHp, FURY_ULT_THRESHOLD, ULT_THRESHOLD } from './balance.js';
 import {
@@ -319,6 +320,8 @@ export class Fighter {
     this.grabbedBy = null;
     this.grabHoldTimer = 0;
     this.grabCooldown = 0;
+    this.grabTriedAt = -9;
+    this.duel = null;
     this.grabAimX = 0;
     this.grabAimY = 0;
     this.prevGrabDown = false;
@@ -713,6 +716,30 @@ export class Fighter {
         match.vfx.spawnBurst(this.x, this.centerY, 3, { color: this.blackFlame ? '#3b0764' : '#f97316', speedMax: 100 });
       }
       if (this.burnTimer <= 0) this.blackFlame = false;
+    }
+
+    // En un duelo de poderes queda clavado en el lugar: solo cuenta cuántas veces pulsa
+    if (this.duel) {
+      duelInput(this, input);
+      this.vx = 0;
+      this.vy = 0;
+      this.chargeKind = null;
+      this.guarding = false;
+      this.invulnTimer = Math.max(this.invulnTimer, 0.1);
+      this.prevGrabDown = Boolean(input.grabDown);
+      this.updateAnimationState();
+      return;
+    }
+
+    // Si aprieta agarrar justo cuando lo agarran, los dos salen despedidos
+    const holder = this.grabbedBy;
+    if (holder && holder.grabbingTarget === this && holder.grabHoldTimer <= 0.2 && (input.grabBuffered || (input.grabDown && !this.prevGrabDown))) {
+      input.consume('grab');
+      match.grabClash(holder, this);
+      this.prevGrabDown = Boolean(input.grabDown);
+      this.applyPhysics(dt, match);
+      this.updateAnimationState();
+      return;
     }
 
     // Si este Pokémon está agarrado por un rival, puede liberarse moviendo Izquierda-Derecha-Izquierda-Derecha (4 alternancias)
@@ -1184,6 +1211,7 @@ export class Fighter {
   }
 
   tryStartGrab(match) {
+    this.grabTriedAt = match.elapsedTime;
     const enemies = match.getEnemiesOf ? match.getEnemiesOf(this) : [];
     let best = null;
     let bestDist = Infinity;
@@ -1203,6 +1231,11 @@ export class Fighter {
     }
 
     if (best) {
+      // El rival intentó agarrar hace un instante: chocan
+      if (match.elapsedTime - best.grabTriedAt < 0.18) {
+        match.grabClash(this, best);
+        return true;
+      }
       if (best.grabbingTarget) best.releaseAllGrabs();
       this.facing = best.x >= this.x ? 1 : -1;
       this.grabbingTarget = best;
@@ -1327,6 +1360,7 @@ export class Fighter {
   }
 
   performSignatureSkill(match) {
+    this.shotButton = 'signature';
     const skill = this.signatureSkill || getSignatureSkillForPokemon(this.data);
     this.signatureCooldown = SIGNATURE_COOLDOWN_SECONDS;
     const rival = match.getOpponent ? match.getOpponent(this) : null;
@@ -1658,6 +1692,7 @@ export class Fighter {
   }
 
   performPhysical(match, holdingUp, holdingDown, chargeRatio = 0) {
+    this.shotButton = 'physical';
     const rival = match.getOpponent(this);
     if (rival && Math.abs(rival.x - this.x) < 84) {
       this.facing = rival.x >= this.x ? 1 : -1;
@@ -1866,6 +1901,7 @@ export class Fighter {
   }
 
   performSpecial(match, moveDir, chargeRatio = 0) {
+    this.shotButton = 'special';
     if (moveDir !== 0) this.facing = moveDir;
 
     const move = this.data.moves.special;
@@ -2306,6 +2342,7 @@ export class Fighter {
 
   // Ultimate con disparo o golpe de rango normal: SOLO al embocar / acertar activa la animación en primer plano
   performUltimate(match) {
+    this.shotButton = 'ultimate';
     this.ultimateUsed = true;
     this.ultimateCharge = 0;
 

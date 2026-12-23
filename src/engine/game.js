@@ -14,6 +14,7 @@ import {
 } from '../data/pokemon.js';
 import { ThreeArenaRenderer } from '../render/threeArena.js';
 import { Fighter } from './fighter.js';
+import { canDuel, startDuel, updateDuels, clearDuels, duelSnapshot } from './duel.js';
 import { AIController } from './ai.js';
 import { VFXManager } from './vfx.js';
 import { InputManager } from './input.js';
@@ -71,6 +72,7 @@ export class RumbleGame {
     this.guestInputAccum = 0;
     this.lastSentInputSig = '';
 
+    this.duels = [];
     this.projectiles = [];
     this.items = [];
     this.platforms = [];
@@ -405,6 +407,7 @@ export class RumbleGame {
   }
 
   beginRound() {
+    clearDuels(this);
     this.vfx.clear();
     this.projectiles = [];
     this.items = [];
@@ -841,6 +844,31 @@ export class RumbleGame {
     return this.roundNumber >= 2 && top >= this.roundsToWin - 1 && this.wins.filter((w) => w === top).length > 1;
   }
 
+  grabClash(a, b) {
+    const dir = Math.sign(a.x - b.x) || -a.facing;
+    for (const [f, away] of [[a, dir], [b, -dir]]) {
+      f.releaseAllGrabs();
+      f.vx = away * 620;
+      f.vy = -300;
+      f.onGround = false;
+      f.facing = -away;
+      f.hitstunTimer = 0.34;
+      f.grabCooldown = 0.8;
+      f.chargeKind = null;
+      f.attackAnimTimer = 0;
+      f.grabTriedAt = -9;
+    }
+    const x = (a.x + b.x) / 2;
+    const y = (a.centerY + b.centerY) / 2;
+    this.vfx.spawnShockwave(x, y, 110, '#fde047', 8, 0.32);
+    this.vfx.spawnShockwave(x, y, 70, '#ffffff', 5, 0.24);
+    this.vfx.spawnBurst(x, y, 22, { color: '#fde047', speedMax: 300 });
+    this.vfx.spawnText(x, y - 50, '¡CHOQUE!', '#fde047');
+    this.vfx.addShake(10, 0.25);
+    audio.play('poiseBreak');
+    this.triggerHitstop(0.09);
+  }
+
   getEnemiesOf(fighter) {
     return this.fighters.filter((f) => f.team !== fighter.team && !f.isFainted && f.hp > 0);
   }
@@ -939,7 +967,7 @@ export class RumbleGame {
     if (ctrl?.type !== 'remote') return {};
     const st = this.remoteInputs.get(ctrl.clientId);
     const locked =
-      f.hitstunTimer > 0 || f.paralyzeTimer > 0 || f.grabbedBy || f.grabbingTarget || f.isFainted || f.hp <= 0 ||
+      f.hitstunTimer > 0 || f.paralyzeTimer > 0 || f.duel || f.grabbedBy || f.grabbingTarget || f.isFainted || f.hp <= 0 ||
       f.reviveDownTimer > 0 || this.activeCutscene;
     return {
       og: f.onGround ? 1 : 0,
@@ -1118,6 +1146,7 @@ export class RumbleGame {
         sh: p.shuriken ? 1 : 0,
         us: p.isUltimateShot ? 1 : 0,
       })),
+      du: duelSnapshot(this),
       it: this.items.map((it) => ({
         id: it.idNum,
         x: Math.round(it.x),
@@ -1163,6 +1192,7 @@ export class RumbleGame {
     this.roundNumber = pkt.rn || this.roundNumber;
     this.timeLeft = pkt.tl ?? this.timeLeft;
     if (Array.isArray(pkt.w)) this.wins = pkt.w;
+    this.duelView = pkt.du || [];
     this.statusNotice = pkt.sn || '';
     if (Array.isArray(pkt.cm)) this.crumbleMask = pkt.cm.map(Boolean);
     if (Array.isArray(pkt.cw)) this.crumbleWarn = pkt.cw.map(Boolean);
@@ -1596,6 +1626,7 @@ export class RumbleGame {
 
     this.resolveFighterOverlap();
     if (this.netRole === 'host') this.recordTrail();
+    updateDuels(this, rawDt);
     this.updateProjectiles(dt);
 
     if (this.phase === 'fight') {
@@ -2024,6 +2055,7 @@ export class RumbleGame {
     this.projectiles.push({
       owner,
       kind: proj.kind || 'energy',
+      button: proj.button || owner?.shotButton || 'special',
       elemType: proj.elemType || owner?.data?.type || 'normal',
       category: proj.category || 'special',
       x: proj.x,
@@ -2062,7 +2094,7 @@ export class RumbleGame {
   updateProjectiles(dt) {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
-      if (!p) continue;
+      if (!p || p.dueling) continue; // los trancados en un duelo los mueve el duelo
       p.age += dt;
       p.life -= dt;
       if (p.life <= 0) {
@@ -2084,6 +2116,15 @@ export class RumbleGame {
           p.vy += Math.sign(desiredY) * p.homing * 250 * dt;
           p.vy = Math.max(-300, Math.min(300, p.vy));
         }
+      }
+
+      // El ganador de un duelo persigue al perdedor hasta tocarlo
+      if (p.duelTarget && !p.duelTarget.isFainted) {
+        const dx = p.duelTarget.x - p.x;
+        const dy = p.duelTarget.centerY - p.y;
+        const far = Math.hypot(dx, dy) || 1;
+        p.vx = (dx / far) * p.speed;
+        p.vy = (dy / far) * p.speed;
       }
 
       p.x += p.vx * dt;
@@ -2114,14 +2155,24 @@ export class RumbleGame {
 
       // Choque épico de poderes en el aire cuando dos proyectiles rivales colisionan (los disparos Ultimate atraviesan proyectiles normales)
       let clashed = false;
-      if (!p.isUltimateShot) {
+      if (!p.duelWinner) {
         for (let j = i - 1; j >= 0; j--) {
           const q = this.projectiles[j];
-          if (!q || !q.owner || !p.owner || q.owner.team === p.owner.team) continue;
-          const distPQ = Math.hypot(p.x - q.x, p.y - q.y);
-          if (distPQ <= (p.radius + q.radius) * 0.86) {
+          if (!q || !q.owner || !p.owner || q.owner.team === p.owner.team || q.dueling || q.duelWinner) continue;
+          // Un disparo Ultimate atraviesa a los normales
+          if (p.isUltimateShot && !q.isUltimateShot) continue;
+          const reach = (p.radius + q.radius) * 0.86;
+          // Si van en sentidos opuestos, cuenta también lo que recorren en un cuadro (aunque ya se hayan cruzado)
+          const facingOff = p.vx * q.vx < 0;
+          const step = facingOff ? Math.abs(p.vx - q.vx) * dt : 0;
+          if (Math.hypot(p.x - q.x, p.y - q.y) <= reach || (Math.abs(p.y - q.y) <= reach && Math.abs(p.x - q.x) <= step)) {
             const midX = (p.x + q.x) * 0.5;
             const midY = (p.y + q.y) * 0.5;
+            if (this.phase === 'fight' && canDuel(p, q)) {
+              startDuel(this, p, q);
+              clashed = true;
+              break;
+            }
             this.vfx.spawnShockwave(midX, midY, 56, '#fde047', 4, 0.22);
             this.vfx.spawnBurst(midX, midY, 10, { color: p.color || '#fde047', speedMax: 190 });
             if (q.isUltimateShot || q.damage >= p.damage * 1.45) {
@@ -2153,7 +2204,7 @@ export class RumbleGame {
         continue;
       }
 
-      const enemies = this.getEnemiesOf(p.owner);
+      const enemies = p.duelTarget ? [p.duelTarget] : this.getEnemiesOf(p.owner);
       let hitTarget = null;
       for (const enemy of enemies) {
         if (Math.hypot(enemy.x - p.x, enemy.centerY - p.y) <= p.radius + enemy.width * 0.5) {
@@ -2427,6 +2478,7 @@ export class RumbleGame {
       stageName: this.stage.name,
       mode: this.mode,
       teamSize: this.teamSize,
+      duels: this.netRole === 'guest' ? this.duelView || [] : duelSnapshot(this),
       ffa: this.ffa,
       all: this.ffa ? this.fighters.map((f) => this.serializeFighterHud(f)) : null,
       team0,
@@ -2440,6 +2492,7 @@ export class RumbleGame {
   // Festejo del final: los ganadores se forman en el centro del estadio mientras la cámara se acerca
   startVictoryScene(winners) {
     this.victory = { winners: winners.slice(0, 3), t: 0 };
+    clearDuels(this);
     this.projectiles.length = 0;
     this.activeCutscene = null;
     this.statusNotice = null;
