@@ -455,15 +455,15 @@ function showVictoryModal(result) {
   if (audio.playAnnouncer) {
     const watching = state.mode === 'spectate';
     const celebrates = result.localWon || result.mode === 'pvp' || watching;
-    let clip = 'lose_match';
-    if (result.isArcadeChampion || result.isCupChampion) clip = 'win_champion';
-    else if (result.mode === 'raid') clip = result.winnerTeam === 0 ? 'win_raid' : 'lose_match';
-    else if (result.teamSize > 1) clip = result.winnerTeam === 0 ? 'win_blue' : 'win_red';
-    else if (result.mode === 'pvp' || watching) clip = null; // ya lo cerró "¡K.O.!"
-    else if (result.localWon) clip = 'win_player';
+    // "¡<nombre> gana!", también cuando el que gana es el rival
+    const named = `win/${winnerData.id}`;
+    let clips = [named];
+    if (result.isArcadeChampion || result.isCupChampion) clips = [named, 'win_champion'];
+    else if (result.mode === 'raid') clips = result.winnerTeam === 0 ? ['win_raid'] : [named];
+    else if (result.teamSize > 1) clips = [result.winnerTeam === 0 ? 'win_blue' : 'win_red', named];
     audio.setBattleIntensity(0);
     audio.playTheme(celebrates ? 'victory' : 'defeat', { restart: true });
-    audio.playAnnouncer(clip, { queue: true });
+    for (const clip of clips) audio.playAnnouncer(clip, { queue: true });
   }
 
   const tagEl = document.getElementById('victoryTag');

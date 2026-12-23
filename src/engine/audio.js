@@ -350,7 +350,8 @@ class ArcadeAudio {
     }
     const entry = { buffer: null, failed: false, waiters: onLoaded ? [onLoaded] : [] };
     this.announcerCache.set(clipKey, entry);
-    fetch(assetUrl(`announcer/${clipKey}.wav`))
+    // Las voces de ganador (win/<id>) son MP3; el resto, WAV
+    fetch(assetUrl(`announcer/${clipKey}.${clipKey.startsWith('win/') ? 'mp3' : 'wav'}`))
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('404'))))
       .then((ab) => this.ctx.decodeAudioData(ab))
       .then((buf) => {
@@ -426,7 +427,10 @@ class ArcadeAudio {
     if (!this.ctx) return;
     for (const f of fighters) {
       const pokeId = f?.data?.id || f?.id;
-      if (pokeId) this._ensureCryBuffer(pokeId);
+      if (pokeId) {
+        this._ensureCryBuffer(pokeId);
+        this._ensureAnnouncerBuffer(`win/${pokeId}`);
+      }
     }
   }
 
