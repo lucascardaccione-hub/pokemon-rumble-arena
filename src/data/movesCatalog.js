@@ -49,6 +49,7 @@ export const DELTA_CANDIDATE_TYPES = [
 export const MEGA_FORMS_BY_ID = {
   tungsahur: { kind: 'mega', title: 'Sahur Gigante', badge: '🪵 GIGANTE', banner: '🪵 ¡SAHUR GIGANTE!', spriteId: 'tungsahur', bodyScale: 2, damageMult: 2 },
   tralalero: { kind: 'mega', title: 'Tralalero Gigante', badge: '🦈 GIGANTE', banner: '🦈 ¡TRALALERO GIGANTE!', spriteId: 'tralalero', bodyScale: 2, damageMult: 2 },
+  genio: { kind: 'mega', title: 'Genio Gigante', badge: '📢 GIGANTE', banner: '📢 ¡GENIOOOOO!', spriteId: 'genio_mega', bodyScale: 2 },
   viale: { kind: 'mega', title: 'Viale Ortodoxo', badge: '🎩 ORTODOXO', banner: '🎩 ¡VIALE SE TRANSFORMA!', spriteId: 'viale_mega', scale: 1.14 },
   samid: { kind: 'mega', title: 'El Rey de la Carne', badge: '👑 REY DE LA CARNE', banner: '👑 ¡EL REY DE LA CARNE!', spriteId: 'samid_mega', scale: 1.2 },
   gotenks: { kind: 'mega', title: 'Gotenks Poder Máximo', badge: '⚡ PODER MÁXIMO', banner: '⚡ ¡PODER MÁXIMO SAIYAN!', spriteId: 'gotenks', scale: 1.14 },
@@ -191,6 +192,7 @@ export const SIGNATURE_SKILLS_BY_LINE = {
   ironman: { name: 'Repulsor', icon: '💠', type: 'normal', behavior: 'repulsor', power: 88, desc: 'Disparo veloz de los propulsores de la mano.' },
   tungsahur: { name: 'Lluvia de Rocas', icon: '🪨', type: 'rock', behavior: 'rock_volley', power: 42, desc: 'Batea tres rocas que aturden al rival.' },
   viale: { name: 'Primicia Triple', icon: '📺', type: 'normal', behavior: 'tv_volley', power: 44, desc: 'Tres rayos celestes en abanico.' },
+  genio: { name: 'Genio en Cadena', icon: '📢', type: 'normal', behavior: 'genio_volley', power: 44, desc: 'Tres gritos en abanico.' },
   samid: { name: 'Lluvia de Bifes', icon: '🥩', type: 'normal', behavior: 'meat_volley', power: 44, desc: 'Tres cortes de carne en abanico.' },
   tralalero: { name: 'Triple Cañonazo', icon: '💦', type: 'water', behavior: 'water_volley', power: 44, desc: 'Tres cañonazos de agua en abanico.' },
   gotenks: { name: 'Rayo de Energía', icon: '⚡', type: 'normal', behavior: 'energy_ray', power: 92, desc: 'Un rayo de energía que cruza la arena.' },

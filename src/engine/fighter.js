@@ -1357,6 +1357,7 @@ export class Fighter {
       rock_volley: { kind: 'bat_rock', color: '#a8a29e', vx: 780, homing: 0.9, radius: 22, sfx: 'energyRay', paralyze: 1, fan: [-150, 0, 110], knockX: 130, knockY: -90 },
       water_volley: { kind: 'water_cannon', color: '#38bdf8', vx: 900, homing: 0.7, radius: 22, sfx: 'water', fan: [-160, 0, 130], knockX: 170, knockY: -80 },
       tv_volley: { kind: 'tv_ray', color: '#38bdf8', vx: 980, homing: 0.7, radius: 22, sfx: 'energyRay', fan: [-160, 0, 130], knockX: 170, knockY: -90 },
+      genio_volley: { kind: 'genio_shout', color: '#facc15', vx: 800, homing: 0.9, radius: 24, sfx: 'energyRay', fan: [-170, 0, 120], knockX: 180, knockY: -110 },
       meat_volley: { kind: 'steak', color: '#ef4444', vx: 780, homing: 0.9, radius: 24, sfx: 'energyRay', fan: [-170, 0, 120], knockX: 180, knockY: -110 },
     };
     const shot = SHOTS[bh];

@@ -187,6 +187,40 @@ function figureTop({ image, sx, sy, sw, sh }) {
 
 // Tsunami: una pared de agua con cresta enrollada que avanza apoyada en el piso
 // Bife de costilla: carne, grasa en el borde y el hueso
+// El grito de Genio: la palabra sale volando entre ondas de sonido (nunca espejada)
+function drawShout(ctx, r, dir, t, big) {
+  const size = r * (big ? 0.8 : 1.15);
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (let k = 0; k < 3; k++) {
+    const phase = (t * 3 + k / 3) % 1;
+    ctx.globalAlpha = 1 - phase;
+    ctx.strokeStyle = k % 2 ? '#7dd3fc' : '#fde047';
+    ctx.lineWidth = big ? 7 : 4;
+    ctx.beginPath();
+    const reach = size * (1.3 + phase * 1.6);
+    ctx.arc(-dir * size * 1.2, 0, reach, dir > 0 ? -0.75 : Math.PI - 0.75, dir > 0 ? 0.75 : Math.PI + 0.75);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.translate(0, Math.sin(t * 34) * (big ? 4 : 2));
+  ctx.rotate(Math.sin(t * 26) * 0.05);
+  ctx.font = `italic 900 ${Math.round(size * 1.25)}px "Segoe UI", system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  const word = big ? '¡GENIOOOOO!' : '¡GENIO!';
+  ctx.strokeStyle = '#0c2a4a';
+  ctx.lineWidth = size * 0.28;
+  ctx.strokeText(word, 0, 0);
+  const fill = ctx.createLinearGradient(0, -size * 0.6, 0, size * 0.6);
+  fill.addColorStop(0, '#fef9c3');
+  fill.addColorStop(1, '#f59e0b');
+  ctx.fillStyle = fill;
+  ctx.fillText(word, 0, 0);
+  ctx.restore();
+}
+
 function drawSteak(ctx, s) {
   ctx.lineJoin = 'round';
   ctx.fillStyle = '#fde8d0';
@@ -2140,6 +2174,8 @@ export class VFXManager {
         ctx.stroke();
       } else if (p.kind === 'tv_ray' || p.kind === 'tv_ult') {
         drawTvRay(ctx, r * (p.kind === 'tv_ult' ? 1.25 : 0.95), dir, nowT, p.kind === 'tv_ult');
+      } else if (p.kind === 'genio_shout' || p.kind === 'genio_ult') {
+        drawShout(ctx, r, dir, nowT, p.kind === 'genio_ult');
       } else if (p.kind === 'steak') {
         ctx.rotate(nowT * 12 * dir);
         drawSteak(ctx, r * 1.05);

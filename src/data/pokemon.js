@@ -2782,6 +2782,20 @@ export const EXCLUSIVE_LINES = [
       ultimate: { name: 'Asado Completo', color: '#f97316', projKind: 'asado', swing: true, radius: 52, speed: 640, desc: 'Una parrillada entera a las brasas.' },
     },
   }),
+  exclusiveLine({
+    id: 'genio',
+    code: 'GENIO',
+    dex: '#9010',
+    name: 'Genio',
+    color: '#facc15',
+    role: 'Secreto GENIO • El grito que aturde',
+    passive: { name: 'Garganta de Oro', badge: '📢 A LOS GRITOS', desc: 'A 50% HP: su poder sube según la vida faltante.' },
+    moves: {
+      physical: { name: 'Dedazo', color: '#7dd3fc', desc: 'Señala con todo el brazo.' },
+      special: { name: 'Grito ¡GENIO!', color: '#facc15', projKind: 'genio_shout', desc: 'Grita la palabra y la dispara.' },
+      ultimate: { name: '¡GENIOOOOO!', color: '#facc15', projKind: 'genio_ult', radius: 52, desc: 'Un grito gigante que arrasa la arena.' },
+    },
+  }),
 ];
 
 // Líneas que pueden aparecer como rival al azar (sin legendarios)
