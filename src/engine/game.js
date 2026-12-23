@@ -112,6 +112,12 @@ export class RumbleGame {
   }
 
   getTeamSpawn(team, indexInTeam) {
+    // Todos contra todos: repartidos a lo ancho, J1 a la izquierda y J2 a la derecha
+    if (this.ffa) {
+      const { wallLeft, wallRight, spawn1 } = this.stage;
+      const spots = (this.ffaCount || 4) === 3 ? [0.14, 0.86, 0.5] : [0.14, 0.86, 0.38, 0.62];
+      return { x: wallLeft + (wallRight - wallLeft) * spots[team % spots.length], y: spawn1.y };
+    }
     const base = team === 0 ? this.stage.spawn1 : this.stage.spawn2;
     const offsets = team === 0 ? [0, -76, 66, -146] : [0, 66, -56, 132];
     const ox = offsets[indexInTeam % offsets.length] || 0;
@@ -123,6 +129,8 @@ export class RumbleGame {
     this.clearVictoryScene();
     this.mode = config.mode || 'cpu';
     this.teamSize = Number(config.teamSize) || 1;
+    this.ffa = Boolean(config.ffa);
+    this.vfx.ffa = this.ffa;
     this.netRole = config.netRole || 'offline';
     this.localClientId = config.localClientId || null;
 
@@ -334,7 +342,11 @@ export class RumbleGame {
 
   initLineupEncounter(lineup, stage, aiDiff) {
     this.stage = stage;
-    this.wins = [0, 0];
+    this.ffaCount = this.ffa ? lineup.length : 0;
+    this.wins = this.ffa ? lineup.map(() => 0) : [0, 0];
+    // Solo en Todos contra todos local se reparten los mandos entre J1..J4
+    const humans = lineup.filter((e) => String(e.control).startsWith('local')).length;
+    this.input.assignPads(this.ffa && this.netRole === 'offline' ? humans : 0);
     this.roundNumber = 1;
     this.faintedLastRoundSlots.clear();
 
@@ -346,10 +358,10 @@ export class RumbleGame {
     const teamCounts = [0, 0];
 
     lineup.forEach((entry, slotIdx) => {
-      const team = entry.team === 1 ? 1 : 0;
-      const idxInTeam = teamCounts[team]++;
+      const team = this.ffa ? slotIdx : entry.team === 1 ? 1 : 0;
+      const idxInTeam = this.ffa ? 0 : teamCounts[team]++;
       const spawn = this.getTeamSpawn(team, idxInTeam);
-      const facing = team === 0 ? 1 : -1;
+      const facing = this.facingFor(team, spawn.x);
       const pData = getPokemonById(entry.pokeId);
 
       const fighter = new Fighter(
@@ -387,7 +399,7 @@ export class RumbleGame {
 
     assignDistinctSkins(this.fighters.map((fighter) => ({ fighter, cpu: Boolean(fighter.isCpuTag) })));
 
-    this.teamSize = Math.max(teamCounts[0], teamCounts[1], 1);
+    this.teamSize = this.ffa ? 1 : Math.max(teamCounts[0], teamCounts[1], 1);
     audio.startBattleMusic({ boss: this.fighters.some((f) => f.isBoss), secret: this.fighters.some((f) => f.data.exclusive) });
     this.beginRound();
   }
@@ -441,9 +453,9 @@ export class RumbleGame {
     let anyReviving = false;
 
     this.fighters.forEach((f, idx) => {
-      const idxInTeam = teamCounts[f.team]++;
+      const idxInTeam = this.ffa ? 0 : teamCounts[f.team]++;
       const spawn = this.getTeamSpawn(f.team, idxInTeam);
-      const facing = f.team === 0 ? 1 : -1;
+      const facing = this.facingFor(f.team, spawn.x);
       const shouldRevive = this.roundNumber > 1 && this.faintedLastRoundSlots.has(idx);
       if (shouldRevive) anyReviving = true;
 
@@ -484,10 +496,7 @@ export class RumbleGame {
       this.phaseTimer = 1.6;
       this.statusNotice = `RONDA ${this.roundNumber} • ¡LISTOS!`;
       if (audio.playAnnouncer) {
-        const isFinalRound =
-          this.roundNumber >= 2 &&
-          (this.wins[0] >= this.roundsToWin - 1 || this.wins[1] >= this.roundsToWin - 1);
-        if (isFinalRound && this.wins[0] === this.wins[1]) audio.playAnnouncer('round_final');
+        if (this.isDecidingRound()) audio.playAnnouncer('round_final');
         else if (this.roundNumber === 2) audio.playAnnouncer('round_2');
       }
     }
@@ -534,6 +543,7 @@ export class RumbleGame {
 
   stop() {
     this.clearVictoryScene();
+    this.input.assignPads(0);
     this.running = false;
     this.paused = false;
     this.vfx.onNetEvent = null;
@@ -803,9 +813,7 @@ export class RumbleGame {
     if (cs.timer <= 0) {
       this.activeCutscene = null;
       if (this.netRole !== 'guest' && this.phase === 'fight') {
-        const team0Alive = this.fighters.some((f) => f.team === 0 && f.hp > 0 && !f.isFainted);
-        const team1Alive = this.fighters.some((f) => f.team === 1 && f.hp > 0 && !f.isFainted);
-        if (!team0Alive || !team1Alive) {
+        if (this.isRoundOver()) {
           this.handleRoundFinish(false);
         }
       }
@@ -815,6 +823,22 @@ export class RumbleGame {
       this.callbacks.onHudUpdate(this.getHudSnapshot());
     }
     return true;
+  }
+
+  // La ronda termina cuando queda en pie un solo equipo (o nadie)
+  isRoundOver() {
+    return new Set(this.fighters.filter((f) => f.hp > 0 && !f.isFainted).map((f) => f.team)).size < 2;
+  }
+
+  facingFor(team, x) {
+    if (this.ffa) return x < (this.stage.wallLeft + this.stage.wallRight) / 2 ? 1 : -1;
+    return team === 0 ? 1 : -1;
+  }
+
+  // Ronda definitiva: hay empate en la punta y a los de arriba les falta una
+  isDecidingRound() {
+    const top = Math.max(...this.wins);
+    return this.roundNumber >= 2 && top >= this.roundsToWin - 1 && this.wins.filter((w) => w === top).length > 1;
   }
 
   getEnemiesOf(fighter) {
@@ -1159,7 +1183,7 @@ export class RumbleGame {
       audio.playAnnouncer(this.roundsToWin <= 1 ? 'round_final' : 'round_1', { queue: true });
     } else if (prevPhase === 'roundEnd' && this.phase === 'countdown') {
       if (this.roundNumber === 2) audio.playAnnouncer('round_2');
-      else if (this.wins[0] === this.wins[1]) audio.playAnnouncer('round_final');
+      else if (this.isDecidingRound()) audio.playAnnouncer('round_final');
     }
     if (prevPhase !== 'fight' && this.phase === 'fight') {
       if (audio.playAnnouncer) audio.playAnnouncer('fight');
@@ -1342,7 +1366,7 @@ export class RumbleGame {
   rumbleLocalHits() {
     for (const f of this.fighters) {
       const control = this.slotControls[f.slot]?.type;
-      const player = control === 'local1' ? 1 : control === 'local0' || f.isLocalPlayer ? 0 : -1;
+      const player = control?.startsWith('local') ? Number(control.slice(5)) : f.isLocalPlayer ? 0 : -1;
       if (player < 0) continue;
       const lost = (f.lastRumbleHp ?? f.hp) - f.hp;
       f.lastRumbleHp = f.hp;
@@ -1551,10 +1575,8 @@ export class RumbleGame {
       const rival = this.getOpponent(f);
 
       let playerInput;
-      if (ctrl.type === 'local0') {
-        playerInput = this.input.getPlayerInput(0);
-      } else if (ctrl.type === 'local1') {
-        playerInput = this.input.getPlayerInput(1);
+      if (ctrl.type.startsWith('local')) {
+        playerInput = this.input.getPlayerInput(Number(ctrl.type.slice(5)));
       } else if (ctrl.type === 'remote' && !this.remoteDisconnected.has(ctrl.clientId)) {
         playerInput = this.getRemoteInputForSlot(ctrl.clientId, rawDt);
       } else {
@@ -1577,9 +1599,7 @@ export class RumbleGame {
     this.updateProjectiles(dt);
 
     if (this.phase === 'fight') {
-      const team0Alive = this.fighters.some((f) => f.team === 0 && f.hp > 0 && !f.isFainted);
-      const team1Alive = this.fighters.some((f) => f.team === 1 && f.hp > 0 && !f.isFainted);
-      if (!team0Alive || !team1Alive) {
+      if (this.isRoundOver()) {
         this.handleRoundFinish(false);
       }
     }
@@ -2212,16 +2232,12 @@ export class RumbleGame {
   }
 
   handleRoundFinish(byTimeout = false) {
-    const team0 = this.fighters.filter((f) => f.team === 0);
-    const team1 = this.fighters.filter((f) => f.team === 1);
-
-    const sumRatio = (arr) => arr.reduce((acc, f) => acc + Math.max(0, f.hp) / f.maxHp, 0) / Math.max(1, arr.length);
-    const t0Ratio = sumRatio(team0);
-    const t1Ratio = sumRatio(team1);
-
-    let winnerTeam = -1;
-    if (t0Ratio > t1Ratio) winnerTeam = 0;
-    else if (t1Ratio > t0Ratio) winnerTeam = 1;
+    const ratios = this.wins.map((_, team) => {
+      const members = this.fighters.filter((f) => f.team === team);
+      return members.reduce((acc, f) => acc + Math.max(0, f.hp) / f.maxHp, 0) / Math.max(1, members.length);
+    });
+    const best = Math.max(...ratios);
+    const winnerTeam = ratios.filter((r) => r === best).length > 1 ? -1 : ratios.indexOf(best);
 
     this.slowMoTimer = 0.9;
     this.vfx.addShake(16, 0.4);
@@ -2237,8 +2253,7 @@ export class RumbleGame {
 
     if (winnerTeam >= 0) {
       this.wins[winnerTeam]++;
-      const losingTeam = winnerTeam === 0 ? team1 : team0;
-      for (const loser of losingTeam) {
+      for (const loser of this.fighters.filter((f) => f.team !== winnerTeam)) {
         if (!byTimeout || loser.hp <= 0) {
           loser.triggerFaint(this);
           this.faintedLastRoundSlots.add(loser.slot);
@@ -2254,11 +2269,11 @@ export class RumbleGame {
     } else if (this.teamSize > 1) {
       this.statusNotice = `${prefix} GANA ${winnerTeam === 0 ? 'EQUIPO AZUL' : 'EQUIPO ROJO'}`;
     } else {
-      const champ = (winnerTeam === 0 ? team0[0] : team1[0]) || this.fighters[0];
+      const champ = this.fighters.find((f) => f.team === winnerTeam) || this.fighters[0];
       this.statusNotice = `${prefix} GANA ${champ.name.toUpperCase()}`;
     }
 
-    const isMatchClosing = this.wins[0] >= this.roundsToWin || this.wins[1] >= this.roundsToWin;
+    const isMatchClosing = this.wins.some((w) => w >= this.roundsToWin);
     if (audio.playAnnouncer) {
       if (winnerTeam === -1) audio.playAnnouncer('draw');
       else if (byTimeout) audio.playAnnouncer('time_up');
@@ -2267,7 +2282,7 @@ export class RumbleGame {
     }
 
     if (isMatchClosing) {
-      const matchWinnerTeam = this.wins[0] >= this.roundsToWin ? 0 : 1;
+      const matchWinnerTeam = this.wins.findIndex((w) => w >= this.roundsToWin);
       this.phase = 'matchEnd';
 
       setTimeout(() => {
@@ -2327,6 +2342,9 @@ export class RumbleGame {
           raidPlayers: raidBossFighter?.raidPlayers || 0,
           coinsBonus,
           mode: this.mode,
+          ffa: this.ffa,
+          winnerIsHuman: this.slotControls[mvp.slot]?.type !== 'cpu',
+          labels: this.fighters.map((f) => f.tagLabel),
         };
 
         if (this.netRole === 'host' && this.callbacks.onNetMatchEnd) {
@@ -2339,6 +2357,8 @@ export class RumbleGame {
             mvpShiny: mvp.isShiny,
             mvpLabel: mvp.tagLabel,
             wins: [...this.wins],
+            ffa: this.ffa,
+            labels: this.fighters.map((f) => f.tagLabel),
           });
         }
 
@@ -2407,6 +2427,8 @@ export class RumbleGame {
       stageName: this.stage.name,
       mode: this.mode,
       teamSize: this.teamSize,
+      ffa: this.ffa,
+      all: this.ffa ? this.fighters.map((f) => this.serializeFighterHud(f)) : null,
       team0,
       team1,
       local,

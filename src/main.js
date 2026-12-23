@@ -223,8 +223,16 @@ function pickRandomCpuRival(excludeLineId, playerTier = 0) {
   return { lineId: form.lineId, form };
 }
 
+// Todos contra todos: cuántos pelean y cuántos son personas (sin mandos suficientes, el teclado alcanza para dos)
+const ffaCount = () => Number(document.getElementById('selFfaCount')?.value) || 4;
+const ffaHumans = () =>
+  Math.min(Number(document.getElementById('selFfaHumans')?.value) || 1, ffaCount(), game.input.getConnectedGamepads().length + 2);
+function humanP2() {
+  return state.mode === 'pvp' || state.mode === 'raid_local' || (state.mode === 'ffa' && ffaHumans() >= 2);
+}
+
 // En Combate, si el rival salió al azar, cada pelea nueva trae otro (el elegido a mano se mantiene)
-const rivalVaries = () => state.mode === 'cpu' && state.cpuRandomRival && !roomClient.room;
+const rivalVaries = () => (state.mode === 'cpu' || (state.mode === 'ffa' && !humanP2())) && state.cpuRandomRival && !roomClient.room;
 function rollNextCpuRival() {
   if (!rivalVaries()) return;
   const tier = progression.getCurrentForm(state.p1Id).tier;
@@ -255,6 +263,7 @@ const state = {
   p2FormOverride: initialCpuPick.form,
   p2StageOverride: null,
   mates: [[null, null], [null, null]], // compañeros elegidos para 2v2 y 3v3 (null = al azar)
+  ffaPicks: [null, null], // J3 y J4 de Todos contra todos (null = al azar)
   onlineMates: {}, // huecos de CPU que eligió el anfitrión, por 'equipo:puesto'
   activeMate: null, // hueco que se está eligiendo en la grilla
   cpuRandomRival: true,
@@ -337,11 +346,17 @@ function getActiveFormForLine(lineOrFormId) {
   return progression.getCurrentForm(lineOrFormId);
 }
 
-function getBuildVisualFilterForLine(lineOrFormId, allowPlayerBuild = true) {
+function humanP2Form() {
+  const chosen = state.p2FormOverride;
+  if (chosen && getLineById(chosen.id).lineId === state.p2Id && chosen.evoStage <= progression.getEvolutionStatus(state.p2Id).maxStage) return chosen;
+  return progression.getCurrentForm(state.p2Id);
+}
+
+function getBuildVisualFilterForLine(lineOrFormId, allowPlayerBuild = true, side = 1) {
   if (!allowPlayerBuild) return 'none';
   const form = getPokemonById(lineOrFormId);
   const lineId = form.lineId || lineOrFormId;
-  const eq = progression.ensureBuildEntry(lineId);
+  const eq = progression.ensureBuildEntry(lineId, side);
   const deltaType = eq.useDelta ? progression.getDeltaType(lineId) : null;
   return composeVisualFilter({
     altSkin: eq.altSkin,
@@ -466,7 +481,7 @@ function showVictoryModal(result) {
 
   if (audio.playAnnouncer) {
     const watching = state.mode === 'spectate';
-    const celebrates = result.localWon || result.mode === 'pvp' || watching;
+    const celebrates = result.localWon || result.mode === 'pvp' || (result.ffa && result.winnerIsHuman) || watching;
     // "¡<nombre> gana!", también cuando el que gana es el rival
     const named = `win/${wf.homeData && wf.isMimic ? wf.homeData.id : winnerData.id}`; // Ditto gana como Ditto
     let clips = [named];
@@ -502,6 +517,9 @@ function showVictoryModal(result) {
       result.winnerTeam === 0
         ? `¡VICTORIA COOPERATIVA! (MVP: ${result.winnerFighter.name})`
         : `¡${result.winnerFighter.name.toUpperCase()} DOMINA LA ARENA!`;
+  } else if (result.ffa) {
+    tagEl.textContent = '💥 TODOS CONTRA TODOS 💥';
+    titleEl.textContent = `¡${result.labels[result.winnerTeam]} GANA CON ${result.winnerFighter.name.toUpperCase()}!`;
   } else if (result.teamSize > 1) {
     const teamLabel = result.winnerTeam === 0 ? 'EQUIPO AZUL' : 'EQUIPO ROJO';
     tagEl.textContent = `⚡ VICTORIA ${result.teamSize}vs${result.teamSize} ⚡`;
@@ -516,7 +534,9 @@ function showVictoryModal(result) {
     tagEl.textContent = `⚡ VICTORIA PARA ${slotTag} ⚡`;
     titleEl.textContent = `¡${result.winnerFighter.name.toUpperCase()} GANA!`;
   }
-  scoreEl.textContent = `Marcador de Rondas: ${result.wins[0]} - ${result.wins[1]}`;
+  scoreEl.textContent = result.ffa
+    ? `Rondas: ${result.wins.map((w, i) => `${result.labels[i]} ${w}`).join(' • ')}`
+    : `Marcador de Rondas: ${result.wins[0]} - ${result.wins[1]}`;
 
   // Otorgar XP de evolución al Pokémon usado por el jugador local
   if (state.mode !== 'spectate' && state.mode !== 'training') { // practicar no da premios
@@ -641,6 +661,8 @@ function handleRemoteMatchEnd(res) {
     localRoundsWon: localF ? res.wins[localF.team] : 0,
     localKos: 0,
     wins: res.wins,
+    ffa: res.ffa,
+    labels: res.labels,
     mode: 'online',
   });
 }
@@ -989,13 +1011,13 @@ function buildRosterGrid() {
             isShiny: state.p1Shiny,
             altSkin: eq.altSkin !== 'none' ? eq.altSkin : null,
           });
-        } else if (state.mode === 'pvp' || state.mode === 'raid_local') {
+        } else if (humanP2()) {
           state.activePickSlot = 2;
         }
       } else {
         state.p2Id = line.lineId;
         state.cpuRandomRival = false;
-        const isHumanP2 = state.mode === 'pvp' || state.mode === 'raid_local';
+        const isHumanP2 = humanP2();
         const cpuForm = getFormForTier(line.lineId, progression.getCurrentForm(state.p1Id).tier);
         state.p2StageOverride = isHumanP2 ? null : cpuForm.evoStage;
         state.p2FormOverride = isHumanP2
@@ -1089,12 +1111,10 @@ function renderStagePreview(stageObj = null) {
     state.p1ExactFormOverride && getLineById(state.p1ExactFormOverride.id).lineId === state.p1Id
       ? state.p1ExactFormOverride
       : progression.getCurrentForm(state.p1Id);
-  const isHumanP2 = state.mode === 'pvp' || state.mode === 'raid_local';
-  const p2Form = isHumanP2
-    ? progression.getCurrentForm(state.p2Id)
-    : state.p2FormOverride || progression.getCurrentForm(state.p2Id);
+  const isHumanP2 = humanP2();
+  const p2Form = isHumanP2 ? humanP2Form() : state.p2FormOverride || progression.getCurrentForm(state.p2Id);
   const p1PreviewFilter = getBuildVisualFilterForLine(p1Form.id, state.mode !== 'spectate' || equipsInSpectate(p1Form.id));
-  const p2PreviewFilter = getBuildVisualFilterForLine(p2Form.id, isHumanP2 || equipsInSpectate(p2Form.id));
+  const p2PreviewFilter = getBuildVisualFilterForLine(p2Form.id, isHumanP2 || equipsInSpectate(p2Form.id), 2);
 
   if (!stagePreviewState || stagePreviewState.stage.id !== st.id) {
     game.renderer3D.buildStage(st);
@@ -1334,9 +1354,9 @@ function openStageSelectScreen() {
     state.p1ExactFormOverride && getLineById(state.p1ExactFormOverride.id).lineId === state.p1Id
       ? state.p1ExactFormOverride
       : progression.getCurrentForm(state.p1Id);
-  const isHumanP2 = state.mode === 'pvp' || state.mode === 'raid_local';
+  const isHumanP2 = humanP2();
   const p2Form = isHumanP2
-    ? progression.getCurrentForm(state.p2Id)
+    ? humanP2Form()
     : state.p2FormOverride || progression.getCurrentForm(state.p2Id);
   const bar = document.getElementById('stageMatchupBar');
   if (bar) {
@@ -1355,7 +1375,7 @@ function openStageSelectScreen() {
     bindAnimatedSpriteCanvas(document.getElementById('matchupSpriteP2'), p2Form.id, state.p2Shiny, {
       action: 'walk',
       zoom: 1.36,
-      cssFilter: getBuildVisualFilterForLine(p2Form.id, isHumanP2 || equipsInSpectate(p2Form.id)),
+      cssFilter: getBuildVisualFilterForLine(p2Form.id, isHumanP2 || equipsInSpectate(p2Form.id), 2),
     });
   }
   stagePreviewState = null;
@@ -1405,6 +1425,7 @@ const equipsInSpectate = (id) => state.mode === 'spectate' && progression.isUnlo
 function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isShiny = false, allowPlayerBuild = true) {
   const evoStatus = progression.getEvolutionStatus(lineOrFormId);
   const isCpuSlot = !allowPlayerBuild;
+  const side = containerId === 'previewInfoP2' ? 2 : 1;
   const poke =
     slotRole === 'p1' && state.p1ExactFormOverride && getLineById(state.p1ExactFormOverride.id).lineId === evoStatus.lineId
       ? state.p1ExactFormOverride
@@ -1419,7 +1440,7 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
 
   const canEquip = (allowPlayerBuild && progression.isUnlocked(evoStatus.lineId)) || equipsInSpectate(evoStatus.lineId);
   const ownedDelta = allowPlayerBuild || canEquip ? progression.getDeltaType(evoStatus.lineId) : null;
-  const eq = allowPlayerBuild || canEquip ? progression.ensureBuildEntry(evoStatus.lineId) : null;
+  const eq = allowPlayerBuild || canEquip ? progression.ensureBuildEntry(evoStatus.lineId, side) : null;
   const activeDelta = ownedDelta && eq?.useDelta ? ownedDelta : null;
   const deltaMeta = activeDelta ? getElementMeta(activeDelta) : null;
   const primaryType = activeDelta || poke.type;
@@ -1446,7 +1467,7 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
       const active = st.id === poke.id;
       // La fase que ya trae el rival se muestra abierta aunque no la tengas
       const unlocked = idx <= evoStatus.maxStage ? progression.isUnlocked(evoStatus.lineId) || active : active;
-      return `<button type="button" class="evo-stage-chip ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-evo-line="${evoStatus.lineId}" data-evo-idx="${idx}" data-side="${slotRole === 'p1' ? 1 : 2}" title="${unlocked ? `Usar ${st.name}` : `Desbloquea con ${st.xpRequired} XP`}">${unlocked ? '' : '🔒 '}${st.name}</button>`;
+      return `<button type="button" class="evo-stage-chip ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-evo-line="${evoStatus.lineId}" data-evo-idx="${idx}" data-side="${side}" title="${unlocked ? `Usar ${st.name}` : `Desbloquea con ${st.xpRequired} XP`}">${unlocked ? '' : '🔒 '}${st.name}</button>`;
     })
     .join('');
 
@@ -1459,7 +1480,7 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
         : `XP ${evoStatus.xpCurrentTier}/${evoStatus.xpTargetTier} → ${evoStatus.nextForm.name}`;
 
   
-  const altType = eq?.useAltUlt ? progression.getAltUltType(evoStatus.lineId) : null;
+  const altType = eq?.useAltUlt ? progression.getAltUltType(evoStatus.lineId, side) : null;
   const ult = (altType && altType !== poke.type && getAltUltimate(poke.moves.ultimate, altType)) || poke.moves.ultimate;
 
   let builderHtml = '';
@@ -1498,7 +1519,7 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
         .map((s) => `<option disabled>🔒 ${s.icon} ${s.name} (Tienda ${s.price} 🪙)</option>`)
         .join('');
 
-    const ownedAlt = progression.getAltUltType(evoStatus.lineId);
+    const ownedAlt = progression.getAltUltType(evoStatus.lineId, side);
     const typeOpts = Object.keys(ALT_ULT_NAMES)
       .filter((t) => t !== evoStatus.line.basicForm.type && t !== poke.type)
       .map((t) => `<option value="${t}">${getElementMeta(t).icon} ${getElementMeta(t).label}: ${ALT_ULT_NAMES[t]}</option>`)
@@ -1603,9 +1624,8 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
         return;
       }
       // Cada botón cambia a su propio peleador, sea de un jugador o de la CPU
-      const side = Number(btn.dataset.side);
-      const human = state.mode === 'pvp' || state.mode === 'raid_local';
-      if (side === 2 && !human) {
+      if (Number(btn.dataset.side) === 2) {
+        // El lado 2 nunca cambia la fase guardada del lado 1
         state.cpuRandomRival = false;
         state.p2StageOverride = idx;
         state.p2FormOverride = getPokemonByLineAndStage(lId, idx);
@@ -1624,8 +1644,8 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
   el.querySelectorAll('select[data-move-slot]').forEach((sel) => {
     sel.addEventListener('change', (e) => {
       e.stopPropagation();
-      progression.setEquippedMove(sel.dataset.moveLine, sel.dataset.moveSlot, sel.value);
-      shareLoadout(sel.dataset.moveLine);
+      progression.setEquippedMove(sel.dataset.moveLine, sel.dataset.moveSlot, sel.value, side);
+      if (side === 1) shareLoadout(sel.dataset.moveLine);
       refreshSelectionUI();
     });
   });
@@ -1633,9 +1653,9 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
   el.querySelectorAll('select[data-ult-line]').forEach((sel) => {
     sel.addEventListener('change', (e) => {
       e.stopPropagation();
-      if (sel.value === '0' || sel.value === '1') progression.setUseAltUlt(sel.dataset.ultLine, sel.value === '1');
-      else progression.buyAltUlt(sel.dataset.ultLine, sel.value);
-      shareLoadout(sel.dataset.ultLine);
+      if (sel.value === '0' || sel.value === '1') progression.setUseAltUlt(sel.dataset.ultLine, sel.value === '1', side);
+      else progression.buyAltUlt(sel.dataset.ultLine, sel.value, side);
+      if (side === 1) shareLoadout(sel.dataset.ultLine);
       refreshSelectionUI();
     });
   });
@@ -1649,9 +1669,9 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
         btn.textContent = `Toca otra vez para confirmar · ${ALT_ULT_PRICE} 🪙`;
         return;
       }
-      const res = progression.buyAltUlt(btn.dataset.buyUlt, el.querySelector('select[data-ult-type]').value);
+      const res = progression.buyAltUlt(btn.dataset.buyUlt, el.querySelector('select[data-ult-type]').value, side);
       if (res.ok) {
-        shareLoadout(btn.dataset.buyUlt);
+        if (side === 1) shareLoadout(btn.dataset.buyUlt);
         refreshSelectionUI();
       } else {
         delete btn.dataset.armed;
@@ -1663,8 +1683,8 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
   el.querySelectorAll('select[data-skin-line]').forEach((sel) => {
     sel.addEventListener('change', (e) => {
       e.stopPropagation();
-      progression.setEquippedAltSkin(sel.dataset.skinLine, sel.value);
-      if (roomClient.room && sel.dataset.skinLine === state.p1Id) {
+      progression.setEquippedAltSkin(sel.dataset.skinLine, sel.value, side);
+      if (side === 1 && roomClient.room && sel.dataset.skinLine === state.p1Id) {
         roomClient.updateFighter({
           pokeId: progression.getCurrentForm(state.p1Id).id,
           isShiny: state.p1Shiny,
@@ -1678,7 +1698,7 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
   el.querySelectorAll('button[data-delta-line]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      progression.toggleOwnedDelta(btn.dataset.deltaLine);
+      progression.toggleOwnedDelta(btn.dataset.deltaLine, side);
       refreshSelectionUI();
     });
   });
@@ -1717,7 +1737,7 @@ function ensureValidUnlockedSelections() {
     state.p1ExactFormOverride = null;
   }
   // El rival de la CPU puede ser cualquiera (sale al azar); solo un segundo jugador está limitado
-  const isHumanP2 = state.mode === 'pvp' || state.mode === 'raid_local';
+  const isHumanP2 = humanP2();
   if (isHumanP2 && !canPickLineForSlot(state.p2Id)) {
     const unlocked = progression.getUnlockedIds();
     state.p2Id = unlocked.find((id) => id !== state.p1Id) || unlocked[0] || state.p1Id;
@@ -1742,8 +1762,13 @@ function mateEntry(m) {
 
 function pickMate(lineId) {
   const mate = { lineId, stage: progression.getEvolutionStatus(lineId).activeStage };
-  const { team, index, key } = state.activeMate;
+  const { team, index, key, ffa } = state.activeMate;
   state.activeMate = null;
+  if (ffa !== undefined) {
+    state.ffaPicks[ffa] = mate;
+    refreshSelectionUI();
+    return;
+  }
   if (key) {
     state.onlineMates[key] = mate;
     showScreen('title');
@@ -1759,6 +1784,11 @@ function renderTeamMates() {
   const bar = document.getElementById('teamMates');
   const size = localTeamSize();
   const online = Boolean(state.activeMate?.key);
+  if (state.mode === 'ffa' && !roomClient.room && !online) {
+    renderFfaPicks(bar);
+    return;
+  }
+  if (state.activeMate?.ffa !== undefined) state.activeMate = null;
   if (!online && state.activeMate && state.activeMate.index >= size - 1) state.activeMate = null;
   bar.classList.toggle('hidden', size < 2);
   if (state.activeMate) {
@@ -1788,11 +1818,36 @@ function renderTeamMates() {
     .join('');
 }
 
+function renderFfaPicks(bar) {
+  const extra = ffaCount() - 2;
+  if (state.activeMate && !(state.activeMate.ffa < extra)) state.activeMate = null;
+  bar.classList.toggle('hidden', extra < 1);
+  const who = (i) => (i + 2 < ffaHumans() ? `J${i + 3}` : `CPU ${i + 3}`);
+  if (state.activeMate) document.getElementById('pickingLabel').innerHTML = `Elige: <strong>${who(state.activeMate.ffa)}</strong>`;
+  bar.innerHTML = Array.from({ length: Math.max(0, extra) }, (_, i) => {
+    const m = state.ffaPicks[i];
+    return `<div class="mate t${i + 2} ${state.activeMate?.ffa === i ? 'active' : ''}">
+      <button type="button" class="mate-pick" data-ffa="${i}">
+        <small>${who(i)}</small>
+        ${m ? `<img src="${getGbaPortraitUrl(mateForm(m).id)}" alt="" />${mateForm(m).name}` : '🎲 Azar'}
+      </button>
+      ${m ? `<button type="button" class="mate-clear" data-ffa="${i}" title="Volver a azar">✕</button>` : ''}
+    </div>`;
+  }).join('');
+}
+
 function initTeamMates() {
   const bar = document.getElementById('teamMates');
   bar.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
     if (!btn) return;
+    if (btn.dataset.ffa !== undefined) {
+      const i = Number(btn.dataset.ffa);
+      if (btn.classList.contains('mate-clear')) state.ffaPicks[i] = null;
+      state.activeMate = btn.classList.contains('mate-clear') || state.activeMate?.ffa === i ? null : { ffa: i };
+      refreshSelectionUI();
+      return;
+    }
     const team = Number(btn.dataset.team);
     const index = Number(btn.dataset.index);
     if (btn.classList.contains('mate-clear')) {
@@ -1809,7 +1864,7 @@ function initTeamMates() {
     state.mates[team][index].stage = Number(e.target.value);
     refreshSelectionUI();
   });
-  document.getElementById('selTeamSize').addEventListener('change', () => refreshSelectionUI());
+  for (const id of ['selTeamSize', 'selFfaCount', 'selFfaHumans']) document.getElementById(id).addEventListener('change', () => refreshSelectionUI());
   // Elegir otra cosa cancela el hueco que se estaba llenando
   for (const id of ['btnPickForP1', 'btnPickForP2', 'btnBackToTitle']) {
     document.getElementById(id).addEventListener('click', () => {
@@ -1852,6 +1907,7 @@ function refreshSelectionUI() {
     online: '🌐 SALA ONLINE',
     cup: '🏆 MODO CUP',
     training: '🥊 ENTRENAMIENTO',
+    ffa: '💥 TODOS CONTRA TODOS',
   };
   const watchNames = { arcade: '🍿 MIRAR ARCADE', run: '🍿 MIRAR RUN', cup: '🍿 MIRAR CUP' };
 
@@ -1861,7 +1917,7 @@ function refreshSelectionUI() {
   const isRunWatch = watched === 'run';
   const isArcade = state.mode === 'arcade' || watched === 'arcade';
   const isRaidLocal = state.mode === 'raid_local';
-  const isPvp = state.mode === 'pvp' || isRaidLocal;
+  const isPvp = humanP2();
   const isOnlinePick = Boolean(roomClient.room);
 
   document.getElementById('slotLabelP2').textContent = isRaidLocal
@@ -1882,7 +1938,17 @@ function refreshSelectionUI() {
   pickP2Btn.classList.toggle('hidden', isOnlinePick);
   pickP2Btn.textContent = isRaidLocal ? 'J2 Aliado' : isPvp ? 'J2' : isSpectate ? 'CPU 2' : 'Rival CPU';
 
-  document.getElementById('optTeamSizeWrap').classList.toggle('hidden', isArcade || isRaidLocal || isRunWatch || isCup || isOnlinePick);
+  document.getElementById('optTeamSizeWrap').classList.toggle('hidden', isArcade || isRaidLocal || isRunWatch || isCup || isOnlinePick || state.mode === 'ffa');
+  const isFfa = state.mode === 'ffa' && !isOnlinePick;
+  document.getElementById('optFfaCountWrap').classList.toggle('hidden', !isFfa);
+  document.getElementById('optFfaHumansWrap').classList.toggle('hidden', !isFfa);
+  if (isFfa) {
+    // Los jugadores posibles dependen de cuántos pelean y de los mandos conectados
+    const selHumans = document.getElementById('selFfaHumans');
+    const max = Math.min(ffaCount(), game.input.getConnectedGamepads().length + 2);
+    for (const option of selHumans.options) option.disabled = Number(option.value) > max;
+    if (Number(selHumans.value) > max) selHumans.value = String(max);
+  }
   const isTraining = state.mode === 'training' && !isOnlinePick;
   document.getElementById('optDiffWrap').classList.toggle('hidden', isPvp || isArcade || isRunWatch || isOnlinePick || isTraining);
   document.getElementById('optTrainWrap').classList.toggle('hidden', !isTraining);
@@ -1920,9 +1986,14 @@ function refreshSelectionUI() {
   const p1HasShiny = progression.hasShinyUnlocked(state.p1Id);
   const p2HasShiny = isPvp ? progression.hasShinyUnlocked(state.p2Id) : false;
   state.p1Shiny = p1HasShiny ? Boolean(progression.ensureBuildEntry(state.p1Id).useShiny) : false;
-  state.p2Shiny = p2HasShiny ? Boolean(progression.ensureBuildEntry(state.p2Id).useShiny) : false;
-  // Con la misma línea evolutiva, la vista previa del rival ya muestra una skin distinta
-  if (getLineById(state.p1Id).lineId === getLineById(state.p2FormOverride?.id || state.p2Id).lineId) state.p2Shiny = !state.p1Shiny;
+  state.p2Shiny = p2HasShiny ? Boolean(progression.ensureBuildEntry(state.p2Id, 2).useShiny) : false;
+  // Misma línea y mismo aspecto: la vista previa del rival ya muestra otro (si eligieron distinto, se respeta)
+  const lookOf = (id, side, shiny) => {
+    const eq = progression.ensureBuildEntry(id, side);
+    return [shiny, eq.altSkin, Boolean(eq.useDelta)].join('|');
+  };
+  const sameLine = getLineById(state.p1Id).lineId === getLineById(state.p2FormOverride?.id || state.p2Id).lineId;
+  if (sameLine && lookOf(state.p1Id, 1, state.p1Shiny) === lookOf(state.p2Id, isPvp || isSpectate ? 2 : 1, state.p2Shiny)) state.p2Shiny = !state.p1Shiny;
 
   const remFree = progression.getRemainingFree();
   document.querySelectorAll('.poke-card').forEach((card) => {
@@ -1934,9 +2005,10 @@ function refreshSelectionUI() {
     const isP2 = !isOnlinePick && lineId === state.p2Id;
     // Con cientos de tarjetas, solo se rehace la que cambió
     const eq = progression.buildsData.equipped[lineId];
+    const eq2 = progression.buildsData.equipped[`${lineId}#2`];
     const stamp = [
       form.id, unlocked, canPickHere, isP1, isP2, isP1 && state.p1Shiny, isP2 && state.p2Shiny, isPvp, isSpectate, remFree > 0,
-      progression.hasShinyUnlocked(lineId), progression.getDeltaType(lineId), eq?.altSkin, eq?.useDelta, eq?.useAltUlt,
+      progression.hasShinyUnlocked(lineId), progression.getDeltaType(lineId), eq?.altSkin, eq?.useDelta, eq?.useAltUlt, eq2?.altSkin, eq2?.useDelta,
     ].join('|');
     if (card.dataset.stamp === stamp) return;
     card.dataset.stamp = stamp;
@@ -1950,7 +2022,7 @@ function refreshSelectionUI() {
       const cardFilter = isP1
         ? getBuildVisualFilterForLine(form.id, !isSpectate)
         : isP2
-          ? getBuildVisualFilterForLine(form.id, isPvp)
+          ? getBuildVisualFilterForLine(form.id, isPvp, 2)
           : getBuildVisualFilterForLine(form.id, unlocked);
       bindAnimatedSpriteCanvas(thumbEl, form.id, isP1 ? state.p1Shiny : isP2 ? state.p2Shiny : false, {
         action: canPickHere && (isP1 || isP2) ? 'walk' : 'idle',
@@ -1996,13 +2068,13 @@ function refreshSelectionUI() {
       ? state.p1ExactFormOverride
       : progression.getCurrentForm(state.p1Id);
   let p2Form = isPvp
-    ? progression.getCurrentForm(state.p2Id)
+    ? humanP2Form()
     : state.p2FormOverride && getLineById(state.p2FormOverride.id).lineId === state.p2Id
       ? state.p2FormOverride
       : getFormForTier(state.p2Id, p1Form.tier);
 
   const p1Eq = progression.ensureBuildEntry(state.p1Id);
-  const p2Eq = isPvp ? progression.ensureBuildEntry(state.p2Id) : null;
+  const p2Eq = isPvp ? progression.ensureBuildEntry(state.p2Id, 2) : null;
   const p1AltMeta = p1Eq?.altSkin ? getAltSkinMeta(p1Eq.altSkin) : null;
   const p2AltMeta = p2Eq?.altSkin ? getAltSkinMeta(p2Eq.altSkin) : null;
 
@@ -2012,7 +2084,7 @@ function refreshSelectionUI() {
       : p1AltMeta?.auraColor || p1Form.color;
 
   const p1PreviewCssFilter = getBuildVisualFilterForLine(p1Form.id, !isSpectate || equipsInSpectate(p1Form.id));
-  const p2PreviewCssFilter = getBuildVisualFilterForLine(p2Form.id, isPvp || equipsInSpectate(p2Form.id));
+  const p2PreviewCssFilter = getBuildVisualFilterForLine(p2Form.id, isPvp || equipsInSpectate(p2Form.id), 2);
 
   bindAnimatedSpriteCanvas(document.getElementById('previewSpriteP1'), p1Form.id, state.p1Shiny, {
     action: 'idle',
@@ -2155,6 +2227,7 @@ function renderOnlineLobby(room) {
   document.getElementById('lblRoomCode').textContent = room.code;
 
   const isRaid = room.roomMode === 'raid';
+  const isFfaRoom = room.roomMode === 'ffa';
   const isHost = roomClient.isHost();
   const teamSizeSel = document.getElementById('selLobbyTeamSize');
   const bossSel = document.getElementById('selLobbyBoss');
@@ -2163,9 +2236,18 @@ function renderOnlineLobby(room) {
 
   document.getElementById('lobbyTeamSizeWrap').classList.toggle('hidden', isRaid);
   document.getElementById('lobbyBossWrap').classList.toggle('hidden', !isRaid);
-  document.getElementById('btnJoinBlue').classList.toggle('hidden', isRaid);
-  document.getElementById('btnJoinRed').classList.toggle('hidden', isRaid);
+  document.getElementById('btnJoinBlue').classList.toggle('hidden', isRaid || isFfaRoom);
+  document.getElementById('btnJoinRed').classList.toggle('hidden', isRaid || isFfaRoom);
 
+  // La misma casilla sirve para el formato por equipos o para la cantidad de luchadores
+  const sizes = isFfaRoom ? [[2, '2'], [3, '3'], [4, '4']] : [[1, '1 vs 1'], [2, '2 vs 2'], [3, '3 vs 3']];
+  if (teamSizeSel.dataset.ffa !== String(isFfaRoom)) {
+    teamSizeSel.dataset.ffa = String(isFfaRoom);
+    teamSizeSel.innerHTML = sizes.map(([v, label]) => `<option value="${v}">${label}</option>`).join('');
+  }
+  document.querySelector('#lobbyTeamSizeWrap span').textContent = isFfaRoom ? 'Luchadores:' : 'Equipos:';
+  document.querySelector('.lobby-teams-grid').classList.toggle('single', isFfaRoom);
+  document.querySelector('.lobby-team-col.blue h4').textContent = isFfaRoom ? '💥 TODOS CONTRA TODOS' : '🔵 EQUIPO AZUL';
   teamSizeSel.value = String(room.teamSize);
   if (bossSel) bossSel.value = room.bossId || 'rayquaza';
   stageSel.value = room.stageId;
@@ -2192,7 +2274,7 @@ function renderOnlineLobby(room) {
     startBtn.disabled = false;
     startBtn.textContent = '⚡ ¡INICIAR COMBATE ONLINE!';
     document.getElementById('lobbyHintMsg').textContent =
-      'Los espacios vacíos en 2v2 o 3v3 se completan automáticamente con CPU.';
+      isFfaRoom ? 'Cada uno pelea por su cuenta. Los lugares libres se completan con CPU.' : 'Los espacios vacíos en 2v2 o 3v3 se completan automáticamente con CPU.';
   }
 
   const myForm = progression.getCurrentForm(state.p1Id);
@@ -2241,9 +2323,9 @@ function renderOnlineLobby(room) {
 
   const renderTeamList = (teamIdx, containerId) => {
     const el = document.getElementById(containerId);
-    const members = room.members.filter((m) => m.team === teamIdx);
+    const members = isFfaRoom ? room.members : room.members.filter((m) => m.team === teamIdx);
     const items = [];
-    for (let i = 0; i < room.teamSize; i++) {
+    for (let i = 0; i < Math.max(room.teamSize, isFfaRoom ? members.length : 0); i++) {
       const m = members[i];
       if (m) {
         const pf = getPokemonById(m.pokeId);
@@ -2256,7 +2338,7 @@ function renderOnlineLobby(room) {
           </div>
         `);
       } else {
-        const key = `${teamIdx}:${i}`;
+        const key = isFfaRoom ? `f:${i}` : `${teamIdx}:${i}`;
         const m2 = state.onlineMates[key];
         const host = roomClient.isHost();
         items.push(`
@@ -2273,7 +2355,8 @@ function renderOnlineLobby(room) {
   };
 
   renderTeamList(0, 'lobbyTeamBlue');
-  renderTeamList(1, 'lobbyTeamRed');
+  if (isFfaRoom) document.getElementById('lobbyTeamRed').innerHTML = '';
+  else renderTeamList(1, 'lobbyTeamRed');
 }
 
 function resolveRaidBossForm(bossIdChoice) {
@@ -2326,6 +2409,29 @@ function buildOnlineLineup(room) {
     return form.id;
   };
 
+  if (room.roomMode === 'ffa') {
+    return Array.from({ length: Math.max(room.teamSize, room.members.length) }, (_, i) => {
+      const m2 = room.members[i];
+      if (m2) {
+        return {
+          team: i, pokeId: m2.pokeId, isShiny: m2.isShiny, altSkin: m2.altSkin || null, buildConfig: memberBuild(m2),
+          label: m2.name, clientId: m2.clientId, control: m2.clientId === room.hostId ? 'local0' : 'remote',
+        };
+      }
+      const chosen = state.onlineMates[`f:${i}`];
+      const loadout = chosen && progression.getLoadoutIds(chosen.lineId);
+      const skin = chosen && progression.ensureBuildEntry(chosen.lineId).altSkin;
+      return {
+        team: i,
+        pokeId: chosen ? mateForm(chosen).id : nextBot(),
+        isShiny: Math.random() < 0.08,
+        ...(chosen ? { buildConfig: memberBuild(loadout), altSkin: skin !== 'none' ? skin : null } : {}),
+        label: `CPU ${i + 1}`,
+        control: 'cpu',
+      };
+    });
+  }
+
   const lineup = [];
   [0, 1].forEach((teamIdx) => {
     const teamMembers = room.members.filter((m) => m.team === teamIdx);
@@ -2377,7 +2483,8 @@ function startOnlineMatchFromRoom(room, rawLineup, settings) {
     mode: isRaid ? 'raid' : 'online',
     netRole: roomClient.isSim() ? 'host' : 'guest',
     localClientId: roomClient.clientId,
-    teamSize: isRaid ? Math.max(2, room.members.length) : room.teamSize,
+    ffa: room.roomMode === 'ffa',
+    teamSize: isRaid ? Math.max(2, room.members.length) : room.roomMode === 'ffa' ? 1 : room.teamSize,
     stageId: room.stageId,
     difficulty: isRaid ? 'hard' : 'normal',
     roundsToWin: isRaid ? 1 : room.roundsToWin || 2,
@@ -2463,8 +2570,8 @@ function launchBattle() {
       ? state.p1ExactFormOverride
       : progression.getCurrentForm(state.p1Id);
   let p2Form;
-  if (state.mode === 'pvp' || state.mode === 'raid_local') {
-    p2Form = progression.getCurrentForm(state.p2Id);
+  if (humanP2()) {
+    p2Form = humanP2Form();
   } else if (state.p2FormOverride && getLineById(state.p2FormOverride.id).lineId === state.p2Id) {
     p2Form = state.p2FormOverride;
   } else {
@@ -2474,8 +2581,45 @@ function launchBattle() {
   const combatSettings = progression.getCombatSettings();
   const p1Build = progression.getFighterBuildConfig(state.p1Id, { forCpu: state.mode === 'spectate' && !equipsInSpectate(state.p1Id) });
   const p2Build = progression.getFighterBuildConfig(p2Form.id, {
-    forCpu: state.mode !== 'pvp' && state.mode !== 'raid_local' && !equipsInSpectate(p2Form.id),
+    forCpu: !humanP2() && !equipsInSpectate(p2Form.id),
+    side: 2,
   });
+
+  if (state.mode === 'ffa') {
+    const total = ffaCount();
+    const humans = ffaHumans();
+    const used = [p1Form.lineId, p2Form.lineId, ...state.ffaPicks.filter(Boolean).map((p) => p.lineId)];
+    const entries = [
+      { pokeId: p1Form.id, isShiny: p1Build.isShiny, buildConfig: p1Build },
+      { pokeId: p2Form.id, isShiny: p2Build.isShiny, buildConfig: p2Build },
+      ...[0, 1].map((i) => {
+        const chosen = mateEntry(state.ffaPicks[i]);
+        if (chosen) return chosen;
+        const form = pickRivalForm(p1Form.tier - 1 + Math.floor(Math.random() * 3), used);
+        used.push(form.lineId);
+        return { pokeId: form.id, isShiny: Math.random() < 0.08 };
+      }),
+    ].slice(0, total);
+    game.startMatch({
+      mode: 'ffa',
+      ffa: true,
+      teamSize: 1,
+      combatSettings,
+      stageId: state.stageId,
+      difficulty: document.getElementById('selDifficulty').value,
+      roundsToWin: Number(document.getElementById('selRounds').value),
+      itemsEnabled: document.getElementById('selItems').value === 'true',
+      timeLimit: Number(document.getElementById('selTime').value),
+      lineup: entries.map((entry, i) => ({
+        ...entry,
+        team: i,
+        label: i < humans ? `J${i + 1}` : `CPU ${i + 1}`,
+        control: i < humans ? `local${i}` : 'cpu',
+        isLocalPlayer: i === 0,
+      })),
+    });
+    return;
+  }
 
   if (state.mode === 'spectate' && state.spectateKind === 'run') {
     // Run para mirar: cuatro CPU contra el jefe; las dos que faltan salen al azar
@@ -2742,6 +2886,8 @@ let lastPortraitKeyP2 = '';
 
 function updateBattleHud(snap) {
   if (!snap) return;
+  document.querySelector('.battle-hud').classList.toggle('ffa', Boolean(snap.ffa));
+  if (snap.ffa) renderFfaHud(snap);
 
   document.getElementById('hudTimer').textContent = snap.timeLeft;
   document.getElementById('hudRoundTag').textContent = `RONDA ${snap.roundNumber}`;
@@ -2755,11 +2901,14 @@ function updateBattleHud(snap) {
   const lead0 = snap.team0.find((f) => !f.isFainted) || snap.team0[0];
   const lead1 = snap.team1.find((f) => !f.isFainted) || snap.team1[0];
 
-  updateSingleFighterHud('P1', lead0, snap.wins[0], snap.roundsToWin, ultKeyP1);
-  updateSingleFighterHud('P2', lead1, snap.wins[1], snap.roundsToWin, snap.mode === 'pvp' ? ultKeyP2 : '');
-
-  renderTeamMiniStrip('teamStripP1', snap.team0);
-  renderTeamMiniStrip('teamStripP2', snap.team1);
+  if (snap.ffa) {
+    for (const id of ['comboBadgeP1', 'comboBadgeP2', 'teamStripP1', 'teamStripP2']) document.getElementById(id)?.classList.add('hidden');
+  } else {
+    updateSingleFighterHud('P1', lead0, snap.wins[0], snap.roundsToWin, ultKeyP1);
+    updateSingleFighterHud('P2', lead1, snap.wins[1], snap.roundsToWin, snap.mode === 'pvp' ? ultKeyP2 : '');
+    renderTeamMiniStrip('teamStripP1', snap.team0);
+    renderTeamMiniStrip('teamStripP2', snap.team1);
+  }
 
   const localF = snap.local || lead0;
   // La barra de ataques no cambia de tamaño: los nombres quedan fijos y los segundos van en su propio lugar
@@ -2810,6 +2959,38 @@ function updateBattleHud(snap) {
   ultChip.classList.toggle('ready', localF.ultReady);
   ultChip.classList.toggle('off', !localF.ultReady);
   document.getElementById('lblUlt').textContent = localF.ultReady ? localF.ultName : 'Ultimate';
+}
+
+// Todos contra todos: una tarjeta por luchador, dos a cada lado del reloj
+function renderFfaHud(snap) {
+  for (const [side, list] of [['ffaHudL', snap.all.filter((_, i) => i % 2 === 0)], ['ffaHudR', snap.all.filter((_, i) => i % 2 === 1)]]) {
+    const wrap = document.getElementById(side);
+    const key = list.map((f) => `${f.label}|${f.activeSpriteId}|${f.isShiny}`).join() + snap.roundsToWin;
+    if (wrap.dataset.key !== key) {
+      wrap.dataset.key = key;
+      wrap.innerHTML = list
+        .map((f) => `<div class="ffa-card t${f.team}">
+          <img alt="" />
+          <div class="ffa-info">
+            <div class="ffa-head"><b>${escapeHtml(f.label)}</b><span>${escapeHtml(f.name)}${f.isShiny ? ' ✨' : ''}</span><i>${'<u></u>'.repeat(snap.roundsToWin)}</i></div>
+            <div class="ffa-hp"><div></div></div>
+            <div class="ffa-ult"><div></div></div>
+          </div>
+        </div>`)
+        .join('');
+      [...wrap.querySelectorAll('img')].forEach((img, i) =>
+        setPortrait(img, getGbaPortraitUrl(list[i].activeSpriteId || list[i].id, list[i].isShiny), list[i].visualFilter)
+      );
+    }
+    [...wrap.children].forEach((card, i) => {
+      const f = list[i];
+      card.classList.toggle('out', f.isFainted || f.hp <= 0);
+      card.classList.toggle('ult-ready', f.ultReady);
+      card.querySelector('.ffa-hp div').style.width = `${Math.max(0, (f.hp / f.maxHp) * 100)}%`;
+      card.querySelector('.ffa-ult div').style.width = `${Math.min(100, Math.max(0, f.ultCharge))}%`;
+      card.querySelectorAll('u').forEach((dot, n) => dot.classList.toggle('won', n < snap.wins[f.team]));
+    });
+  }
 }
 
 function renderTeamMiniStrip(elId, teamList) {
@@ -3533,7 +3714,7 @@ function bindEvents() {
       state.mode = m;
       state.spectateKind = spectateKind;
       state.activePickSlot = 1;
-      state.cpuRandomRival = m === 'cpu' || m === 'spectate' || m === 'cup' || m === 'training';
+      state.cpuRandomRival = m === 'cpu' || m === 'spectate' || m === 'cup' || m === 'training' || (m === 'ffa' && ffaHumans() < 2);
       if (state.cpuRandomRival) {
         const randPick = pickRandomCpuRival(state.p1Id, progression.getCurrentForm(state.p1Id).tier);
         state.p2Id = randPick.lineId;
@@ -3670,7 +3851,9 @@ function bindEvents() {
     const myForm = progression.getCurrentForm(state.p1Id);
     roomClient.createRoom({
       name: nick,
-      teamSize: Number(document.getElementById('selOnlineTeamSize').value) || 2,
+      ...(document.getElementById('selOnlineTeamSize').value === 'ffa'
+        ? { roomMode: 'ffa', teamSize: 4 }
+        : { teamSize: Number(document.getElementById('selOnlineTeamSize').value) || 2 }),
       stageId: state.stageId,
       pokeId: myForm.id,
       isShiny: state.p1Shiny,
@@ -3812,11 +3995,11 @@ function bindEvents() {
   });
 
   document.getElementById('btnShinyP2').addEventListener('click', () => {
-    if (state.mode !== 'pvp' || !progression.hasShinyUnlocked(state.p2Id)) {
+    if ((state.mode !== 'pvp' && !(state.mode === 'ffa' && humanP2())) || !progression.hasShinyUnlocked(state.p2Id)) {
       flashRandomShinyInfo();
       return;
     }
-    state.p2Shiny = progression.toggleOwnedShiny(state.p2Id);
+    state.p2Shiny = progression.toggleOwnedShiny(state.p2Id, 2);
     refreshSelectionUI();
   });
 
@@ -3829,7 +4012,7 @@ function bindEvents() {
 
     if (roomClient.room) {
       roomClient.updateFighter({ pokeId: progression.getCurrentForm(r1).id, isShiny: state.p1Shiny });
-    } else if (state.mode === 'pvp') {
+    } else if (humanP2()) {
       const p2Pool = unlockedIds.length > 1 ? unlockedIds.filter((id) => id !== r1) : unlockedIds;
       state.p2Id = p2Pool[Math.floor(Math.random() * p2Pool.length)];
       state.cpuRandomRival = false;
@@ -4286,7 +4469,7 @@ function initGamepadMenuNavigation() {
       return;
     }
 
-    const gp = game.input.resolvePlayerGamepad(0);
+    const gp = game.input.resolvePlayerGamepad(0) || game.input.anyGamepad();
     if (!gp) {
       if (!keyboardNav) clearFocus();
       requestAnimationFrame(step);

@@ -189,6 +189,9 @@ function figureTop({ image, sx, sy, sw, sh }) {
 // Tsunami: una pared de agua con cresta enrollada que avanza apoyada en el piso
 // Bife de costilla: carne, grasa en el borde y el hueso
 // El grito de Genio: la palabra sale volando entre ondas de sonido (nunca espejada)
+// Color de cada bando: azul y rojo por equipos; J1 a J4 en Todos contra todos
+export const TEAM_COLORS = ['#38bdf8', '#fb7185', '#4ade80', '#fde047'];
+
 // Proyectiles del código N3: el dibujo recortado de la hoja de cada uno
 const fxImages = {};
 const fxImage = (name) => (fxImages[name] ||= Object.assign(new Image(), { src: `assets/fx/${name}.png` }));
@@ -1281,7 +1284,7 @@ export class VFXManager {
       if (f.isFainted || !f.onGround) return;
       const at = this.projectToScreen(f.x, f.y, 0, width, height);
       const rx = (f.transformSpec?.bodyScale ? f.data.width : f.width) * 0.72 * (f.visualScaleMult || 1);
-      const team = f.team === 0 ? '#38bdf8' : '#fb7185';
+      const team = TEAM_COLORS[f.team] || TEAM_COLORS[1];
       ctx.save();
       ctx.fillStyle = 'rgba(2, 4, 12, 0.45)';
       ctx.beginPath();
@@ -2763,7 +2766,7 @@ export class VFXManager {
     // 4. Marcadores por Equipo (Azul vs Rojo)
     for (const f of this.hideTags ? [] : fighters) {
       const topPt = this.projectToScreen(f.x, f.y - f.height * 1.95, 0, width, height);
-      const tagCol = f.isLocalPlayer ? '#fde047' : f.team === 0 ? '#38bdf8' : '#fb7185';
+      const tagCol = f.isLocalPlayer && !this.ffa ? '#fde047' : TEAM_COLORS[f.team] || TEAM_COLORS[1];
       const baseLbl = f.tagLabel || (f.isBoss ? 'JEFE' : f.isCpuTag ? 'CPU' : `J${f.slot + 1}`);
       const label = f.isLocalPlayer && fighters.length > 2 ? `★ ${baseLbl}` : baseLbl;
 

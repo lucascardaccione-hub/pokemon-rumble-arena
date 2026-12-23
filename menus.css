@@ -1215,3 +1215,33 @@ h2,
 .stat-radar tspan { fill: #fff; }
 .stat-radar-foot { text-align: center; font-size: 0.72rem; color: #cbd5e1; margin-top: 2px; }
 .stat-radar-foot strong { color: #fff; }
+
+/* Todos contra todos: hasta dos tarjetas por lado, con el color de cada jugador */
+.ffa-hud { display: none; flex-direction: column; gap: 4px; min-width: 0; }
+.battle-hud.ffa .hud-fighter { display: none; }
+.battle-hud.ffa .ffa-hud { display: flex; }
+.battle-hud.ffa #ffaHudL { grid-column: 1; grid-row: 1; }
+.battle-hud.ffa .hud-center { grid-column: 2; grid-row: 1; }
+.battle-hud.ffa #ffaHudR { grid-column: 3; grid-row: 1; }
+.ffa-card { --c: #38bdf8; display: flex; align-items: center; gap: 6px; padding: 3px 8px; background: rgba(8, 13, 28, 0.86); border-left: 5px solid var(--c); border-radius: 4px; }
+.ffa-card.t1 { --c: #fb7185; }
+.ffa-card.t2 { --c: #4ade80; }
+.ffa-card.t3 { --c: #fde047; }
+.ffa-card.out { opacity: 0.4; filter: grayscale(1); }
+.ffa-card img { width: 30px; height: 30px; object-fit: contain; image-rendering: pixelated; }
+.ffa-info { flex: 1; min-width: 0; }
+.ffa-head { display: flex; gap: 6px; align-items: center; font-size: 0.72rem; white-space: nowrap; }
+.ffa-head b { color: var(--c); }
+.ffa-head span { overflow: hidden; text-overflow: ellipsis; }
+.ffa-head i { margin-left: auto; display: flex; gap: 3px; }
+.ffa-head u { width: 7px; height: 7px; border-radius: 50%; background: rgba(148, 163, 184, 0.35); }
+.ffa-head u.won { background: #fde047; }
+.ffa-hp, .ffa-ult { height: 8px; margin-top: 2px; background: rgba(15, 23, 42, 0.9); border-radius: 2px; overflow: hidden; }
+.ffa-ult { height: 3px; }
+.ffa-hp div { height: 100%; background: var(--c); }
+.ffa-ult div { height: 100%; background: #38bdf8; }
+.ffa-card.ult-ready .ffa-ult div { background: #fde047; }
+.mate.t2 { border-left-color: #4ade80; }
+.mate.t3 { border-left-color: #fde047; }
+.lobby-teams-grid.single { grid-template-columns: 1fr; }
+.lobby-teams-grid.single .lobby-team-col.red { display: none; }

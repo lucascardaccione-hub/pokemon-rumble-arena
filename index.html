@@ -83,6 +83,10 @@
               <span class="mode-name">2 jugadores</span>
               <span class="mode-desc">En este dispositivo</span>
             </button>
+            <button class="mode-card " data-mode="ffa" type="button">
+              <span class="mode-name">Todos contra todos</span>
+              <span class="mode-desc">Hasta 4, cada uno por su cuenta</span>
+            </button>
             <button class="mode-card " data-mode="training" type="button">
               <span class="mode-name">Entrenamiento</span>
               <span class="mode-desc">Practica contra la CPU: 8 niveles</span>
@@ -120,6 +124,23 @@
                   <option value="1" selected>1 vs 1</option>
                   <option value="2">2 vs 2</option>
                   <option value="3">3 vs 3</option>
+                </select>
+              </label>
+              <label class="opt-item hidden" id="optFfaCountWrap">
+                <span>Luchadores:</span>
+                <select id="selFfaCount">
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                  <option value="4" selected>4</option>
+                </select>
+              </label>
+              <label class="opt-item hidden" id="optFfaHumansWrap" title="J1: flechas o mando. J2: teclas IJKL o mando. J3 y J4: con mando.">
+                <span>Jugadores:</span>
+                <select id="selFfaHumans">
+                  <option value="1">1</option>
+                  <option value="2" selected>2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
                 </select>
               </label>
               <label class="opt-item" id="optDiffWrap">
@@ -321,6 +342,8 @@
               </div>
             </div>
 
+            <div id="ffaHudL" class="ffa-hud"></div>
+
             <!-- Reloj Central y Ronda -->
             <div class="hud-center">
               <div class="hud-round-tag" id="hudRoundTag">RONDA 1</div>
@@ -363,6 +386,7 @@
                 <img id="hudPortraitImgP2" class="hud-portrait-img" alt="J2" />
               </div>
             </div>
+            <div id="ffaHudR" class="ffa-hud"></div>
           </div>
 
           <!-- Contador de golpes discreto -->
@@ -603,6 +627,7 @@
                     <option value="1">1 vs 1</option>
                     <option value="2" selected>2 vs 2</option>
                     <option value="3">3 vs 3</option>
+                    <option value="ffa">Todos contra todos (hasta 4)</option>
                   </select>
                 </label>
                 <button id="btnCreateRoom" class="primary-btn" type="button">✨ Crear Sala e Invitar</button>

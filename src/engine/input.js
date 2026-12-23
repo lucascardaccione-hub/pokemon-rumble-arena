@@ -187,20 +187,14 @@ export class InputManager {
     this.onPausePressed = null;
     this.gamepadListeners = new Set();
 
-    this.buffers = [
-      { jump: 0, physical: 0, special: 0, signature: 0, grab: 0, transform: 0, ultimate: 0, dashDir: 0, dashBuffer: 0 },
-      { jump: 0, physical: 0, special: 0, signature: 0, grab: 0, transform: 0, ultimate: 0, dashDir: 0, dashBuffer: 0 },
-    ];
-    this.lastTapTime = [
-      { left: -1, right: -1 },
-      { left: -1, right: -1 },
-    ];
-    this.lastGpTapTime = [
-      { left: -1, right: -1 },
-      { left: -1, right: -1 },
-    ];
-    this.prevGpActions = [{}, {}];
-    this.prevGpPause = [false, false];
+    // Hasta cuatro jugadores locales en Todos contra todos (J3 y J4 solo con mando)
+    const four = (make) => Array.from({ length: 4 }, make);
+    this.buffers = four(() => ({ jump: 0, physical: 0, special: 0, signature: 0, grab: 0, transform: 0, ultimate: 0, dashDir: 0, dashBuffer: 0 }));
+    this.padMap = null;
+    this.lastTapTime = four(() => ({ left: -1, right: -1 }));
+    this.lastGpTapTime = four(() => ({ left: -1, right: -1 }));
+    this.prevGpActions = four(() => ({}));
+    this.prevGpPause = [false, false, false, false];
 
     window.addEventListener('keydown', (e) => {
       if (this.isListeningForRemap) return;
@@ -643,9 +637,30 @@ export class InputManager {
     return false;
   }
 
+  // Reparte los mandos entre los jugadores locales. Si no alcanzan, J2 (y luego J1) quedan solo con teclado
+  assignPads(humans) {
+    if (!humans) {
+      this.padMap = null;
+      return;
+    }
+    const pads = this.getConnectedGamepads().map((p) => p.index);
+    const missing = Math.max(0, humans - pads.length);
+    const keyboardOnly = missing >= 2 ? [0, 1] : missing === 1 && humans > 1 ? [1] : [];
+    let next = 0;
+    this.padMap = Array.from({ length: humans }, (_, i) => (keyboardOnly.includes(i) ? null : (pads[next++] ?? null)));
+  }
+
+  anyGamepad() {
+    return [...(navigator.getGamepads?.() || [])].find((p) => p?.connected) || null;
+  }
+
   resolvePlayerGamepad(playerIndex) {
     if (!navigator.getGamepads) return null;
     const pads = navigator.getGamepads() || [];
+    if (this.padMap) {
+      const index = this.padMap[playerIndex];
+      return index != null && pads[index]?.connected ? pads[index] : null;
+    }
     if (pads[playerIndex] && pads[playerIndex].connected) return pads[playerIndex];
     // Si es Jugador 1 y el único mando conectado quedó en otro índice del navegador, usarlo automáticamente
     if (playerIndex === 0) {
@@ -657,8 +672,8 @@ export class InputManager {
   }
 
   getPlayerInput(playerIndex) {
-    const pk = playerIndex === 0 ? 'p1' : 'p2';
-    const cfg = this.controls[pk];
+    const pk = playerIndex === 1 ? 'p2' : 'p1';
+    const cfg = playerIndex < 2 ? this.controls[pk] : {};
     const gpCfg = this.gpControls[pk];
     const buf = this.buffers[playerIndex];
 

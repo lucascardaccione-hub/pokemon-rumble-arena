@@ -198,8 +198,12 @@ function broadcastRoomState(room) {
   }
 }
 
+function clampSize(roomMode, value) {
+  return roomMode === 'ffa' ? Math.min(4, Math.max(2, Number(value) || 4)) : Math.min(3, Math.max(1, Number(value) || 1));
+}
+
 function pickBalancedTeam(room) {
-  if (room.roomMode === 'raid') return 0;
+  if (room.roomMode === 'raid' || room.roomMode === 'ffa') return 0;
   const c0 = room.members.filter((m) => m.team === 0).length;
   const c1 = room.members.filter((m) => m.team === 1).length;
   if (c1 < room.teamSize && c1 <= c0) return 1;
@@ -366,8 +370,9 @@ wss.on('connection', (ws) => {
     if (msg.type === 'create_room') {
       leaveCurrentRoom(ws);
       const code = generateRoomCode();
-      const roomMode = msg.roomMode === 'raid' ? 'raid' : 'versus';
-      const teamSize = roomMode === 'raid' ? 4 : Math.min(3, Math.max(1, Number(msg.teamSize) || 1));
+      const roomMode = ['raid', 'ffa'].includes(msg.roomMode) ? msg.roomMode : 'versus';
+      // En 'ffa' (todos contra todos) teamSize es la cantidad de luchadores
+      const teamSize = roomMode === 'raid' ? 4 : clampSize(roomMode, msg.teamSize);
       const room = {
         code,
         hostId: ws.clientId,
@@ -415,14 +420,16 @@ wss.on('connection', (ws) => {
         sendJson(ws, { type: 'room_error', message: `La sala ${code} ya está en combate.` });
         return;
       }
-      const maxPlayers = room.roomMode === 'raid' ? 4 : room.teamSize * 2;
+      const maxPlayers = room.roomMode === 'raid' || room.roomMode === 'ffa' ? 4 : room.teamSize * 2;
       if (room.members.length >= maxPlayers) {
         sendJson(ws, {
           type: 'room_error',
           message:
             room.roomMode === 'raid'
               ? `La sala Modo Run ${code} está llena (máx. 4 jugadores).`
-              : `La sala ${code} está llena (${room.teamSize}vs${room.teamSize}).`,
+              : room.roomMode === 'ffa'
+                ? `La sala ${code} está llena (máx. 4 jugadores).`
+                : `La sala ${code} está llena (${room.teamSize}vs${room.teamSize}).`,
         });
         return;
       }
@@ -461,7 +468,7 @@ wss.on('connection', (ws) => {
       if (msg.name) member.name = cleanName(msg.name, member.name);
       broadcastRoomState(room);
     } else if (msg.type === 'set_team') {
-      if (room.roomMode === 'raid') return;
+      if (room.roomMode === 'raid' || room.roomMode === 'ffa') return;
       const targetTeam = msg.team === 1 ? 1 : 0;
       const countInTarget = room.members.filter((m) => m.team === targetTeam).length;
       if (countInTarget < room.teamSize) {
@@ -470,7 +477,7 @@ wss.on('connection', (ws) => {
       }
     } else if (msg.type === 'update_room_config' && ws.clientId === room.hostId) {
       if (msg.teamSize && room.roomMode !== 'raid') {
-        room.teamSize = Math.min(3, Math.max(1, Number(msg.teamSize)));
+        room.teamSize = clampSize(room.roomMode, msg.teamSize);
       }
       if (msg.bossId) room.bossId = cleanId(msg.bossId) || room.bossId;
       if (msg.stageId) room.stageId = cleanId(msg.stageId) || room.stageId;

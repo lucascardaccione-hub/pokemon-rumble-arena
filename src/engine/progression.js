@@ -219,8 +219,17 @@ class DailyAndEvolutionProgression {
     }
   }
 
-  ensureBuildEntry(lineOrFormId) {
+  // Cada lado de la pelea (J1 / CPU 1 y J2 / CPU 2) guarda su propio equipamiento, aunque repitan Pokémon
+  ensureBuildEntry(lineOrFormId, side = 1) {
     const lineId = getLineById(lineOrFormId).lineId;
+    if (side === 2) {
+      const key = `${lineId}#2`;
+      if (!this.buildsData.equipped[key]) {
+        // Arranca como copia del lado 1 y desde ahí se edita por separado
+        this.buildsData.equipped[key] = { ...this.ensureBuildEntry(lineId), altUltType: this.buildsData.altUlts[lineId] || null };
+      }
+      return this.buildsData.equipped[key];
+    }
     if (!this.buildsData.equipped[lineId]) {
       this.buildsData.equipped[lineId] = {
         physical: 'default',
@@ -263,13 +272,15 @@ class DailyAndEvolutionProgression {
     return true;
   }
 
-  getAltUltType(lineOrFormId) {
+  getAltUltType(lineOrFormId, side = 1) {
     if (getLineById(lineOrFormId).exclusive) return null;
-    return this.buildsData.altUlts[getLineById(lineOrFormId).lineId] || null;
+    const lineId = getLineById(lineOrFormId).lineId;
+    const own = side === 2 ? this.ensureBuildEntry(lineId, 2).altUltType : null;
+    return own || this.buildsData.altUlts[lineId] || null;
   }
 
   // Solo se puede tener una; con el código FASO se puede cambiar de tipo
-  buyAltUlt(lineOrFormId, type) {
+  buyAltUlt(lineOrFormId, type, side = 1) {
     const line = getLineById(lineOrFormId);
     if (!this.isUnlocked(line.lineId)) return { ok: false, msg: 'Primero debes desbloquear a este Pokémon.' };
     if (!ALT_ULT_NAMES[type] || type === line.basicForm.type) return { ok: false, msg: 'Elige un tipo distinto al suyo.' };
@@ -277,14 +288,17 @@ class DailyAndEvolutionProgression {
       return { ok: false, msg: 'Ya tiene su Ultimate alternativa.' };
     }
     if (!this.spendCoins(ALT_ULT_PRICE)) return { ok: false, msg: `Necesitas ${ALT_ULT_PRICE} 🪙 Monedas Arcade.` };
-    this.buildsData.altUlts[line.lineId] = type;
-    this.ensureBuildEntry(line.lineId).useAltUlt = true;
+    const eq = this.ensureBuildEntry(line.lineId, side);
+    // El lado 2 cambia solo su tipo: no pisa el que usa el lado 1
+    if (side === 2) eq.altUltType = type;
+    if (side === 1 || !this.buildsData.altUlts[line.lineId]) this.buildsData.altUlts[line.lineId] = type;
+    eq.useAltUlt = true;
     this.saveBuildsData();
     return { ok: true, msg: `¡Aprendió ${ALT_ULT_NAMES[type]}!` };
   }
 
-  setUseAltUlt(lineOrFormId, on) {
-    this.ensureBuildEntry(lineOrFormId).useAltUlt = Boolean(on);
+  setUseAltUlt(lineOrFormId, on, side = 1) {
+    this.ensureBuildEntry(lineOrFormId, side).useAltUlt = Boolean(on);
     this.saveBuildsData();
   }
 
@@ -309,9 +323,9 @@ class DailyAndEvolutionProgression {
     return this.getOwnedAltSkins(lineOrFormId).includes(skinId);
   }
 
-  setEquippedAltSkin(lineOrFormId, skinId) {
+  setEquippedAltSkin(lineOrFormId, skinId, side = 1) {
     const lineId = getLineById(lineOrFormId).lineId;
-    const eq = this.ensureBuildEntry(lineId);
+    const eq = this.ensureBuildEntry(lineId, side);
     if (!skinId || skinId === 'none') {
       eq.altSkin = 'none';
     } else if (this.hasAltSkin(lineId, skinId)) {
@@ -608,7 +622,7 @@ class DailyAndEvolutionProgression {
     return { unlockedOptions, lockedLearnset };
   }
 
-  getFighterBuildConfig(lineOrFormId, { forCpu = false } = {}) {
+  getFighterBuildConfig(lineOrFormId, { forCpu = false, side = 1 } = {}) {
     const line = getLineById(lineOrFormId);
     const form = getPokemonByIdSafe(lineOrFormId, line);
 
@@ -624,7 +638,7 @@ class DailyAndEvolutionProgression {
       };
     }
 
-    const eq = this.ensureBuildEntry(line.lineId);
+    const eq = this.ensureBuildEntry(line.lineId, side);
     const physMove = getMoveById(eq.physical);
     const specMove = getMoveById(eq.special);
 
@@ -643,31 +657,31 @@ class DailyAndEvolutionProgression {
       wildShinyProc: !ownedShiny && activeShiny,
       deltaType: activeDelta,
       altSkin: activeAltSkin,
-      altUlt: eq.useAltUlt ? this.getAltUltType(line.lineId) : null,
+      altUlt: eq.useAltUlt ? this.getAltUltType(line.lineId, side) : null,
     };
   }
 
-  setEquippedMove(lineOrFormId, slot, moveId) {
-    const eq = this.ensureBuildEntry(lineOrFormId);
+  setEquippedMove(lineOrFormId, slot, moveId, side = 1) {
+    const eq = this.ensureBuildEntry(lineOrFormId, side);
     if (slot === 'physical' || slot === 'special') {
       eq[slot] = moveId || 'default';
       this.saveBuildsData();
     }
   }
 
-  toggleOwnedShiny(lineOrFormId) {
+  toggleOwnedShiny(lineOrFormId, side = 1) {
     const lineId = getLineById(lineOrFormId).lineId;
     if (!this.hasShinyUnlocked(lineId)) return false;
-    const eq = this.ensureBuildEntry(lineId);
+    const eq = this.ensureBuildEntry(lineId, side);
     eq.useShiny = !eq.useShiny;
     this.saveBuildsData();
     return eq.useShiny;
   }
 
-  toggleOwnedDelta(lineOrFormId) {
+  toggleOwnedDelta(lineOrFormId, side = 1) {
     const lineId = getLineById(lineOrFormId).lineId;
     if (!this.getDeltaType(lineId)) return false;
-    const eq = this.ensureBuildEntry(lineId);
+    const eq = this.ensureBuildEntry(lineId, side);
     eq.useDelta = !eq.useDelta;
     this.saveBuildsData();
     return eq.useDelta;
