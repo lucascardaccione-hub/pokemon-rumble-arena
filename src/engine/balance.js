@@ -16,7 +16,7 @@ export const ULT_THRESHOLD = 0.25;
 export const typeDamage = (mult) => 1 + (mult - 1) * 0.35;
 
 // Duelos que se quieren parejos aunque el resto de los n?meros no lo den (ventaja de `a` sobre `b`)
-export const PAIR = { gotenks: { mewtwo: 1.04 } };
+export const PAIR = { gotenks: { mewtwo: 1.036 }, sasuke: { mewtwo: 1.035, gotenks: 0.99 } };
 
 export const powerOf = (stats) =>
   stats ? stats.hp + stats.atk + stats.def + stats.spa + stats.spd + stats.spe : 500;

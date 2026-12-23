@@ -18,6 +18,94 @@ function hexToRgba(hex, alpha = 1) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+// Llamas negras (Amaterasu) sobre un punto del suelo
+function drawBlackFlames(ctx, x, footY, width, height, t) {
+  ctx.save();
+  for (let i = 0; i < 7; i++) {
+    const fx = x + (i / 6 - 0.5) * width;
+    const h = height * (0.55 + 0.45 * Math.abs(Math.sin(t * 9 + i * 1.7)));
+    const w = width / 7;
+    ctx.fillStyle = 'rgba(9, 9, 11, 0.88)';
+    ctx.strokeStyle = '#6d28d9';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(fx - w, footY);
+    ctx.quadraticCurveTo(fx - w, footY - h * 0.6, fx + Math.sin(t * 12 + i) * w, footY - h);
+    ctx.quadraticCurveTo(fx + w, footY - h * 0.5, fx + w, footY);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Poder máximo: columna de llamas doradas y descargas alrededor del guerrero
+function drawMaxPower(ctx, x, footY, size, t) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const height = size * 1.05;
+  for (const [color, scale] of [['rgba(245, 158, 11, 0.22)', 1], ['rgba(253, 224, 71, 0.2)', 0.72], ['rgba(254, 249, 195, 0.14)', 0.46]]) {
+    const half = size * 0.36 * scale;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x - half, footY);
+    for (let i = 0; i <= 10; i++) {
+      const k = i / 10;
+      const spike = i % 2 ? 0.34 + 0.2 * Math.sin(t * 15 + i) : 0;
+      ctx.lineTo(x - half * (1 - 2 * k), footY - height * scale * (Math.sin(Math.PI * k) * 0.8 + spike * 0.6 + 0.12));
+    }
+    ctx.lineTo(x + half, footY);
+    ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(186, 230, 253, 0.9)';
+  ctx.lineWidth = 1.6;
+  for (let b = 0; b < 3; b++) {
+    const a = Math.floor(t * 11) * 2.1 + b * 2.4;
+    let px = x + Math.cos(a) * size * 0.3;
+    let py = footY - size * (0.25 + 0.2 * b);
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    for (let i = 0; i < 4; i++) {
+      px += Math.sin(a + i * 3) * 9;
+      py -= 9;
+      ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(253, 224, 71, 0.8)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(x, footY, size * (0.36 + 0.04 * Math.sin(t * 8)), size * 0.08, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Guardián de energía violeta (diseño propio) que se alza por detrás al activar el Susanoo
+function drawGuardian(ctx, x, footY, size, t) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const h = size * 1.5;
+  const y = footY + Math.sin(t * 2.4) * 3;
+  const shape = (points) => {
+    ctx.beginPath();
+    points.forEach(([px, py], i) => ctx[i ? 'lineTo' : 'moveTo'](x + px * h, y - py * h));
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  };
+  ctx.fillStyle = 'rgba(109, 40, 217, 0.2)';
+  ctx.strokeStyle = 'rgba(196, 181, 253, 0.7)';
+  ctx.lineWidth = 2;
+  shape([[-0.2, 0], [-0.26, 0.45], [-0.14, 0.68], [0.14, 0.68], [0.26, 0.45], [0.2, 0]]); // torso
+  shape([[-0.09, 0.68], [-0.12, 0.86], [-0.2, 1.02], [-0.05, 0.9], [0.05, 0.9], [0.2, 1.02], [0.12, 0.86], [0.09, 0.68]]); // yelmo
+  for (const s of [-1, 1]) {
+    shape([[s * 0.2, 0.66], [s * 0.42, 0.72], [s * 0.4, 0.56], [s * 0.26, 0.5]]); // hombro
+    shape([[s * 0.36, 0.56], [s * 0.46, 0.3], [s * 0.4, 0.18], [s * 0.32, 0.26], [s * 0.3, 0.5]]); // brazo
+  }
+  ctx.fillStyle = 'rgba(254, 240, 138, 0.95)';
+  for (const s of [-1, 1]) ctx.fillRect(x + s * h * 0.045 - 3, y - h * 0.8, 6, 3);
+  ctx.restore();
+}
+
 export class VFXManager {
   constructor() {
     this.renderer3D = null;
@@ -900,6 +988,10 @@ export class VFXManager {
         ctx.restore();
       }
 
+      if (!f.isFainted && f.transformedMode && f.data.id === 'gotenks') drawMaxPower(ctx, footPt.x, footPt.y + offsetY, dh, nowT);
+      if (!f.isFainted && f.transformedMode && f.data.id === 'sasuke') drawGuardian(ctx, footPt.x, footPt.y + offsetY, dh, nowT);
+      if (!f.isFainted && f.blackFlame && f.burnTimer > 0) drawBlackFlames(ctx, footPt.x, footPt.y + offsetY, dh * 0.34, dh * 0.5, nowT);
+
       // 1b. Pilar y halo de luz brillante cuando el alma vuelve al iniciar el siguiente round
       if (f.reviveGlowTimer > 0) {
         const gRatio = f.reviveGlowTimer / 0.75;
@@ -1475,7 +1567,58 @@ export class VFXManager {
         ctx.restore();
       }
 
-      if (p.kind === 'fist') {
+      if (p.kind === 'superghost') {
+        // Fantasmas de energía: uno grande y dos que lo escoltan
+        for (const [gx, gy, gs] of [[0, 0, 1.25], [-r * 2.1, -r * 1.5, 0.85], [-r * 2.7, r * 1.3, 0.85]]) {
+          const y = gy + Math.sin(nowT * 14 + gx) * 4;
+          const s = r * gs;
+          ctx.fillStyle = 'rgba(255, 251, 235, 0.95)';
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(gx, y - s * 0.15, s * 0.8, Math.PI, 0);
+          ctx.lineTo(gx + s * 0.8, y + s * 0.6);
+          for (let k = 0; k < 4; k++) ctx.quadraticCurveTo(gx + s * (0.6 - k * 0.4), y + s * 1.1, gx + s * (0.4 - k * 0.4), y + s * 0.6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#451a03';
+          ctx.beginPath();
+          ctx.arc(gx - s * 0.28, y - s * 0.2, s * 0.13, 0, Math.PI * 2);
+          ctx.arc(gx + s * 0.28, y - s * 0.2, s * 0.13, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (p.kind === 'kirin') {
+        // Trueno colosal que baja del cielo hasta la descarga
+        ctx.lineCap = 'round';
+        for (const [color, w] of [['rgba(56, 189, 248, 0.55)', 22], ['#bae6fd', 9], ['#ffffff', 3]]) {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = w;
+          ctx.beginPath();
+          ctx.moveTo(-dir * 120, -pt.y - 20);
+          for (let k = 1; k < 9; k++) ctx.lineTo(-dir * 120 * (1 - k / 9) + Math.sin(nowT * 40 + k * 2.3) * 22, (-pt.y - 20) * (1 - k / 9));
+          ctx.lineTo(0, 0);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath();
+        for (let k = 0; k < 16; k++) {
+          const a = (k / 16) * Math.PI * 2 + nowT * 9;
+          const d = k % 2 ? r * 0.8 : r * (1.7 + Math.sin(nowT * 30 + k) * 0.3);
+          ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else if (p.kind === 'amaterasu') {
+        drawBlackFlames(ctx, 0, r * 0.9, r * 2.4, r * 2.6, nowT);
+      } else if (p.kind === 'energy_ray') {
+        for (const [color, h] of [['rgba(250, 204, 21, 0.55)', 1.25], ['#fde047', 0.8], ['#ffffff', 0.38]]) {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.ellipse(-dir * r * 3.2, 0, r * 4.4, r * h * (1 + Math.sin(nowT * 36) * 0.08), 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (p.kind === 'fist') {
         // 👊 PUÑO MARCIAL GRÁFICO: pulgar + 4 nudillos definidos + ondas de impacto sónicas
         ctx.scale(dir, 1);
         for (let m = 0; m < 2; m++) {
@@ -2101,6 +2244,7 @@ export class VFXManager {
       ctx.restore();
 
       const headerLabel =
+        (cs.spec || MEGA_FORMS_BY_ID[f.data.id])?.banner ||
         tKind === 'primal'
           ? '🌋 ¡REGRESIÓN PRIMIGENIA ACTIVADA!'
           : tKind === 'gigamax'

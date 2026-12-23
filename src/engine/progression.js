@@ -6,7 +6,7 @@
 
 import {
   ALL_GAME_LINES,
-  SAIYAN_LINE,
+  EXCLUSIVE_LINES,
   getLineById,
   getPokemonByLineAndStage,
   RARITIES,
@@ -165,6 +165,7 @@ class DailyAndEvolutionProgression {
       gachaPity: 0, // tiradas desde el último legendario
       rotomHackUnlocked: false, // Solo true tras introducir literalmente "FASO" en Rotom
       saiyanUnlocked: false, // Solo con el código "SAIYAN"
+      uchihaUnlocked: false, // Solo con el código "UCHIHA"
       unlockedTms: [], // IDs de TM_CATALOG obtenidos jugando o en tienda
       shinyLines: {}, // { [lineId]: true }
       deltaLines: {}, // { [lineId]: 'electric' | 'fire' | ... }
@@ -182,6 +183,7 @@ class DailyAndEvolutionProgression {
             gachaPity: Math.max(0, Math.floor(Number(parsed.gachaPity) || 0)),
             rotomHackUnlocked: Boolean(parsed.rotomHackUnlocked),
             saiyanUnlocked: Boolean(parsed.saiyanUnlocked),
+            uchihaUnlocked: Boolean(parsed.uchihaUnlocked),
             unlockedTms: parsed.rotomHackUnlocked
               ? TM_CATALOG.map((t) => t.id)
               : Array.isArray(parsed.unlockedTms) ? parsed.unlockedTms : [],
@@ -252,6 +254,7 @@ class DailyAndEvolutionProgression {
   }
 
   getAltUltType(lineOrFormId) {
+    if (getLineById(lineOrFormId).exclusive) return null;
     return this.buildsData.altUlts[getLineById(lineOrFormId).lineId] || null;
   }
 
@@ -286,6 +289,7 @@ class DailyAndEvolutionProgression {
   }
 
   getOwnedAltSkins(lineOrFormId) {
+    if (getLineById(lineOrFormId).exclusive) return [];
     if (this.isRotomHackUnlocked()) return ALT_SKINS_CATALOG.map((s) => s.id);
     const lineId = getLineById(lineOrFormId).lineId;
     return Array.isArray(this.buildsData.altSkins[lineId]) ? this.buildsData.altSkins[lineId] : [];
@@ -504,15 +508,12 @@ class DailyAndEvolutionProgression {
     this.syncWithToday();
   }
 
-  isSaiyanUnlocked() {
-    return Boolean(this.buildsData.saiyanUnlocked);
-  }
-
   submitRotomCode(rawInput) {
-    if (rawInput === 'SAIYAN') {
-      this.buildsData.saiyanUnlocked = true;
+    const secret = EXCLUSIVE_LINES.find((l) => l.code === rawInput);
+    if (secret) {
+      this.buildsData[`${secret.code.toLowerCase()}Unlocked`] = true;
       this.saveBuildsData();
-      return { ok: true, message: '💥 ¡CÓDIGO SAIYAN ACEPTADO! Gotenks Super Saiyan se unió a tu plantel.' };
+      return { ok: true, message: `💥 ¡CÓDIGO ${secret.code} ACEPTADO! ${secret.basicForm.name} se unió a tu plantel.` };
     }
     // Validación 100% literal y case-sensitive: SOLO "FASO" es válido
     if (rawInput !== 'FASO') {
@@ -531,11 +532,13 @@ class DailyAndEvolutionProgression {
   }
 
   hasShinyUnlocked(lineOrFormId) {
+    if (getLineById(lineOrFormId).exclusive) return false;
     const lineId = getLineById(lineOrFormId).lineId;
     return this.isRotomHackUnlocked() || Boolean(this.buildsData.shinyLines[lineId]);
   }
 
   getDeltaType(lineOrFormId) {
+    if (getLineById(lineOrFormId).exclusive) return null;
     const lineId = getLineById(lineOrFormId).lineId;
     return this.buildsData.deltaLines[lineId] || null;
   }
@@ -752,7 +755,7 @@ class DailyAndEvolutionProgression {
   isUnlocked(lineOrFormId) {
     this.syncWithToday();
     const line = getLineById(lineOrFormId);
-    if (line === SAIYAN_LINE) return this.isSaiyanUnlocked();
+    if (line.exclusive) return Boolean(this.buildsData[`${line.code.toLowerCase()}Unlocked`]);
     return this.unlockedSet.has(line.lineId);
   }
 
@@ -963,7 +966,7 @@ class DailyAndEvolutionProgression {
     // 4. Tirada aleatoria de Shiny (al estilo juegos Nintendo: ~10% por combate o si apareció Shiny salvaje)
     let unlockedShinyFor = null;
     const targetForShiny = unlockedNewPokemon ? unlockedNewPokemon.lineId : line.lineId;
-    if (!this.hasShinyUnlocked(targetForShiny) && (wildShinySeen || randomFloat() < 0.1)) {
+    if (!getLineById(targetForShiny).exclusive && !this.hasShinyUnlocked(targetForShiny) && (wildShinySeen || randomFloat() < 0.1)) {
       this.buildsData.shinyLines[targetForShiny] = true;
       const eq = this.ensureBuildEntry(targetForShiny);
       eq.useShiny = true;
@@ -973,7 +976,7 @@ class DailyAndEvolutionProgression {
     // 5. Escasa probabilidad (~8%) de descubrir una Especie Delta (δ) de otro tipo elemental!
     let unlockedDeltaInfo = null;
     const targetForDelta = unlockedNewPokemon ? unlockedNewPokemon.lineId : line.lineId;
-    if (!this.buildsData.deltaLines[targetForDelta] && randomFloat() < 0.085) {
+    if (!getLineById(targetForDelta).exclusive && !this.buildsData.deltaLines[targetForDelta] && randomFloat() < 0.085) {
       const baseForm = getPokemonByLineAndStage(targetForDelta, 0);
       const dType = rollRandomDeltaTypeForPokemon(baseForm);
       this.buildsData.deltaLines[targetForDelta] = dType;

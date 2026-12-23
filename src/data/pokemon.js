@@ -2616,37 +2616,70 @@ function rateLine(line) {
 
 const ALL_LINES = [...RAW_LINES, ...RAW_LEGENDARY_LINES, ...RAW_SECRET_LINES, ...RAW_SPECIES_LINES].map((l) => rateLine(hydrateLine(l)));
 
-// Personaje exclusivo del código SAIYAN. Queda fuera de ALL_GAME_LINES: no sale de rival, en la tienda,
-// en el Gacha ni con FASO; solo lo ve quien escribió el código.
+// Personajes exclusivos de un código. Quedan fuera de ALL_GAME_LINES: no salen de rival ni de jefe, ni están en la
+// tienda, el Gacha o FASO. No tienen tipo (ni ventajas ni debilidades), Shiny ni equipamiento.
 const mewtwo = RAW_LEGENDARY_LINES.find((l) => l.lineId === 'mewtwo').stages[0];
-export const SAIYAN_LINE = rateLine(
-  hydrateLine({
-    lineId: 'gotenks',
+function exclusiveLine({ id, code, dex, name, color, role, passive, moves }) {
+  const line = hydrateLine({
+    lineId: id,
     isSecret: true,
-    color: '#facc15',
+    color,
     xpThresholds: [0],
     stages: [
       {
         ...mewtwo,
-        id: 'gotenks',
-        dex: '#9001',
-        name: 'Gotenks SSJ',
+        id,
+        dex,
+        name,
         isLegendary: false,
         isSecret: true,
+        noType: true,
         type: 'normal',
         secondaryType: null,
-        typeLabel: 'Normal / Super Saiyan',
-        role: 'Secreto SAIYAN • Guerrero de fusión',
-        passive: { kind: 'aura', name: 'Super Saiyan', badge: '💠 SUPER SAIYAN', desc: 'A 50% HP: su poder sube según la vida faltante.' },
+        typeLabel: 'Sin tipo',
+        role,
+        passive: { kind: 'aura', ...passive },
         moves: {
-          physical: { ...mewtwo.moves.physical, name: 'Ráfaga de Puños', desc: 'Golpes veloces de fusión.' },
-          special: { ...mewtwo.moves.special, name: 'Rosquilla Galáctica', desc: 'Anillos de energía dorada.' },
-          ultimate: { ...mewtwo.moves.ultimate, name: 'Fantasma Kamikaze', desc: 'Descarga toda su energía sobre el rival.' },
+          physical: { ...mewtwo.moves.physical, ...moves.physical },
+          special: { ...mewtwo.moves.special, hits: 1, ...moves.special },
+          ultimate: { ...mewtwo.moves.ultimate, style: 'ranged', category: 'special', ...moves.ultimate },
         },
       },
     ],
-  })
-);
+  });
+  return Object.assign(rateLine(line), { exclusive: true, code });
+}
+
+export const EXCLUSIVE_LINES = [
+  exclusiveLine({
+    id: 'gotenks',
+    code: 'SAIYAN',
+    dex: '#9001',
+    name: 'Gotenks SSJ',
+    color: '#facc15',
+    role: 'Secreto SAIYAN • Guerrero de fusión',
+    passive: { name: 'Super Saiyan', badge: '💠 SUPER SAIYAN', desc: 'A 50% HP: su poder sube según la vida faltante.' },
+    moves: {
+      physical: { name: 'Ráfaga de Puños', desc: 'Golpes veloces de fusión.' },
+      special: { name: 'Rosquilla Galáctica', desc: 'Anillos de energía dorada.' },
+      ultimate: { name: 'Super Fantasmas', projKind: 'superghost', desc: 'Lanza fantasmas de energía que persiguen al rival.' },
+    },
+  }),
+  exclusiveLine({
+    id: 'sasuke',
+    code: 'UCHIHA',
+    dex: '#9002',
+    name: 'Sasuke',
+    color: '#8b5cf6',
+    role: 'Secreto UCHIHA • Ninja del rayo y el fuego',
+    passive: { name: 'Sharingan', badge: '👁️ SHARINGAN', desc: 'A 50% HP: su poder sube según la vida faltante.' },
+    moves: {
+      physical: { name: 'Corte Chidori', desc: 'Tajo de espada cargado de rayos.' },
+      special: { name: 'Bola de Fuego', type: 'fire', desc: 'Gran bola de fuego.' },
+      ultimate: { name: 'Kirin', type: 'electric', color: '#7dd3fc', projKind: 'kirin', desc: 'El dios del trueno cae sobre el rival.' },
+    },
+  }),
+];
 
 // Líneas que pueden aparecer como rival al azar (sin legendarios)
 export const POKEMON_LINES = ALL_LINES.filter((l) => !l.isLegendary && !l.isSecret);
@@ -2659,9 +2692,9 @@ export const ALL_GAME_LINES = [...ALL_LINES].sort((a, b) => Number(a.basicForm.d
 export const ALL_POKEMON_FORMS = ALL_GAME_LINES.flatMap((l) => l.stages);
 
 const FORM_BY_ID = new Map(ALL_POKEMON_FORMS.map((f) => [f.id, f]));
-for (const st of SAIYAN_LINE.stages) FORM_BY_ID.set(st.id, st);
+for (const line of EXCLUSIVE_LINES) for (const st of line.stages) FORM_BY_ID.set(st.id, st);
 const LINE_BY_ID = new Map();
-for (const line of [...ALL_GAME_LINES, SAIYAN_LINE]) {
+for (const line of [...ALL_GAME_LINES, ...EXCLUSIVE_LINES]) {
   LINE_BY_ID.set(line.lineId, line);
   for (const st of line.stages) {
     LINE_BY_ID.set(st.id, line);

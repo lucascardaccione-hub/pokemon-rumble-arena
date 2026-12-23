@@ -47,6 +47,8 @@ export const DELTA_CANDIDATE_TYPES = [
 //      Solo 'pikachu' tiene Gigamax ('pichu'/'raichu' solo Dinamax).
 // ============================================================================
 export const MEGA_FORMS_BY_ID = {
+  gotenks: { kind: 'mega', title: 'Gotenks Poder Máximo', badge: '⚡ PODER MÁXIMO', banner: '⚡ ¡PODER MÁXIMO SAIYAN!', spriteId: 'gotenks', scale: 1.14 },
+  sasuke: { kind: 'mega', title: 'Sasuke Susanoo', badge: '🟣 SUSANOO', banner: '🟣 ¡SUSANOO COMPLETO!', spriteId: 'sasuke', scale: 1.14 },
   venusaur: { kind: 'mega', title: 'Mega Venusaur', badge: '🧬 MEGA', spriteId: 'venusaur_mega', pokeApiId: 10033, scale: 1.14 },
   charizard: { kind: 'mega', title: 'Mega Charizard X', badge: '🧬 MEGA', spriteId: 'charizard_mega', pokeApiId: 10034, scale: 1.14 },
   blastoise: { kind: 'mega', title: 'Mega Blastoise', badge: '🧬 MEGA', spriteId: 'blastoise_mega', pokeApiId: 10036, scale: 1.14 },
@@ -177,6 +179,8 @@ export function resolveTransformationForForm(pokeData, combatSettings = {}) {
 export const SIGNATURE_COOLDOWN_SECONDS = 30.0;
 
 export const SIGNATURE_SKILLS_BY_LINE = {
+  gotenks: { name: 'Rayo de Energía', icon: '⚡', type: 'normal', behavior: 'energy_ray', power: 92, desc: 'Un rayo de energía que cruza la arena.' },
+  sasuke: { name: 'Amaterasu', icon: '🖤', type: 'fire', behavior: 'amaterasu', power: 66, desc: 'Llamas negras que siguen quemando al rival durante 10 segundos.' },
   alakazam: {
     name: 'Teletransporte Psíquico',
     icon: '🔮',
@@ -691,6 +695,7 @@ export function assignDistinctSkins(entries) {
   const lookOf = (f) => [Boolean(f.isShiny), f.altSkin || '', f.data.isDelta ? f.data.type : ''].join('|');
   const done = [];
   for (const { fighter } of [...entries].sort((a, b) => Number(a.cpu) - Number(b.cpu))) {
+    if (fighter.data.noType) continue; // los personajes de código no tienen Shiny ni aspectos
     const taken = new Set(done.filter((o) => o.team !== fighter.team && lineOf(o) === lineOf(fighter)).map(lookOf));
     const shiny = Boolean(fighter.isShiny);
     const options = [

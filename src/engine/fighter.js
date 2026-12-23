@@ -39,6 +39,8 @@ export class Fighter {
       clonedData.nextEvoName = next.name;
     }
 
+    if (pokemonData.noType) return clonedData; // sin MT, tipos alternativos ni aspectos
+
     if (build?.deltaType) {
       const dMeta = getElementMeta(build.deltaType);
       clonedData.naturalType = pokemonData.type;
@@ -90,8 +92,8 @@ export class Fighter {
     this.isBoss = isBoss;
     this.bossPowerScale = extra.bossPowerScale || 1.0;
     this.raidPlayers = isBoss ? Math.max(0, Number(extra.raidPlayers) || 0) : 0;
-    this.isShiny = isShiny;
-    this.altSkin = build?.altSkin || extra.altSkin || null;
+    this.isShiny = isShiny && !clonedData.noType;
+    this.altSkin = clonedData.noType ? null : build?.altSkin || extra.altSkin || null;
     this.altSkinMeta = getAltSkinMeta(this.altSkin);
     this.wildShinyProc = Boolean(build?.wildShinyProc);
     this.zMovesEnabled = extra.zMovesEnabled !== false;
@@ -251,6 +253,7 @@ export class Fighter {
 
     this.burnTimer = 0;
     this.burnTick = 0;
+    this.blackFlame = false;
     this.slowTimer = 0;
     this.attackBuffTimer = 0;
     this.regenTick = 0;
@@ -652,9 +655,10 @@ export class Fighter {
       this.burnTick -= dt;
       if (this.burnTick <= 0 && this.hp > 15) {
         this.burnTick = 0.65;
-        this.hp = Math.max(1, this.hp - 10);
-        match.vfx.spawnBurst(this.x, this.centerY, 3, { color: '#f97316', speedMax: 100 });
+        this.hp = Math.max(1, this.hp - (this.blackFlame ? 14 : 10));
+        match.vfx.spawnBurst(this.x, this.centerY, 3, { color: this.blackFlame ? '#3b0764' : '#f97316', speedMax: 100 });
       }
+      if (this.burnTimer <= 0) this.blackFlame = false;
     }
 
     // Si este Pokémon está agarrado por un rival, puede liberarse moviendo Izquierda-Derecha-Izquierda-Derecha (4 alternancias)
@@ -1289,6 +1293,40 @@ export class Fighter {
       Math.max(match.stage.wallLeft + 34, Math.min(match.stage.wallRight - 34, xVal));
 
     const bh = skill.behavior;
+
+    if (bh === 'energy_ray' || bh === 'amaterasu') {
+      const black = bh === 'amaterasu';
+      this.attackAnimTimer = 0.34;
+      this.state = 'shoot';
+      this.actionAnim = '';
+      this.setActionAnim('shoot');
+      const ox = this.x + dir * (this.width * 0.65);
+      const oy = this.centerY - 4;
+      match.vfx.spawnShockwave(ox, oy, 74, black ? '#7c3aed' : '#fde047', 6, 0.26);
+      match.spawnProjectile(this, {
+        kind: bh,
+        elemType,
+        category: 'special',
+        x: ox,
+        y: oy,
+        vx: dir * (black ? 700 : 980),
+        vy: 0,
+        homing: black ? 2.2 : 0.8,
+        radius: black ? 22 : 26,
+        damage: skill.power,
+        color: black ? '#4c1d95' : '#fde047',
+        coreColor: black ? '#09090b' : '#ffffff',
+        knockX: dir * (black ? 120 : 360),
+        knockY: black ? -60 : -150,
+        hitstun: 0.28,
+        poiseDamage: 4,
+        burn: black ? 10 : 0,
+        blackFlame: black,
+        maxDistance: 900,
+        life: 1.7,
+      });
+      return;
+    }
 
     if (bh === 'teleport_strike' || bh === 'ninja_ambush' || bh === 'shadow_sneak' || bh === 'dig_ambush') {
       // Abra/Alakazam (Teletransporte al rival + golpe), Greninja (Sustituto espalda), Gengar (Sombra Vil), Garchomp (Excavar)
@@ -2153,12 +2191,13 @@ export class Fighter {
       });
     } else {
       // Metagross, Lugia, Kyogre, Groudon, Rayquaza, Rotom y cualquier línea adicional
-      const meta = getElementMeta(this.data.type);
+      const elem = move.type || this.data.type;
+      const meta = getElementMeta(elem);
       audio.play(meta.sfx || 'aura');
       match.vfx.spawnBurst(ox, oy, 8, { color: meta.color, speedMax: 165 });
       match.spawnProjectile(this, {
         kind: meta.projKind,
-        elemType: this.data.type,
+        elemType: elem,
         category: cat,
         x: ox,
         y: oy,
@@ -2287,7 +2326,7 @@ export class Fighter {
         metagross: 'steel',
         lucario: 'aura',
       };
-      const ultProjKind = (!move.type && kindByLine[id]) || getElementMeta(ultType).projKind;
+      const ultProjKind = move.projKind || (!move.type && kindByLine[id]) || getElementMeta(ultType).projKind;
 
       const ultPayload = {
         damage: move.power,
@@ -2309,7 +2348,7 @@ export class Fighter {
         y: oy,
         vx: dir * 775,
         vy: 0,
-        homing: 0.5,
+        homing: ultProjKind === 'superghost' ? 2 : 0.5,
         radius: 25,
         damage: move.power,
         color: ultColor,
@@ -2546,7 +2585,9 @@ export class Fighter {
     const statRatio = damageRatio(attacker, this, category);
 
     const atkMult = attacker ? attacker.getDamageMultiplier() : 1;
-    const typeMult = attackInfo.type
+    // Sin tipo: no tienen debilidad ni resistencia, y sus golpes neutros tampoco las aprovechan
+    const neutral = this.data.noType || (attacker?.data?.noType && attackInfo.type === attacker.data.type);
+    const typeMult = attackInfo.type && !neutral
       ? getTypeMultiplier(attackInfo.type, this.data.type, this.data.secondaryType)
       : 1;
     const pKind = this.passiveActive ? this.data.passive?.kind : null;
@@ -2612,6 +2653,7 @@ export class Fighter {
     }
 
     if (attackInfo.burn) this.burnTimer = Math.max(this.burnTimer, attackInfo.burn);
+    if (attackInfo.blackFlame) this.blackFlame = true;
     if (attackInfo.slow) this.slowTimer = Math.max(this.slowTimer, attackInfo.slow);
     if (attackInfo.paralyze && this.hp > 0) {
       this.guarding = false;

@@ -8,7 +8,7 @@ import { getPref, setPref, bindPref } from './engine/userPrefs.js';
 import {
   POKEMON_LINES,
   ALL_GAME_LINES,
-  SAIYAN_LINE,
+  EXCLUSIVE_LINES,
   ALL_POKEMON_FORMS,
   LEGENDARY_BOSSES,
   getPokemonById,
@@ -857,7 +857,7 @@ function canPickLineForSlot(lineId) {
 // Los propios primero; dentro de cada grupo, por número de Pokédex
 function getVisibleRosterLines() {
   const own = (l) => (progression.isUnlocked(l.lineId) ? 0 : 1);
-  const secret = progression.isSaiyanUnlocked() ? [SAIYAN_LINE] : [];
+  const secret = EXCLUSIVE_LINES.filter((l) => progression.isUnlocked(l.lineId));
   return [...secret, ...ALL_GAME_LINES].sort((a, b) => own(a) - own(b));
 }
 
@@ -1373,8 +1373,8 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
     : `${getElementMeta(poke.type).icon} ${poke.typeLabel}`;
 
   const matchups = getTypeMatchupSummary(primaryType, secondaryType);
-  const strongTxt = formatTypeIconsList(matchups.strongAgainst);
-  const weakTxt = formatTypeIconsList(matchups.weakTo);
+  const strongTxt = poke.noType ? '—' : formatTypeIconsList(matchups.strongAgainst);
+  const weakTxt = poke.noType ? '—' : formatTypeIconsList(matchups.weakTo);
 
   const exactTrans = resolveTransformationForForm(poke, cs);
   const sigSkill = getSignatureSkillForPokemon(poke);
@@ -1407,7 +1407,9 @@ function renderFighterInfoPanel(containerId, lineOrFormId, slotRole = 'p1', isSh
   const ult = (altType && altType !== poke.type && getAltUltimate(poke.moves.ultimate, altType)) || poke.moves.ultimate;
 
   let builderHtml = '';
-  if (allowPlayerBuild && !progression.isUnlocked(evoStatus.lineId)) {
+  if (poke.noType) {
+    builderHtml = `<div class="builder-box"><span class="builder-hint">✨ Personaje secreto: sin tipo, Shiny ni equipamiento.</span></div>`;
+  } else if (allowPlayerBuild && !progression.isUnlocked(evoStatus.lineId)) {
     builderHtml = `<div class="builder-box"><span class="builder-hint">🔒 Desbloquea este Pokémon para equiparle MT, Ultimate y skin.</span></div>`;
   } else if (canEquip) {
     const physAvail = progression.getAvailableMovesForSlot(evoStatus.lineId, 'physical');
@@ -3067,8 +3069,8 @@ function submitRotomTerminalCode() {
   const msg = document.getElementById('rotomFeedbackMsg');
   const panel = document.getElementById('rotomHackPanel');
 
-  // Validación literal y exacta: "FASO" o "SAIYAN"
-  if (rawVal === 'SAIYAN') {
+  // Validación literal y exacta: "FASO" o el código de un personaje secreto
+  if (EXCLUSIVE_LINES.some((l) => l.code === rawVal)) {
     msg.classList.add('ok');
     msg.textContent = progression.submitRotomCode(rawVal).message;
     buildRosterGrid();

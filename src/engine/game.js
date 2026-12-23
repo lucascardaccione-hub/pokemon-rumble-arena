@@ -1040,6 +1040,7 @@ export class RumbleGame {
         sc: Math.round((f.signatureCooldown || 0) * 10) / 10,
         tr: f.transformReady ? 1 : 0,
         tm: f.transformedMode || '',
+        bf: f.blackFlame && f.burnTimer > 0 ? 1 : 0,
         as: f.activeSpriteId || f.data.id,
         nx: f.data.nextEvoId || null,
         fid: f.data.id,
@@ -1173,6 +1174,8 @@ export class RumbleGame {
         f.signatureCooldown = sf.sc || 0;
         f.transformReady = Boolean(sf.tr);
         f.transformedMode = sf.tm || null;
+        f.blackFlame = Boolean(sf.bf);
+        f.burnTimer = sf.bf ? 1 : 0;
         if (sf.fid && sf.fid !== f.data.id) {
           const nextBase = getPokemonById(sf.fid);
           if (nextBase) {
@@ -1958,6 +1961,7 @@ export class RumbleGame {
       hitstun: proj.hitstun || 0.2,
       poiseDamage: proj.poiseDamage || 1,
       burn: proj.burn || 0,
+      blackFlame: Boolean(proj.blackFlame),
       slow: proj.slow || 0,
       paralyze: proj.paralyze || 0,
       paralyzeStyle: proj.paralyzeStyle || 'electric',
@@ -2114,6 +2118,7 @@ export class RumbleGame {
             heavy: p.damage >= 80 || (p.poiseDamage || 1) >= 4,
             poiseDamage: p.poiseDamage || 1,
             burn: p.burn,
+            blackFlame: p.blackFlame,
             slow: p.slow,
             paralyze: p.paralyze || 0,
             paralyzeStyle: p.paralyzeStyle || 'electric',

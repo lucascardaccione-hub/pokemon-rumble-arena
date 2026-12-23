@@ -207,7 +207,7 @@ export const TUNING = {
   golduck: 1.07,
   golem: 0.91,
   golisopod: 0.96,
-  gotenks: 1.07,
+  gotenks: 1.12, sasuke: 1.12,
   golurk: 0.89,
   goodra: 1.02,
   gorebyss: 1.07,
