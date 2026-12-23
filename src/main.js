@@ -2060,7 +2060,7 @@ function openOnlineModal(prefillRoomCode = '') {
   modals.online.classList.remove('hidden');
 }
 
-// Quién va a hostear y qué pasa con la IP de cada uno
+// Quién va a hostear y cómo va la conexión (sin hablar de direcciones en pantalla)
 function renderLinkStatus() {
   const { room } = roomClient;
   if (!room) return;
@@ -2071,10 +2071,10 @@ function renderLinkStatus() {
       ? `🏠 El combate va a correr en ${sim.clientId === roomClient.clientId ? 'tu equipo' : `el equipo de ${sim.name}`}, el mejor conectado.`
       : '';
   document.getElementById('lobbyLinkMsg').textContent = roomClient.shareIp
-    ? '⚠️ Tu IP la puede ver solo quien también active esta opción.'
+    ? '⚡ Conexión directa activada: se usa solo con quien también la active.'
     : serverDelayMs > 90
-      ? `🔒 Nadie ve tu IP. Por el servidor tardás ${serverDelayMs} ms: para jugar fluido entre amigos, activen todos la conexión directa.`
-      : '🔒 Nadie de la sala puede ver tu IP.';
+      ? `🔒 Conexión protegida. Por el servidor tardás ${serverDelayMs} ms: para jugar fluido entre amigos, activen todos la conexión directa.`
+      : '🔒 Conexión protegida.';
   if (!serverDelayMs) measureServerDelay();
 }
 
