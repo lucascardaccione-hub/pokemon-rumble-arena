@@ -6,6 +6,7 @@
 
 import {
   ALL_GAME_LINES,
+  SAIYAN_LINE,
   getLineById,
   getPokemonByLineAndStage,
   RARITIES,
@@ -163,6 +164,7 @@ class DailyAndEvolutionProgression {
       coins: 0, // PokéMonedas ganadas en Arcade / Modo Run
       gachaPity: 0, // tiradas desde el último legendario
       rotomHackUnlocked: false, // Solo true tras introducir literalmente "FASO" en Rotom
+      saiyanUnlocked: false, // Solo con el código "SAIYAN"
       unlockedTms: [], // IDs de TM_CATALOG obtenidos jugando o en tienda
       shinyLines: {}, // { [lineId]: true }
       deltaLines: {}, // { [lineId]: 'electric' | 'fire' | ... }
@@ -179,6 +181,7 @@ class DailyAndEvolutionProgression {
             coins: Math.max(0, Math.floor(Number(parsed.coins) || 0)),
             gachaPity: Math.max(0, Math.floor(Number(parsed.gachaPity) || 0)),
             rotomHackUnlocked: Boolean(parsed.rotomHackUnlocked),
+            saiyanUnlocked: Boolean(parsed.saiyanUnlocked),
             unlockedTms: parsed.rotomHackUnlocked
               ? TM_CATALOG.map((t) => t.id)
               : Array.isArray(parsed.unlockedTms) ? parsed.unlockedTms : [],
@@ -501,7 +504,16 @@ class DailyAndEvolutionProgression {
     this.syncWithToday();
   }
 
+  isSaiyanUnlocked() {
+    return Boolean(this.buildsData.saiyanUnlocked);
+  }
+
   submitRotomCode(rawInput) {
+    if (rawInput === 'SAIYAN') {
+      this.buildsData.saiyanUnlocked = true;
+      this.saveBuildsData();
+      return { ok: true, message: '💥 ¡CÓDIGO SAIYAN ACEPTADO! Gotenks Super Saiyan se unió a tu plantel.' };
+    }
     // Validación 100% literal y case-sensitive: SOLO "FASO" es válido
     if (rawInput !== 'FASO') {
       return {
@@ -740,6 +752,7 @@ class DailyAndEvolutionProgression {
   isUnlocked(lineOrFormId) {
     this.syncWithToday();
     const line = getLineById(lineOrFormId);
+    if (line === SAIYAN_LINE) return this.isSaiyanUnlocked();
     return this.unlockedSet.has(line.lineId);
   }
 

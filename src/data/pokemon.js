@@ -2616,6 +2616,38 @@ function rateLine(line) {
 
 const ALL_LINES = [...RAW_LINES, ...RAW_LEGENDARY_LINES, ...RAW_SECRET_LINES, ...RAW_SPECIES_LINES].map((l) => rateLine(hydrateLine(l)));
 
+// Personaje exclusivo del código SAIYAN. Queda fuera de ALL_GAME_LINES: no sale de rival, en la tienda,
+// en el Gacha ni con FASO; solo lo ve quien escribió el código.
+const mewtwo = RAW_LEGENDARY_LINES.find((l) => l.lineId === 'mewtwo').stages[0];
+export const SAIYAN_LINE = rateLine(
+  hydrateLine({
+    lineId: 'gotenks',
+    isSecret: true,
+    color: '#facc15',
+    xpThresholds: [0],
+    stages: [
+      {
+        ...mewtwo,
+        id: 'gotenks',
+        dex: '#9001',
+        name: 'Gotenks SSJ',
+        isLegendary: false,
+        isSecret: true,
+        type: 'normal',
+        secondaryType: null,
+        typeLabel: 'Normal / Super Saiyan',
+        role: 'Secreto SAIYAN • Guerrero de fusión',
+        passive: { kind: 'aura', name: 'Super Saiyan', badge: '💠 SUPER SAIYAN', desc: 'A 50% HP: su poder sube según la vida faltante.' },
+        moves: {
+          physical: { ...mewtwo.moves.physical, name: 'Ráfaga de Puños', desc: 'Golpes veloces de fusión.' },
+          special: { ...mewtwo.moves.special, name: 'Rosquilla Galáctica', desc: 'Anillos de energía dorada.' },
+          ultimate: { ...mewtwo.moves.ultimate, name: 'Fantasma Kamikaze', desc: 'Descarga toda su energía sobre el rival.' },
+        },
+      },
+    ],
+  })
+);
+
 // Líneas que pueden aparecer como rival al azar (sin legendarios)
 export const POKEMON_LINES = ALL_LINES.filter((l) => !l.isLegendary && !l.isSecret);
 export const LEGENDARY_LINES = ALL_LINES.filter((l) => l.isLegendary);
@@ -2627,8 +2659,9 @@ export const ALL_GAME_LINES = [...ALL_LINES].sort((a, b) => Number(a.basicForm.d
 export const ALL_POKEMON_FORMS = ALL_GAME_LINES.flatMap((l) => l.stages);
 
 const FORM_BY_ID = new Map(ALL_POKEMON_FORMS.map((f) => [f.id, f]));
+for (const st of SAIYAN_LINE.stages) FORM_BY_ID.set(st.id, st);
 const LINE_BY_ID = new Map();
-for (const line of ALL_GAME_LINES) {
+for (const line of [...ALL_GAME_LINES, SAIYAN_LINE]) {
   LINE_BY_ID.set(line.lineId, line);
   for (const st of line.stages) {
     LINE_BY_ID.set(st.id, line);

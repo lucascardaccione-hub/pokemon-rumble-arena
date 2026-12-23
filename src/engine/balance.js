@@ -15,6 +15,9 @@ export const ULT_THRESHOLD = 0.25;
 // La ventaja de tipo pesa un 35% de lo que anuncia el cartel
 export const typeDamage = (mult) => 1 + (mult - 1) * 0.35;
 
+// Duelos que se quieren parejos aunque el resto de los n?meros no lo den (ventaja de `a` sobre `b`)
+export const PAIR = { gotenks: { mewtwo: 1.04 } };
+
 export const powerOf = (stats) =>
   stats ? stats.hp + stats.atk + stats.def + stats.spa + stats.spd + stats.spe : 500;
 
@@ -39,6 +42,7 @@ export function damageRatio(attacker, defender, category) {
     // Ajuste propio de cada personaje (calibrado con combates simulados)
     ratio *= (TUNING[attacker.data.id] || 1) / (TUNING[defender.data.id] || 1);
   }
+  ratio *= (PAIR[attacker.data.id]?.[defender.data.id] || 1) / (PAIR[defender.data.id]?.[attacker.data.id] || 1);
   return ratio;
 }
 

@@ -8,6 +8,7 @@ import { getPref, setPref, bindPref } from './engine/userPrefs.js';
 import {
   POKEMON_LINES,
   ALL_GAME_LINES,
+  SAIYAN_LINE,
   ALL_POKEMON_FORMS,
   LEGENDARY_BOSSES,
   getPokemonById,
@@ -856,7 +857,8 @@ function canPickLineForSlot(lineId) {
 // Los propios primero; dentro de cada grupo, por número de Pokédex
 function getVisibleRosterLines() {
   const own = (l) => (progression.isUnlocked(l.lineId) ? 0 : 1);
-  return [...ALL_GAME_LINES].sort((a, b) => own(a) - own(b));
+  const secret = progression.isSaiyanUnlocked() ? [SAIYAN_LINE] : [];
+  return [...secret, ...ALL_GAME_LINES].sort((a, b) => own(a) - own(b));
 }
 
 function buildRosterGrid() {
@@ -3065,7 +3067,14 @@ function submitRotomTerminalCode() {
   const msg = document.getElementById('rotomFeedbackMsg');
   const panel = document.getElementById('rotomHackPanel');
 
-  // Validación 100% literal y exacta: únicamente "FASO"
+  // Validación literal y exacta: "FASO" o "SAIYAN"
+  if (rawVal === 'SAIYAN') {
+    msg.classList.add('ok');
+    msg.textContent = progression.submitRotomCode(rawVal).message;
+    buildRosterGrid();
+    refreshSelectionUI();
+    return;
+  }
   if (rawVal !== 'FASO') {
     msg.classList.remove('ok');
     msg.textContent = '¡Lo siento, mis funciones aun no están disponibles!';
