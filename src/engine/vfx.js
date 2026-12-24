@@ -470,37 +470,125 @@ function drawThunderArms(ctx, x, footY, size, t, dir) {
   ctx.restore();
 }
 
-// El Susanoo completo como aura: translúcido, late despacio y mira hacia donde mira Sasuke (espada hacia adelante)
-function drawGuardian(ctx, x, footY, size, t, dir) {
-  const img = fxImage('susanoo');
-  if (!img.complete || !img.width) return;
-  const h = size * 1.3 * (1 + Math.sin(t * 2.4) * 0.015);
-  const w = (h * img.width) / img.height;
-  ctx.save();
-  ctx.translate(x, footY + size * 0.06);
-  ctx.scale(dir, 1);
-  ctx.imageSmoothingEnabled = true;
-  ctx.shadowColor = '#38bdf8';
-  ctx.shadowBlur = 16 + Math.sin(t * 9) * 5;
-  ctx.globalAlpha = 0.5 + Math.sin(t * 5) * 0.05;
-  ctx.drawImage(img, -w * 0.55, -h, w, h);
-  ctx.restore();
+// ---------- Espíritus gigantes (Susanoo y zorro de nueve colas) ----------
+// De cada dibujo solo se toma la forma: el relleno, los trazos, las llamas y las chispas se arman acá
+const SPIRITS = {
+  susanoo: { dark: [76, 29, 149], light: [216, 180, 254], line: [243, 232, 255], flame: '#7c3aed', spark: '#e9d5ff', size: 1.3, anchor: 0.55, flip: 1, blade: true },
+  kyubi: { dark: [185, 28, 28], light: [253, 186, 36], line: [255, 243, 196], flame: '#ea580c', spark: '#fde68a', size: 1.25, anchor: 0.45, flip: -1, inner: [69, 10, 10], solid: 0.1, range: [105, 100], punch: 0.6, dark: [153, 27, 27], light: [255, 232, 120] },
+};
+const spiritCache = {};
+
+function buildSpirit(name) {
+  if (spiritCache[name]) return spiritCache[name];
+  const img = fxImage(name);
+  if (!img.complete || !img.width) return null;
+  const s = SPIRITS[name];
+  const H = 480;
+  const W = Math.round((img.width * H) / img.height);
+  const canvas = () => Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const source = canvas().getContext('2d', { willReadFrequently: true });
+  source.drawImage(img, 0, 0, W, H);
+  const src = source.getImageData(0, 0, W, H).data;
+  const light = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) light[i] = ((src[i * 4] * 0.3 + src[i * 4 + 1] * 0.59 + src[i * 4 + 2] * 0.11) * src[i * 4 + 3]) / 255;
+
+  const body = canvas();
+  const lines = canvas();
+  const flame = canvas();
+  const bodyData = body.getContext('2d').createImageData(W, H);
+  const lineData = lines.getContext('2d').createImageData(W, H);
+  const points = [];
+  for (let y = 2; y < H - 2; y++) {
+    for (let x = 2; x < W - 2; x++) {
+      const i = y * W + x;
+      const alpha = src[i * 4 + 3];
+      if (alpha < 40) continue;
+      // La espada del Susanoo es de energía celeste, no violeta
+      const cyan = s.blade && src[i * 4 + 2] > 190 && src[i * 4] < 140;
+      const [low, span] = s.range || [60, 170];
+      const k = Math.min(1, Math.max(0, (light[i] - low) / span));
+      const rim = src[(i - 2) * 4 + 3] < 40 || src[(i + 2) * 4 + 3] < 40 || src[(i - 2 * W) * 4 + 3] < 40 || src[(i + 2 * W) * 4 + 3] < 40;
+      // Más transparente en el centro y en los pies: se lee como energía y no como una figura pegada
+      const feet = Math.min(1, (H - y) / (H * 0.22));
+      const color = cyan ? [56, 189, 248] : s.dark.map((v, c) => v + (s.light[c] - v) * k);
+      bodyData.data.set([color[0], color[1], color[2], alpha * (cyan ? 0.95 : 0.3 + (s.solid || 0) + (s.punch || 0.35) * k) * feet], i * 4);
+      // Trazos: el contorno y los bordes internos de la forma
+      const edge = Math.abs(light[i + 2] - light[i - 2]) + Math.abs(light[i + 2 * W] - light[i - 2 * W]);
+      const ink = rim ? 1 : Math.min(1, Math.max(0, (edge - 45) / 90));
+      if (ink > 0) lineData.data.set([...(cyan ? [224, 242, 254] : (!rim && s.inner) || s.line), 255 * ink * feet], i * 4);
+      if (rim && (x + y * 7) % 11 === 0) points.push([x, y]);
+    }
+  }
+  body.getContext('2d').putImageData(bodyData, 0, 0);
+  lines.getContext('2d').putImageData(lineData, 0, 0);
+  const f = flame.getContext('2d');
+  f.filter = 'blur(7px)';
+  f.drawImage(img, 0, 0, W, H);
+  f.filter = 'none';
+  f.globalCompositeOperation = 'source-in';
+  f.fillStyle = s.flame;
+  f.fillRect(0, 0, W, H);
+  return (spiritCache[name] = { body, lines, flame, points, W, H });
 }
 
-// El zorro de nueve colas como aura de Naruto en Modo Barion (el dibujo mira a la izquierda)
-function drawNineTails(ctx, x, footY, size, t, dir) {
-  const img = fxImage('kyubi');
-  if (!img.complete || !img.width) return;
-  const h = size * 1.25 * (1 + Math.sin(t * 2.4) * 0.015);
-  const w = (h * img.width) / img.height;
+// Dibuja una capa ondeando: las tiras se arman enteras (sin solaparse) en un lienzo aparte y se pegan de una vez,
+// así no quedan rayas. Arriba se mueven más, como fuego
+const WAVE_PAD = 24;
+let waveLayer;
+function drawWavy(ctx, layer, left, top, w, h, t, amp) {
+  waveLayer ||= document.createElement('canvas');
+  if (waveLayer.width !== layer.width + WAVE_PAD * 2 || waveLayer.height !== layer.height) {
+    waveLayer.width = layer.width + WAVE_PAD * 2;
+    waveLayer.height = layer.height;
+  }
+  const c = waveLayer.getContext('2d');
+  c.clearRect(0, 0, waveLayer.width, waveLayer.height);
+  for (let y = 0; y < layer.height; y += 4) {
+    const k = y / layer.height;
+    const dx = Math.sin(t * 6 + k * 17) * amp * (1 - k * 0.85);
+    const sh = Math.min(4, layer.height - y);
+    c.drawImage(layer, 0, y, layer.width, sh, WAVE_PAD + dx, y, layer.width, sh);
+  }
+  const pad = (WAVE_PAD * w) / layer.width;
+  ctx.drawImage(waveLayer, left - pad, top, w + pad * 2, h);
+}
+
+function drawSpirit(ctx, name, x, footY, size, t, dir) {
+  const sp = buildSpirit(name);
+  if (!sp) return;
+  const s = SPIRITS[name];
+  const h = size * s.size * (1 + Math.sin(t * 2.4) * 0.02);
+  const w = (h * sp.W) / sp.H;
+  const left = -w * s.anchor;
   ctx.save();
   ctx.translate(x, footY + size * 0.06);
-  ctx.scale(-dir, 1);
+  ctx.scale(dir * s.flip, 1);
   ctx.imageSmoothingEnabled = true;
-  ctx.shadowColor = '#fb923c';
-  ctx.shadowBlur = 18 + Math.sin(t * 9) * 6;
-  ctx.globalAlpha = 0.55 + Math.sin(t * 5) * 0.05;
-  ctx.drawImage(img, -w * 0.45, -h, w, h);
+
+  // Llamaradas: copias difusas de la forma que suben, crecen y se apagan
+  ctx.globalCompositeOperation = 'lighter';
+  for (let j = 0; j < 3; j++) {
+    const rise = (t * 0.8 + j / 3) % 1;
+    ctx.globalAlpha = 0.2 * Math.sin(Math.PI * rise);
+    const grow = 1 + rise * 0.14;
+    drawWavy(ctx, sp.flame, left * grow, -h * grow - rise * size * 0.18, w * grow, h * grow, t + j * 2, 6 + rise * 16);
+  }
+  // Cuerpo de energía y trazos que laten
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 0.92;
+  drawWavy(ctx, sp.body, left, -h, w, h, t, 2.5);
+  ctx.globalAlpha = 0.75 + Math.sin(t * 7) * 0.15;
+  drawWavy(ctx, sp.lines, left, -h, w, h, t, 2.5);
+  ctx.globalCompositeOperation = 'lighter';
+  // Chispas que se desprenden del contorno
+  ctx.fillStyle = s.spark;
+  for (let i = 0; i < 26 && sp.points.length; i++) {
+    const [px, py] = sp.points[(i * 7919) % sp.points.length];
+    const phase = (t * 0.7 + i * 0.137) % 1;
+    const r = 2.6 * (1 - phase);
+    ctx.globalAlpha = 1 - phase;
+    ctx.fillRect(left + (px * w) / sp.W + Math.sin(phase * 9 + i) * 5 - r / 2, -h + (py * h) / sp.H - phase * size * 0.4, r, r * 2.2);
+  }
   ctx.restore();
 }
 
@@ -1468,8 +1556,8 @@ export class VFXManager {
 
       if (!f.isFainted && f.isMimic) drawMimicGlow(ctx, footPt.x, footPt.y + offsetY, dh, nowT);
       if (!f.isFainted && f.transformedMode && f.data.id === 'gotenks') drawMaxPower(ctx, footPt.x, footPt.y + offsetY, dh, nowT);
-      if (!f.isFainted && f.transformedMode && f.data.id === 'sasuke') drawGuardian(ctx, footPt.x, footPt.y + offsetY, dh, nowT, f.facing || 1);
-      if (!f.isFainted && f.transformedMode && f.data.id === 'naruto') drawNineTails(ctx, footPt.x, footPt.y + offsetY, dh, nowT, f.facing || 1);
+      if (!f.isFainted && f.transformedMode && f.data.id === 'sasuke') drawSpirit(ctx, 'susanoo', footPt.x, footPt.y + offsetY, dh, nowT, f.facing || 1);
+      if (!f.isFainted && f.transformedMode && f.data.id === 'naruto') drawSpirit(ctx, 'kyubi', footPt.x, footPt.y + offsetY, dh, nowT, f.facing || 1);
       if (!f.isFainted && f.transformedMode && f.data.id === 'spiderman') {
         ctx.save();
         const halo = ctx.createRadialGradient(footPt.x, footPt.y + offsetY - dh * 0.4, 3, footPt.x, footPt.y + offsetY - dh * 0.4, dh * 0.6);
