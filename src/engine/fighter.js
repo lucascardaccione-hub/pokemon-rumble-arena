@@ -1395,6 +1395,7 @@ export class Fighter {
       genio_volley: { kind: 'genio_shout', color: '#facc15', vx: 800, homing: 0.9, radius: 24, sfx: 'energyRay', fan: [-170, 0, 120], knockX: 180, knockY: -110 },
       gustavo_volley: { kind: 'fx:gustavo', color: '#fb923c', vx: 920, homing: 1.3, radius: 26, sfx: 'blackFlame', fan: [-170, 0, 120], knockX: 220, knockY: -130 },
       sakura_volley: { kind: 'fx:sakura', color: '#38bdf8', vx: 960, homing: 1.3, radius: 26, sfx: 'energyRay', fan: [-170, 0, 120], knockX: 220, knockY: -130 },
+      naruto_volley: { kind: this.transformedMode ? 'fx:naruto_mega' : 'fx:naruto', color: this.transformedMode ? '#f97316' : '#38bdf8', vx: 900, homing: 0.9, radius: 22, sfx: 'energyRay', fan: [-170, 0, 120], knockX: 180, knockY: -110 },
       meat_volley: { kind: 'steak', color: '#ef4444', vx: 780, homing: 0.9, radius: 24, sfx: 'energyRay', fan: [-170, 0, 120], knockX: 180, knockY: -110 },
       lucho_volley: { kind: 'energy_ray', color: this.transformedMode ? '#38bdf8' : '#facc15', vx: 940, homing: 0.8, radius: 20, sfx: 'energyRay', fan: [-170, 0, 120], knockX: 180, knockY: -100 },
     };
@@ -2316,7 +2317,7 @@ export class Fighter {
       // Los personajes secretos disparan lo suyo (telaraña, magia o rayo) en vez del proyectil del tipo
       const own = this.data.exclusive && move.projKind;
       const altFx = this.transformedMode && N3_CHARACTERS.find((c) => c.id === this.data.id)?.special_t;
-      const meta = own ? { color: (this.transformedMode && move.formColor) || move.color, core: '#ffffff', projKind: altFx ? `fx:${altFx}` : move.projKind, sfx: move.projKind === 'doom_bolt' ? 'blackFlame' : 'energyRay' } : getElementMeta(elem);
+      const meta = own ? { color: (this.transformedMode && move.formColor) || move.color, core: '#ffffff', projKind: (this.transformedMode && move.formProj) || (altFx ? `fx:${altFx}` : move.projKind), sfx: move.projKind === 'doom_bolt' ? 'blackFlame' : 'energyRay' } : getElementMeta(elem);
       audio.play(meta.sfx || 'aura');
       match.vfx.spawnBurst(ox, oy, 8, { color: meta.color, speedMax: 165 });
       match.spawnProjectile(this, {
@@ -2453,7 +2454,7 @@ export class Fighter {
         metagross: 'steel',
         lucario: 'aura',
       };
-      const ultProjKind = move.projKind || (!move.type && kindByLine[id]) || getElementMeta(ultType).projKind;
+      const ultProjKind = (this.transformedMode && move.formProj) || move.projKind || (!move.type && kindByLine[id]) || getElementMeta(ultType).projKind;
 
       const ultPayload = {
         damage: move.power,

@@ -2699,6 +2699,20 @@ export const EXCLUSIVE_LINES = [
     },
   }),
   exclusiveLine({
+    id: 'naruto',
+    code: 'UZUMAKI',
+    dex: '#9032',
+    name: 'Naruto',
+    color: '#fb923c',
+    role: 'Secreto • Ninja del Rasengan',
+    passive: { name: 'Voluntad de Fuego', badge: '🍥 VOLUNTAD', desc: 'A 50% HP: su poder sube según la vida faltante.' },
+    moves: {
+      physical: { name: 'Combo Uzumaki', color: '#fb923c', desc: 'Puñetazo ninja.' },
+      special: { name: 'Rasengan', color: '#38bdf8', formColor: '#f97316', projKind: 'fx:naruto', formProj: 'fx:naruto_mega', desc: 'Esfera giratoria de chakra; de fuego en Modo Barion.' },
+      ultimate: { name: 'Rasengan Gigante', color: '#38bdf8', formColor: '#f97316', projKind: 'fx:naruto', formProj: 'fx:naruto_mega', radius: 52, desc: 'Un Rasengan enorme.' },
+    },
+  }),
+  exclusiveLine({
     id: 'spiderman',
     code: 'DOOM',
     dex: '#9003',

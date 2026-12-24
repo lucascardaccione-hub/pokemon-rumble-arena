@@ -200,6 +200,7 @@ const fxImage = (name) => (fxImages[name] ||= Object.assign(new Image(), { src: 
 function preloadFx(fighters) {
   for (const f of fighters) {
     if (f.data.id === 'gustavo' || f.data.id === 'sakura') fxImage(f.data.id);
+    if (f.data.id === 'naruto') ['naruto', 'naruto_mega'].forEach(fxImage);
     const c = !f.fxLoaded && N3_CHARACTERS.find((x) => x.id === f.data.id);
     if (!c) continue;
     f.fxLoaded = true;

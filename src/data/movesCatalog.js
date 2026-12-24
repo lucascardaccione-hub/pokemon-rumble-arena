@@ -66,6 +66,7 @@ export const MEGA_FORMS_BY_ID = {
   spiderman: { kind: 'mega', title: 'Spiderman Simbionte', badge: '🕷️ SIMBIONTE', banner: '🕷️ ¡EL SIMBIONTE!', spriteId: 'spiderman_mega', scale: 1.14 },
   ironman: { kind: 'mega', title: 'Iron Man del Trueno', badge: '⚡ ARMADURA DEL TRUENO', banner: '⚡ ¡ARMADURA DEL TRUENO!', spriteId: 'ironman_mega', scale: 1.14 },
   doom: { kind: 'mega', title: 'Doom Supremo', badge: '🟢 PODER SUPREMO', banner: '🟢 ¡PODER SUPREMO DE DOOM!', spriteId: 'doom', scale: 1.14 },
+  naruto: { kind: 'mega', title: 'Naruto Modo Barion', badge: '🔥 BARION', banner: '🔥 ¡MODO BARION!', spriteId: 'naruto_mega', scale: 1.18 },
   sasuke: { kind: 'mega', title: 'Sasuke Susanoo', badge: '🟣 SUSANOO', banner: '🟣 ¡SUSANOO COMPLETO!', spriteId: 'sasuke', scale: 1.14 },
   venusaur: { kind: 'mega', title: 'Mega Venusaur', badge: '🧬 MEGA', spriteId: 'venusaur_mega', pokeApiId: 10033, scale: 1.14 },
   charizard: { kind: 'mega', title: 'Mega Charizard X', badge: '🧬 MEGA', spriteId: 'charizard_mega', pokeApiId: 10034, scale: 1.14 },
@@ -209,6 +210,7 @@ export const SIGNATURE_SKILLS_BY_LINE = {
   samid: { name: 'Lluvia de Bifes', icon: '🥩', type: 'normal', behavior: 'meat_volley', power: 44, desc: 'Tres cortes de carne en abanico.' },
   tralalero: { name: 'Triple Cañonazo', icon: '💦', type: 'water', behavior: 'water_volley', power: 44, desc: 'Tres cañonazos de agua en abanico.' },
   gotenks: { name: 'Rayo de Energía', icon: '⚡', type: 'normal', behavior: 'energy_ray', power: 92, desc: 'Un rayo de energía que cruza la arena.' },
+  naruto: { name: 'Clones de Sombra', icon: '🍥', type: 'normal', behavior: 'naruto_volley', power: 44, desc: 'Tres Rasengan en abanico.' },
   sasuke: { name: 'Amaterasu', icon: '🖤', type: 'fire', behavior: 'amaterasu', power: 66, desc: 'Llamas negras que siguen quemando al rival durante 10 segundos.' },
   alakazam: {
     name: 'Teletransporte Psíquico',
