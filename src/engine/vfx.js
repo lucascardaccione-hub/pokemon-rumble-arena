@@ -200,7 +200,7 @@ const fxImage = (name) => (fxImages[name] ||= Object.assign(new Image(), { src: 
 function preloadFx(fighters) {
   for (const f of fighters) {
     if (f.data.id === 'gustavo' || f.data.id === 'sakura') fxImage(f.data.id);
-    if (f.data.id === 'naruto') ['naruto', 'naruto_mega'].forEach(fxImage);
+    if (f.data.id === 'naruto') ['naruto', 'naruto_mega', 'kyubi'].forEach(fxImage);
     if (f.data.id === 'sasuke') fxImage('susanoo');
     const c = !f.fxLoaded && N3_CHARACTERS.find((x) => x.id === f.data.id);
     if (!c) continue;
@@ -484,6 +484,23 @@ function drawGuardian(ctx, x, footY, size, t, dir) {
   ctx.shadowBlur = 16 + Math.sin(t * 9) * 5;
   ctx.globalAlpha = 0.5 + Math.sin(t * 5) * 0.05;
   ctx.drawImage(img, -w * 0.55, -h, w, h);
+  ctx.restore();
+}
+
+// El zorro de nueve colas como aura de Naruto en Modo Barion (el dibujo mira a la izquierda)
+function drawNineTails(ctx, x, footY, size, t, dir) {
+  const img = fxImage('kyubi');
+  if (!img.complete || !img.width) return;
+  const h = size * 1.7 * (1 + Math.sin(t * 2.4) * 0.015);
+  const w = (h * img.width) / img.height;
+  ctx.save();
+  ctx.translate(x, footY + size * 0.06);
+  ctx.scale(-dir, 1);
+  ctx.imageSmoothingEnabled = true;
+  ctx.shadowColor = '#fb923c';
+  ctx.shadowBlur = 18 + Math.sin(t * 9) * 6;
+  ctx.globalAlpha = 0.55 + Math.sin(t * 5) * 0.05;
+  ctx.drawImage(img, -w * 0.45, -h, w, h);
   ctx.restore();
 }
 
@@ -1452,6 +1469,7 @@ export class VFXManager {
       if (!f.isFainted && f.isMimic) drawMimicGlow(ctx, footPt.x, footPt.y + offsetY, dh, nowT);
       if (!f.isFainted && f.transformedMode && f.data.id === 'gotenks') drawMaxPower(ctx, footPt.x, footPt.y + offsetY, dh, nowT);
       if (!f.isFainted && f.transformedMode && f.data.id === 'sasuke') drawGuardian(ctx, footPt.x, footPt.y + offsetY, dh, nowT, f.facing || 1);
+      if (!f.isFainted && f.transformedMode && f.data.id === 'naruto') drawNineTails(ctx, footPt.x, footPt.y + offsetY, dh, nowT, f.facing || 1);
       if (!f.isFainted && f.transformedMode && f.data.id === 'spiderman') {
         ctx.save();
         const halo = ctx.createRadialGradient(footPt.x, footPt.y + offsetY - dh * 0.4, 3, footPt.x, footPt.y + offsetY - dh * 0.4, dh * 0.6);
