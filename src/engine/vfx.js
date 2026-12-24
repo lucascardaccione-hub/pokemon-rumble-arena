@@ -474,7 +474,7 @@ function drawThunderArms(ctx, x, footY, size, t, dir) {
 function drawGuardian(ctx, x, footY, size, t, dir) {
   const img = fxImage('susanoo');
   if (!img.complete || !img.width) return;
-  const h = size * 1.75 * (1 + Math.sin(t * 2.4) * 0.015);
+  const h = size * 1.3 * (1 + Math.sin(t * 2.4) * 0.015);
   const w = (h * img.width) / img.height;
   ctx.save();
   ctx.translate(x, footY + size * 0.06);
@@ -491,7 +491,7 @@ function drawGuardian(ctx, x, footY, size, t, dir) {
 function drawNineTails(ctx, x, footY, size, t, dir) {
   const img = fxImage('kyubi');
   if (!img.complete || !img.width) return;
-  const h = size * 1.7 * (1 + Math.sin(t * 2.4) * 0.015);
+  const h = size * 1.25 * (1 + Math.sin(t * 2.4) * 0.015);
   const w = (h * img.width) / img.height;
   ctx.save();
   ctx.translate(x, footY + size * 0.06);
