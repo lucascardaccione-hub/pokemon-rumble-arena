@@ -67,7 +67,7 @@ export const MEGA_FORMS_BY_ID = {
   ironman: { kind: 'mega', title: 'Iron Man del Trueno', badge: '⚡ ARMADURA DEL TRUENO', banner: '⚡ ¡ARMADURA DEL TRUENO!', spriteId: 'ironman_mega', scale: 1.14 },
   doom: { kind: 'mega', title: 'Doom Supremo', badge: '🟢 PODER SUPREMO', banner: '🟢 ¡PODER SUPREMO DE DOOM!', spriteId: 'doom', scale: 1.14 },
   naruto: { kind: 'mega', title: 'Naruto Modo Barion', badge: '🔥 BARION', banner: '🔥 ¡MODO BARION!', spriteId: 'naruto_mega', scale: 1.18 },
-  sasuke: { kind: 'mega', title: 'Sasuke Susanoo', badge: '🟣 SUSANOO', banner: '🟣 ¡SUSANOO COMPLETO!', spriteId: 'sasuke', scale: 1.14 },
+  sasuke: { kind: 'mega', title: 'Sasuke Susanoo', badge: '🟣 SUSANOO', banner: '🟣 ¡SUSANOO COMPLETO!', spriteId: 'sasuke_mega', scale: 1.2 },
   venusaur: { kind: 'mega', title: 'Mega Venusaur', badge: '🧬 MEGA', spriteId: 'venusaur_mega', pokeApiId: 10033, scale: 1.14 },
   charizard: { kind: 'mega', title: 'Mega Charizard X', badge: '🧬 MEGA', spriteId: 'charizard_mega', pokeApiId: 10034, scale: 1.14 },
   blastoise: { kind: 'mega', title: 'Mega Blastoise', badge: '🧬 MEGA', spriteId: 'blastoise_mega', pokeApiId: 10036, scale: 1.14 },
