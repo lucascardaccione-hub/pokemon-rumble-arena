@@ -171,6 +171,7 @@ class DailyAndEvolutionProgression {
       tvargentinaUnlocked: false, // Solo con el código "TVARGENTINA"
       genioUnlocked: false, // Solo con el código "GENIO"
       n3Unlocked: false, // Solo con el código "N3"
+      michiUnlocked: false, // Solo con el código "MICHI"
       unlockedTms: [], // IDs de TM_CATALOG obtenidos jugando o en tienda
       shinyLines: {}, // { [lineId]: true }
       deltaLines: {}, // { [lineId]: 'electric' | 'fire' | ... }
@@ -194,6 +195,7 @@ class DailyAndEvolutionProgression {
             tvargentinaUnlocked: Boolean(parsed.tvargentinaUnlocked),
             genioUnlocked: Boolean(parsed.genioUnlocked),
             n3Unlocked: Boolean(parsed.n3Unlocked),
+            michiUnlocked: Boolean(parsed.michiUnlocked),
             unlockedTms: parsed.rotomHackUnlocked
               ? TM_CATALOG.map((t) => t.id)
               : Array.isArray(parsed.unlockedTms) ? parsed.unlockedTms : [],

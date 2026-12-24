@@ -199,6 +199,7 @@ const fxImage = (name) => (fxImages[name] ||= Object.assign(new Image(), { src: 
 // Los dibujos de cada uno se piden al entrar a la arena, para que estén en el primer disparo
 function preloadFx(fighters) {
   for (const f of fighters) {
+    if (f.data.id === 'gustavo' || f.data.id === 'sakura') fxImage(f.data.id);
     const c = !f.fxLoaded && N3_CHARACTERS.find((x) => x.id === f.data.id);
     if (!c) continue;
     f.fxLoaded = true;

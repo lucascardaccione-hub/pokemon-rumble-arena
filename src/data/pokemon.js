@@ -2620,7 +2620,7 @@ const ALL_LINES = [...RAW_LINES, ...RAW_LEGENDARY_LINES, ...RAW_SECRET_LINES, ..
 // Personajes exclusivos de un código. Quedan fuera de ALL_GAME_LINES: no salen de rival ni de jefe, ni están en la
 // tienda, el Gacha o FASO. No tienen tipo (ni ventajas ni debilidades), Shiny ni equipamiento.
 const mewtwo = RAW_LEGENDARY_LINES.find((l) => l.lineId === 'mewtwo').stages[0];
-function exclusiveLine({ id, code, dex, name, color, role, passive, moves, type, typeLabel }) {
+function exclusiveLine({ id, code, dex, name, color, role, passive, moves, type, typeLabel, stats }) {
   const line = hydrateLine({
     lineId: id,
     isSecret: true,
@@ -2629,6 +2629,7 @@ function exclusiveLine({ id, code, dex, name, color, role, passive, moves, type,
     stages: [
       {
         ...mewtwo,
+        ...(stats ? { baseStats: stats } : {}),
         id,
         dex,
         name,
@@ -2799,6 +2800,36 @@ export const EXCLUSIVE_LINES = [
     },
   }),
   ...n3Lines,
+  exclusiveLine({
+    id: 'gustavo',
+    code: 'MICHI',
+    dex: '#9030',
+    name: 'Gustavo',
+    color: '#fb923c',
+    role: 'Secreto • El michi naranja',
+    stats: { hp: 150, atk: 180, def: 140, spa: 200, spd: 140, spe: 150 },
+    passive: { name: 'Siete Vidas', badge: '🐾 SIETE VIDAS', desc: 'A 50% HP: su poder sube según la vida faltante.' },
+    moves: {
+      physical: { name: 'Zarpazo Triple', color: '#fb923c', power: 62, desc: 'Tres arañazos seguidos.' },
+      special: { name: 'Bola de Fuego Felina', color: '#fb923c', power: 68, projKind: 'fx:gustavo', desc: 'Una bola de fuego desde las patas.' },
+      ultimate: { name: 'Gran Maullido Ígneo', color: '#fb923c', power: 260, radius: 58, projKind: 'fx:gustavo', desc: 'Una bola de fuego gigante.' },
+    },
+  }),
+  exclusiveLine({
+    id: 'sakura',
+    code: 'MICHI',
+    dex: '#9031',
+    name: 'Sakura',
+    color: '#38bdf8',
+    role: 'Secreto • La michi atigrada',
+    stats: { hp: 150, atk: 180, def: 140, spa: 200, spd: 140, spe: 150 },
+    passive: { name: 'Instinto Felino', badge: '🐾 INSTINTO FELINO', desc: 'A 50% HP: su poder sube según la vida faltante.' },
+    moves: {
+      physical: { name: 'Patada Giratoria', color: '#38bdf8', power: 62, desc: 'Patadas en remolino.' },
+      special: { name: 'Esfera Felina', color: '#38bdf8', power: 68, projKind: 'fx:sakura', desc: 'Una esfera de energía celeste.' },
+      ultimate: { name: 'Ciclón Sakura', color: '#38bdf8', power: 260, radius: 58, projKind: 'fx:sakura', desc: 'Una esfera gigante de pura energía.' },
+    },
+  }),
   exclusiveLine({
     id: 'genio',
     code: 'GENIO',
