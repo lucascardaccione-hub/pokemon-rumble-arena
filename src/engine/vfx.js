@@ -201,6 +201,7 @@ function preloadFx(fighters) {
   for (const f of fighters) {
     if (f.data.id === 'gustavo' || f.data.id === 'sakura') fxImage(f.data.id);
     if (f.data.id === 'naruto') ['naruto', 'naruto_mega'].forEach(fxImage);
+    if (f.data.id === 'sasuke') fxImage('susanoo');
     const c = !f.fxLoaded && N3_CHARACTERS.find((x) => x.id === f.data.id);
     if (!c) continue;
     f.fxLoaded = true;
@@ -469,79 +470,20 @@ function drawThunderArms(ctx, x, footY, size, t, dir) {
   ctx.restore();
 }
 
-// Guardián de energía violeta (diseño propio) que se alza por detrás al activar el Susanoo
-function drawGuardian(ctx, x, footY, size, t) {
+// El Susanoo completo como aura: translúcido, late despacio y mira hacia donde mira Sasuke (espada hacia adelante)
+function drawGuardian(ctx, x, footY, size, t, dir) {
+  const img = fxImage('susanoo');
+  if (!img.complete || !img.width) return;
+  const h = size * 1.75 * (1 + Math.sin(t * 2.4) * 0.015);
+  const w = (h * img.width) / img.height;
   ctx.save();
-  const h = size * 1.55;
-  const y = footY + Math.sin(t * 2.4) * 3;
-  const X = (v) => x + v * h;
-  const Y = (v) => y - v * h;
-  ctx.globalCompositeOperation = 'lighter';
-
-  // Aura en llamas que envuelve la figura
-  for (let i = 0; i < 16; i++) {
-    const k = i / 15;
-    const bx = (k - 0.5) * 0.95;
-    const height = 0.55 + 0.45 * Math.sin(Math.PI * k) + 0.12 * Math.sin(t * 7 + i * 1.9);
-    ctx.fillStyle = 'rgba(91, 33, 182, 0.13)';
-    ctx.beginPath();
-    ctx.moveTo(X(bx - 0.07), Y(0));
-    ctx.quadraticCurveTo(X(bx - 0.09), Y(height * 0.6), X(bx + Math.sin(t * 9 + i) * 0.04), Y(height + 0.14));
-    ctx.quadraticCurveTo(X(bx + 0.1), Y(height * 0.55), X(bx + 0.07), Y(0));
-    ctx.fill();
-  }
-
-  ctx.shadowColor = '#8b5cf6';
-  ctx.shadowBlur = 18;
-  ctx.strokeStyle = 'rgba(221, 214, 254, 0.85)';
-  ctx.lineWidth = 2.2;
-  const body = ctx.createLinearGradient(x, Y(1.1), x, y);
-  body.addColorStop(0, 'rgba(167, 139, 250, 0.5)');
-  body.addColorStop(1, 'rgba(76, 29, 149, 0.08)');
-  ctx.fillStyle = body;
-  const shape = (start, curves) => {
-    ctx.beginPath();
-    ctx.moveTo(X(start[0]), Y(start[1]));
-    for (const [cx, cy, px, py] of curves) ctx.quadraticCurveTo(X(cx), Y(cy), X(px), Y(py));
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  };
-
-  // Torso, cabeza con cuernos curvos, hombreras y brazos
-  shape([-0.16, 0.12], [[-0.34, 0.42, -0.24, 0.68], [0, 0.8, 0.24, 0.68], [0.34, 0.42, 0.16, 0.12], [0, 0.2, -0.16, 0.12]]);
-  shape([-0.11, 0.72], [[-0.17, 0.86, -0.09, 0.93], [-0.2, 0.98, -0.21, 1.12], [-0.08, 1.02, -0.04, 0.95], [0, 0.99, 0.04, 0.95], [0.08, 1.02, 0.21, 1.12], [0.2, 0.98, 0.09, 0.93], [0.17, 0.86, 0.11, 0.72], [0, 0.66, -0.11, 0.72]]);
-  for (const s of [-1, 1]) {
-    shape([s * 0.2, 0.68], [[s * 0.36, 0.88, s * 0.48, 0.66], [s * 0.46, 0.55, s * 0.36, 0.54], [s * 0.3, 0.62, s * 0.2, 0.68]]);
-    shape([s * 0.38, 0.56], [[s * 0.55, 0.46, s * 0.47, 0.28], [s * 0.54, 0.16, s * 0.44, 0.1], [s * 0.33, 0.15, s * 0.36, 0.27], [s * 0.4, 0.42, s * 0.28, 0.54]]);
-  }
-
-  // Costillas
-  ctx.shadowBlur = 8;
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 4; i++) {
-    for (const s of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(X(0), Y(0.62 - i * 0.11));
-      ctx.quadraticCurveTo(X(s * 0.24), Y(0.64 - i * 0.11), X(s * (0.19 - i * 0.015)), Y(0.5 - i * 0.11));
-      ctx.stroke();
-    }
-  }
-  ctx.beginPath();
-  ctx.moveTo(X(0), Y(0.68));
-  ctx.lineTo(X(0), Y(0.22));
-  ctx.stroke();
-
-  // Ojos
-  ctx.shadowColor = '#fde047';
-  ctx.fillStyle = '#fef9c3';
-  for (const s of [-1, 1]) {
-    ctx.beginPath();
-    ctx.moveTo(X(s * 0.02), Y(0.825));
-    ctx.lineTo(X(s * 0.085), Y(0.855));
-    ctx.lineTo(X(s * 0.065), Y(0.815));
-    ctx.fill();
-  }
+  ctx.translate(x, footY + size * 0.06);
+  ctx.scale(dir, 1);
+  ctx.imageSmoothingEnabled = true;
+  ctx.shadowColor = '#38bdf8';
+  ctx.shadowBlur = 16 + Math.sin(t * 9) * 5;
+  ctx.globalAlpha = 0.5 + Math.sin(t * 5) * 0.05;
+  ctx.drawImage(img, -w * 0.55, -h, w, h);
   ctx.restore();
 }
 
@@ -1509,7 +1451,7 @@ export class VFXManager {
 
       if (!f.isFainted && f.isMimic) drawMimicGlow(ctx, footPt.x, footPt.y + offsetY, dh, nowT);
       if (!f.isFainted && f.transformedMode && f.data.id === 'gotenks') drawMaxPower(ctx, footPt.x, footPt.y + offsetY, dh, nowT);
-      if (!f.isFainted && f.transformedMode && f.data.id === 'sasuke') drawGuardian(ctx, footPt.x, footPt.y + offsetY, dh, nowT);
+      if (!f.isFainted && f.transformedMode && f.data.id === 'sasuke') drawGuardian(ctx, footPt.x, footPt.y + offsetY, dh, nowT, f.facing || 1);
       if (!f.isFainted && f.transformedMode && f.data.id === 'spiderman') {
         ctx.save();
         const halo = ctx.createRadialGradient(footPt.x, footPt.y + offsetY - dh * 0.4, 3, footPt.x, footPt.y + offsetY - dh * 0.4, dh * 0.6);
