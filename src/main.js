@@ -229,6 +229,13 @@ const isFfaSetup = () => state.mode === 'ffa' || (state.mode === 'spectate' && s
 const ffaHumans = () =>
   state.mode === 'spectate' ? 0 :
   Math.min(Number(document.getElementById('selFfaHumans')?.value) || 1, ffaCount(), game.input.getConnectedGamepads().length + 2);
+// Versus local por equipos: de 2 a 4 personas, alternando azul y rojo (J1 y J3 contra J2 y J4)
+const teamHumans = () =>
+  state.mode !== 'pvp' ? 0 :
+  Math.max(2, Math.min(Number(document.getElementById('selFfaHumans')?.value) || 2, 4, localTeamSize() * 2, game.input.getConnectedGamepads().length + 2));
+// Quién ocupa un hueco de compañero: J3 el segundo azul, J4 el segundo rojo, y el resto la CPU
+const mateName = (team, index) =>
+  index === 0 && teamHumans() >= 3 + team ? `J${3 + team}` : `${team === 0 ? 'Aliado' : 'Rival'} ${index + 2}`;
 function humanP2() {
   return state.mode === 'pvp' || state.mode === 'raid_local' || (state.mode === 'ffa' && ffaHumans() >= 2);
 }
@@ -1818,7 +1825,7 @@ function renderTeamMates() {
   if (!online && state.activeMate && state.activeMate.index >= size - 1) state.activeMate = null;
   bar.classList.toggle('hidden', size < 2);
   if (state.activeMate) {
-    const who = online ? 'CPU de la sala' : `${state.activeMate.team === 0 ? 'Aliado' : 'Rival'} ${state.activeMate.index + 2}`;
+    const who = online ? 'CPU de la sala' : mateName(state.activeMate.team, state.activeMate.index);
     document.getElementById('pickingLabel').innerHTML = `Elige: <strong>${who}</strong>`;
   }
   if (size < 2) return;
@@ -1833,7 +1840,7 @@ function renderTeamMates() {
           : [];
         return `<div class="mate t${team} ${active ? 'active' : ''}">
           <button type="button" class="mate-pick" data-team="${team}" data-index="${index}">
-            <small>${team === 0 ? 'Aliado' : 'Rival'} ${index + 2}</small>
+            <small>${mateName(team, index)}</small>
             ${m ? `<img src="${getGbaPortraitUrl(mateForm(m).id)}" alt="" />${mateForm(m).name}` : '🎲 Azar'}
           </button>
           ${stages.length > 1 ? `<select class="mate-stage" data-team="${team}" data-index="${index}" aria-label="Fase">${stages.map((s, i) => `<option value="${i}" ${i === m.stage ? 'selected' : ''}>${s.name}</option>`).join('')}</select>` : ''}
@@ -1917,6 +1924,17 @@ function initTeamMates() {
   }
 }
 
+// Los jugadores posibles dependen de los lugares que haya y de los mandos conectados (el teclado alcanza para dos)
+function syncHumanOptions() {
+  const selHumans = document.getElementById('selFfaHumans');
+  const min = isFfaSetup() ? 1 : 2;
+  const spots = isFfaSetup() ? ffaCount() : localTeamSize() * 2;
+  const max = Math.min(spots, 4, game.input.getConnectedGamepads().length + 2);
+  for (const option of selHumans.options) option.disabled = Number(option.value) < min || Number(option.value) > max;
+  const value = Math.max(min, Math.min(Number(selHumans.value), max));
+  if (value !== Number(selHumans.value)) selHumans.value = String(value);
+}
+
 function refreshSelectionUI() {
   ensureValidUnlockedSelections();
   syncCoinLabels();
@@ -1928,7 +1946,7 @@ function refreshSelectionUI() {
     arcade: '🏆 MODO ARCADE',
     raid_local: '🐉 MODO RUN DÚO LOCAL',
     cpu: '⚔️ 1J VS CPU',
-    pvp: '🎮 1J VS 2J LOCAL',
+    pvp: '🎮 VERSUS LOCAL',
     spectate: '🍿 CPU VS CPU',
     online: '🌐 SALA ONLINE',
     cup: '🏆 MODO CUP',
@@ -1967,15 +1985,10 @@ function refreshSelectionUI() {
 
   document.getElementById('optTeamSizeWrap').classList.toggle('hidden', isArcade || isRaidLocal || isRunWatch || isCup || isOnlinePick || isFfaSetup());
   const isFfa = isFfaSetup() && !isOnlinePick;
+  const isTeamVersus = state.mode === 'pvp' && !isOnlinePick && localTeamSize() > 1;
   document.getElementById('optFfaCountWrap').classList.toggle('hidden', !isFfa);
-  document.getElementById('optFfaHumansWrap').classList.toggle('hidden', !isFfa || isSpectate);
-  if (isFfa && !isSpectate) {
-    // Los jugadores posibles dependen de cuántos pelean y de los mandos conectados
-    const selHumans = document.getElementById('selFfaHumans');
-    const max = Math.min(ffaCount(), game.input.getConnectedGamepads().length + 2);
-    for (const option of selHumans.options) option.disabled = Number(option.value) > max;
-    if (Number(selHumans.value) > max) selHumans.value = String(max);
-  }
+  document.getElementById('optFfaHumansWrap').classList.toggle('hidden', !(isFfa && !isSpectate) && !isTeamVersus);
+  if ((isFfa && !isSpectate) || isTeamVersus) syncHumanOptions();
   const isTraining = state.mode === 'training' && !isOnlinePick;
   document.getElementById('optDiffWrap').classList.toggle('hidden', isPvp || isArcade || isRunWatch || isOnlinePick || isTraining);
   document.getElementById('optTrainWrap').classList.toggle('hidden', !isTraining);
@@ -2736,6 +2749,7 @@ function launchBattle() {
     spectate: watchArcade,
     teamSize: state.mode === 'arcade' || watchArcade ? 1 : Number(document.getElementById('selTeamSize').value) || 1,
     mates: state.mates.map((team) => team.map(mateEntry)),
+    humans: teamHumans(),
     p1Id: p1Form.id,
     p2Id: p2Form.id,
     p1Shiny: p1Build.isShiny,
@@ -3079,10 +3093,16 @@ function renderTeamMiniStrip(elId, teamList) {
   el.innerHTML = teamList
     .map((f) => {
       const pct = Math.max(0, Math.round((f.hp / f.maxHp) * 100));
+      // Cada persona ve en su ficha cuánto le falta para la ultimate y si ya puede transformarse
+      const human = /^J\d/.test(f.label || '') ? f.label : '';
+      const ult = f.ultUsed ? 0 : Math.min(100, Math.round(f.ultCharge || 0));
       return `
         <div class="team-mini-chip ${f.isFainted ? 'fainted' : ''}">
-          <span>${f.isLocalPlayer ? '★' : ''}${escapeHtml(f.name)}</span>
-          <div class="team-mini-bar"><div style="width:${pct}%"></div></div>
+          <span>${human ? `<b>${human}</b> ` : f.isLocalPlayer ? '★' : ''}${escapeHtml(f.name)}${human && f.transformReady ? ' 🧬' : ''}</span>
+          <div class="team-mini-bars">
+            <div class="team-mini-bar"><div style="width:${pct}%"></div></div>
+            ${human ? `<div class="team-mini-bar ult ${f.ultReady && ult >= 100 ? 'ready' : ''}"><div style="width:${ult}%"></div></div>` : ''}
+          </div>
         </div>
       `;
     })
@@ -3731,7 +3751,11 @@ function openRaidModal() {
 
 function bindEvents() {
   bindTouchControls();
-  game.input.onGamepadChange(() => refreshGamepadBadges());
+  game.input.onGamepadChange(() => {
+    refreshGamepadBadges();
+    // Al enchufar o sacar un mando cambia cuántas personas pueden jugar
+    if (!document.getElementById('optFfaHumansWrap').classList.contains('hidden')) refreshSelectionUI();
+  });
   setInterval(() => refreshGamepadBadges(), 1500);
 
   document.getElementById('btnTouchToggle').addEventListener('click', () => {

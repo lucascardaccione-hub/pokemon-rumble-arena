@@ -160,6 +160,7 @@ export class RumbleGame {
     this.p2Shiny = Boolean(config.p2Shiny);
     this.p2Build = config.p2Build || null;
     this.customP2Picked = Boolean(config.customP2Picked);
+    this.humans = Number(config.humans) || 0; // Versus local por equipos: cuántas personas juegan
     this.mates = config.mates || null; // compañeros elegidos a mano; los huecos salen al azar
     this.spectate = Boolean(config.spectate); // Arcade jugado por la CPU, para mirar
 
@@ -262,6 +263,9 @@ export class RumbleGame {
       return form.id;
     };
 
+    // Las personas se reparten alternando: J1 azul, J2 rojo, J3 azul, J4 rojo
+    const human = (team, i) => this.mode === 'pvp' && 2 * i + team < this.humans;
+
     const lineup = [];
     // Equipo 0 (Azul)
     for (let i = 0; i < this.teamSize; i++) {
@@ -279,8 +283,8 @@ export class RumbleGame {
         lineup.push({
           team: 0,
           ...(picked(0, i) || { pokeId: nextBotPokeId(), isShiny: Math.random() < 0.08 }),
-          label: `ALIADO ${i + 1}`,
-          control: 'cpu',
+          label: human(0, i) ? `J${2 * i + 1}` : `ALIADO ${i + 1}`,
+          control: human(0, i) ? `local${2 * i}` : 'cpu',
           isLocalPlayer: false,
         });
       }
@@ -302,8 +306,8 @@ export class RumbleGame {
         lineup.push({
           team: 1,
           ...(picked(1, i) || { pokeId: nextBotPokeId(), isShiny: Math.random() < 0.08 }),
-          label: `RIVAL ${i + 1}`,
-          control: 'cpu',
+          label: human(1, i) ? `J${2 * i + 2}` : `RIVAL ${i + 1}`,
+          control: human(1, i) ? `local${2 * i + 1}` : 'cpu',
           isLocalPlayer: false,
         });
       }
@@ -348,9 +352,9 @@ export class RumbleGame {
     this.wins = this.ffa ? lineup.map(() => 0) : [0, 0];
     // Estadísticas de toda la partida, por lugar (las rondas reinician a los peleadores, esto no)
     this.stats = lineup.map(() => ({ damage: 0, kos: 0, deaths: 0, lastHitBy: null, down: false }));
-    // Solo en Todos contra todos local se reparten los mandos entre J1..J4
+    // Con J3 o J4 (Todos contra todos o equipos) hay que repartir los mandos entre J1..J4
     const humans = lineup.filter((e) => String(e.control).startsWith('local')).length;
-    this.input.assignPads(this.ffa && this.netRole === 'offline' ? humans : 0);
+    this.input.assignPads(this.netRole === 'offline' && (this.ffa || humans > 2) ? humans : 0);
     this.roundNumber = 1;
     this.faintedLastRoundSlots.clear();
 

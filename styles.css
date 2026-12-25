@@ -1780,6 +1780,25 @@ kbd {
   background: #4ade80;
 }
 
+.team-mini-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.team-mini-bar.ult {
+  height: 3px;
+}
+
+.team-mini-bar.ult > div {
+  background: #38bdf8;
+}
+
+.team-mini-bar.ult.ready > div {
+  background: #fde047;
+  box-shadow: 0 0 6px #fde047;
+}
+
 /* Modal Salas Online */
 .online-modal {
   max-width: 780px;
