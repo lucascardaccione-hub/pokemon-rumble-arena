@@ -261,6 +261,7 @@ function preloadFx(fighters) {
     if (f.data.id === 'naruto') ['naruto', 'naruto_mega', 'kyubi'].forEach(fxImage);
     if (f.data.id === 'sasuke') fxImage('susanoo');
     if (f.data.id === 'blueeyes') ['blueeyes', 'blueeyes_mega'].forEach(fxImage);
+    if (f.data.id === 'toon') ['toon', 'toon_mega'].forEach(fxImage);
     const c = !f.fxLoaded && N3_CHARACTERS.find((x) => x.id === f.data.id);
     if (!c) continue;
     f.fxLoaded = true;
@@ -1617,7 +1618,7 @@ export class VFXManager {
       if (!f.isFainted && f.transformedMode && f.data.id === 'gotenks') drawMaxPower(ctx, footPt.x, footPt.y + offsetY, dh, nowT);
       if (!f.isFainted && f.transformedMode && f.data.id === 'sasuke') drawSpirit(ctx, 'susanoo', footPt.x, footPt.y + offsetY, dh, nowT, f.facing || 1);
       if (!f.isFainted && f.transformedMode && f.data.id === 'naruto') drawSpirit(ctx, 'kyubi', footPt.x, footPt.y + offsetY, dh, nowT, f.facing || 1);
-      if (!f.isFainted && f.transformedMode && f.data.id === 'blueeyes') drawDragonAura(ctx, footPt.x, footPt.y + offsetY, dh * 0.64, nowT);
+      if (!f.isFainted && f.transformedMode && (f.data.id === 'blueeyes' || f.data.id === 'toon')) drawDragonAura(ctx, footPt.x, footPt.y + offsetY, dh * 0.64, nowT);
       if (!f.isFainted && f.transformedMode && f.data.id === 'spiderman') {
         ctx.save();
         const halo = ctx.createRadialGradient(footPt.x, footPt.y + offsetY - dh * 0.4, 3, footPt.x, footPt.y + offsetY - dh * 0.4, dh * 0.6);

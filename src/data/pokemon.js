@@ -2727,6 +2727,20 @@ export const EXCLUSIVE_LINES = [
     },
   }),
   exclusiveLine({
+    id: 'toon',
+    code: 'TOON',
+    dex: '#9034',
+    name: 'Ojos Azules Caricatura',
+    color: '#7dd3fc',
+    role: 'Secreto • Dragón de Dibujitos',
+    passive: { name: 'Orgullo del Dragón', badge: '🐲 TOON', desc: 'A 50% HP: su poder sube según la vida faltante.' },
+    moves: {
+      physical: { name: 'Zarpazo Toon', color: '#7dd3fc', desc: 'Zarpazo a corta distancia.' },
+      special: { name: 'Aliento de Dibujitos', color: '#bae6fd', projKind: 'fx:toon', formProj: 'fx:toon_mega', desc: 'Una descarga en espiral.' },
+      ultimate: { name: 'Ráfaga Caricatura', color: '#bae6fd', projKind: 'fx:toon', formProj: 'fx:toon_mega', radius: 56, desc: 'La espiral a máxima potencia.' },
+    },
+  }),
+  exclusiveLine({
     id: 'spiderman',
     code: 'DOOM',
     dex: '#9003',

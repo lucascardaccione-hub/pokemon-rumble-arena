@@ -69,6 +69,7 @@ export const MEGA_FORMS_BY_ID = {
   naruto: { kind: 'mega', title: 'Naruto Modo Barion', badge: '🔥 BARION', banner: '🔥 ¡MODO BARION!', spriteId: 'naruto_mega', scale: 1.18 },
   sasuke: { kind: 'mega', title: 'Sasuke Susanoo', badge: '🟣 SUSANOO', banner: '🟣 ¡SUSANOO COMPLETO!', spriteId: 'sasuke_mega', scale: 1.2 },
   blueeyes: { kind: 'mega', title: 'Dragón Definitivo', badge: '🐉 DEFINITIVO', banner: '🐉 ¡DRAGÓN DEFINITIVO!', spriteId: 'blueeyes_mega', scale: 1.18 },
+  toon: { kind: 'mega', title: 'Definitivo Caricatura', badge: '🐲 TRES CABEZAS', banner: '🐲 ¡TRES CABEZAS!', spriteId: 'toon_mega', scale: 1.18 },
   venusaur: { kind: 'mega', title: 'Mega Venusaur', badge: '🧬 MEGA', spriteId: 'venusaur_mega', pokeApiId: 10033, scale: 1.14 },
   charizard: { kind: 'mega', title: 'Mega Charizard X', badge: '🧬 MEGA', spriteId: 'charizard_mega', pokeApiId: 10034, scale: 1.14 },
   blastoise: { kind: 'mega', title: 'Mega Blastoise', badge: '🧬 MEGA', spriteId: 'blastoise_mega', pokeApiId: 10036, scale: 1.14 },
@@ -213,6 +214,7 @@ export const SIGNATURE_SKILLS_BY_LINE = {
   gotenks: { name: 'Rayo de Energía', icon: '⚡', type: 'normal', behavior: 'energy_ray', power: 92, desc: 'Un rayo de energía que cruza la arena.' },
   naruto: { name: 'Clones de Sombra', icon: '🍥', type: 'normal', behavior: 'naruto_volley', power: 44, desc: 'Tres Rasengan en abanico.' },
   blueeyes: { name: 'Triple Ráfaga', icon: '🐉', type: 'normal', behavior: 'blueeyes_volley', power: 44, desc: 'Tres descargas blancas en abanico.' },
+  toon: { name: 'Triple Espiral', icon: '🐲', type: 'normal', behavior: 'toon_volley', power: 44, desc: 'Tres espirales en abanico.' },
   sasuke: { name: 'Amaterasu', icon: '🖤', type: 'fire', behavior: 'amaterasu', power: 66, desc: 'Llamas negras que siguen quemando al rival durante 10 segundos.' },
   alakazam: {
     name: 'Teletransporte Psíquico',
