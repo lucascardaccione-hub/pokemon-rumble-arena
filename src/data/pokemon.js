@@ -2722,8 +2722,8 @@ export const EXCLUSIVE_LINES = [
     passive: { name: 'Orgullo del Dragón', badge: '🐉 DRAGÓN', desc: 'A 50% HP: su poder sube según la vida faltante.' },
     moves: {
       physical: { name: 'Garra de Dragón', color: '#93c5fd', desc: 'Zarpazo a corta distancia.' },
-      special: { name: 'Aliento Blanco', color: '#bae6fd', projKind: 'fx:blueeyes', desc: 'Una descarga de luz blanca.' },
-      ultimate: { name: 'Ráfaga Explosiva', color: '#bae6fd', projKind: 'fx:blueeyes', radius: 56, desc: 'La descarga de luz a máxima potencia.' },
+      special: { name: 'Aliento Blanco', color: '#bae6fd', projKind: 'fx:blueeyes', formProj: 'fx:blueeyes_mega', desc: 'Una descarga de luz blanca; triple como Dragón Definitivo.' },
+      ultimate: { name: 'Ráfaga Explosiva', color: '#bae6fd', projKind: 'fx:blueeyes', formProj: 'fx:blueeyes_mega', radius: 56, desc: 'La descarga de luz a máxima potencia.' },
     },
   }),
   exclusiveLine({

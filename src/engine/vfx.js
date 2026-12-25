@@ -82,6 +82,64 @@ function drawMaxPower(ctx, x, footY, size, t) {
   ctx.restore();
 }
 
+// Aura del Dragón Definitivo: halo y llamas celestes que lo envuelven, rayos y destellos que suben
+function drawDragonAura(ctx, x, footY, size, t) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const cy = footY - size * 0.45;
+  const pulse = 1 + Math.sin(t * 5) * 0.05;
+  const halo = ctx.createRadialGradient(x, cy, size * 0.1, x, cy, size * 0.8 * pulse);
+  halo.addColorStop(0, 'rgba(125, 211, 252, 0.26)');
+  halo.addColorStop(0.6, 'rgba(56, 189, 248, 0.16)');
+  halo.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(x, cy, size * 0.8 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+  for (const [color, scale] of [['rgba(14, 165, 233, 0.22)', 1], ['rgba(56, 189, 248, 0.16)', 0.84], ['rgba(186, 230, 253, 0.08)', 0.64]]) {
+    const half = size * 0.62 * scale;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x - half * 0.7, footY);
+    for (let i = 0; i <= 16; i++) {
+      const k = i / 16;
+      const tip = i % 2 ? 0.2 + 0.1 * Math.sin(t * 12 + i * 1.7) : 0;
+      const arc = Math.sin(Math.PI * k);
+      ctx.lineTo(x - half * Math.cos(Math.PI * k) * (1 + tip * 0.8), footY - size * scale * (arc * (0.95 + tip) + 0.05));
+    }
+    ctx.lineTo(x + half * 0.7, footY);
+    ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(224, 242, 254, 0.9)';
+  ctx.lineWidth = 1.8;
+  for (let b = 0; b < 4; b++) {
+    const a = Math.floor(t * 10) * 2.1 + b * 1.7;
+    let px = x + Math.cos(a) * size * 0.55;
+    let py = footY - size * (0.2 + 0.2 * b);
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    for (let i = 0; i < 4; i++) {
+      px += Math.sin(a + i * 3) * 10;
+      py -= 8;
+      ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(125, 211, 252, 0.85)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(x, footY, size * 0.55 * pulse, size * 0.1 * pulse, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#e0f2fe';
+  for (let k = 0; k < 12; k++) {
+    const rise = (t * 0.8 + k / 12) % 1;
+    const s = 3.5 * (1 - rise) + 1;
+    ctx.globalAlpha = 1 - rise;
+    ctx.fillRect(x + Math.sin(k * 2.4 + t * 2) * size * 0.55 - s / 2, footY - rise * size * 1.1, s, s * 2);
+  }
+  ctx.restore();
+}
+
 // Resplandor de Ditto: halo violeta que late, anillo en el piso y destellos que suben
 function drawMimicGlow(ctx, x, footY, size, t) {
   ctx.save();
@@ -202,7 +260,7 @@ function preloadFx(fighters) {
     if (f.data.id === 'gustavo' || f.data.id === 'sakura') fxImage(f.data.id);
     if (f.data.id === 'naruto') ['naruto', 'naruto_mega', 'kyubi'].forEach(fxImage);
     if (f.data.id === 'sasuke') fxImage('susanoo');
-    if (f.data.id === 'blueeyes') fxImage('blueeyes');
+    if (f.data.id === 'blueeyes') ['blueeyes', 'blueeyes_mega'].forEach(fxImage);
     const c = !f.fxLoaded && N3_CHARACTERS.find((x) => x.id === f.data.id);
     if (!c) continue;
     f.fxLoaded = true;
@@ -1559,6 +1617,7 @@ export class VFXManager {
       if (!f.isFainted && f.transformedMode && f.data.id === 'gotenks') drawMaxPower(ctx, footPt.x, footPt.y + offsetY, dh, nowT);
       if (!f.isFainted && f.transformedMode && f.data.id === 'sasuke') drawSpirit(ctx, 'susanoo', footPt.x, footPt.y + offsetY, dh, nowT, f.facing || 1);
       if (!f.isFainted && f.transformedMode && f.data.id === 'naruto') drawSpirit(ctx, 'kyubi', footPt.x, footPt.y + offsetY, dh, nowT, f.facing || 1);
+      if (!f.isFainted && f.transformedMode && f.data.id === 'blueeyes') drawDragonAura(ctx, footPt.x, footPt.y + offsetY, dh * 0.64, nowT);
       if (!f.isFainted && f.transformedMode && f.data.id === 'spiderman') {
         ctx.save();
         const halo = ctx.createRadialGradient(footPt.x, footPt.y + offsetY - dh * 0.4, 3, footPt.x, footPt.y + offsetY - dh * 0.4, dh * 0.6);

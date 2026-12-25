@@ -1396,7 +1396,7 @@ export class Fighter {
       gustavo_volley: { kind: 'fx:gustavo', color: '#fb923c', vx: 920, homing: 1.3, radius: 26, sfx: 'blackFlame', fan: [-170, 0, 120], knockX: 220, knockY: -130 },
       sakura_volley: { kind: 'fx:sakura', color: '#38bdf8', vx: 960, homing: 1.3, radius: 26, sfx: 'energyRay', fan: [-170, 0, 120], knockX: 220, knockY: -130 },
       naruto_volley: { kind: this.transformedMode ? 'fx:naruto_mega' : 'fx:naruto', color: this.transformedMode ? '#f97316' : '#38bdf8', vx: 900, homing: 0.9, radius: 22, sfx: 'energyRay', fan: [-170, 0, 120], knockX: 180, knockY: -110 },
-      blueeyes_volley: { kind: 'fx:blueeyes', color: '#bae6fd', vx: 900, homing: 0.9, radius: 24, sfx: 'energyRay', fan: [-170, 0, 120], knockX: 180, knockY: -110 },
+      blueeyes_volley: { kind: this.transformedMode ? 'fx:blueeyes_mega' : 'fx:blueeyes', color: '#bae6fd', vx: 900, homing: 0.9, radius: 24, sfx: 'energyRay', fan: [-170, 0, 120], knockX: 180, knockY: -110 },
       meat_volley: { kind: 'steak', color: '#ef4444', vx: 780, homing: 0.9, radius: 24, sfx: 'energyRay', fan: [-170, 0, 120], knockX: 180, knockY: -110 },
       lucho_volley: { kind: 'energy_ray', color: this.transformedMode ? '#38bdf8' : '#facc15', vx: 940, homing: 0.8, radius: 20, sfx: 'energyRay', fan: [-170, 0, 120], knockX: 180, knockY: -100 },
     };
