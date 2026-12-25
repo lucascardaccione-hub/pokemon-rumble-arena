@@ -2713,6 +2713,20 @@ export const EXCLUSIVE_LINES = [
     },
   }),
   exclusiveLine({
+    id: 'blueeyes',
+    code: 'BLUEEYES',
+    dex: '#9033',
+    name: 'Ojos Azules',
+    color: '#93c5fd',
+    role: 'Secreto • Dragón Blanco',
+    passive: { name: 'Orgullo del Dragón', badge: '🐉 DRAGÓN', desc: 'A 50% HP: su poder sube según la vida faltante.' },
+    moves: {
+      physical: { name: 'Garra de Dragón', color: '#93c5fd', desc: 'Zarpazo a corta distancia.' },
+      special: { name: 'Aliento Blanco', color: '#bae6fd', projKind: 'fx:blueeyes', desc: 'Una descarga de luz blanca.' },
+      ultimate: { name: 'Ráfaga Explosiva', color: '#bae6fd', projKind: 'fx:blueeyes', radius: 56, desc: 'La descarga de luz a máxima potencia.' },
+    },
+  }),
+  exclusiveLine({
     id: 'spiderman',
     code: 'DOOM',
     dex: '#9003',

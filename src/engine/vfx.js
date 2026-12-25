@@ -202,6 +202,7 @@ function preloadFx(fighters) {
     if (f.data.id === 'gustavo' || f.data.id === 'sakura') fxImage(f.data.id);
     if (f.data.id === 'naruto') ['naruto', 'naruto_mega', 'kyubi'].forEach(fxImage);
     if (f.data.id === 'sasuke') fxImage('susanoo');
+    if (f.data.id === 'blueeyes') fxImage('blueeyes');
     const c = !f.fxLoaded && N3_CHARACTERS.find((x) => x.id === f.data.id);
     if (!c) continue;
     f.fxLoaded = true;
