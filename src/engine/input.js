@@ -191,6 +191,7 @@ export class InputManager {
     const four = (make) => Array.from({ length: 4 }, make);
     this.buffers = four(() => ({ jump: 0, physical: 0, special: 0, signature: 0, grab: 0, transform: 0, ultimate: 0, dashDir: 0, dashBuffer: 0 }));
     this.padMap = null;
+    this.keyMap = null; // Sala local: qué jugador usa el teclado
     this.lastTapTime = four(() => ({ left: -1, right: -1 }));
     this.lastGpTapTime = four(() => ({ left: -1, right: -1 }));
     this.prevGpActions = four(() => ({}));
@@ -525,7 +526,8 @@ export class InputManager {
 
   registerTapAndBuffer(code) {
     const now = performance.now() / 1000;
-    ['p1', 'p2'].forEach((pk, idx) => {
+    const seats = this.keyMap ? this.keyMap.flatMap((keys, i) => (keys ? [['p1', i]] : [])) : [['p1', 0], ['p2', 1]];
+    seats.forEach(([pk, idx]) => {
       const cfg = this.controls[pk];
       const buf = this.buffers[idx];
       const taps = this.lastTapTime[idx];
@@ -639,6 +641,7 @@ export class InputManager {
 
   // Reparte los mandos entre los jugadores locales. Si no alcanzan, J2 (y luego J1) quedan solo con teclado
   assignPads(humans) {
+    this.keyMap = null;
     if (!humans) {
       this.padMap = null;
       return;
@@ -648,6 +651,12 @@ export class InputManager {
     const keyboardOnly = missing >= 2 ? [0, 1] : missing === 1 && humans > 1 ? [1] : [];
     let next = 0;
     this.padMap = Array.from({ length: humans }, (_, i) => (keyboardOnly.includes(i) ? null : (pads[next++] ?? null)));
+  }
+
+  // Sala local: cada jugador queda con el mando con el que se sumó, o con el teclado
+  assignSeats(seats) {
+    this.padMap = seats.map((s) => (s.type === 'pad' ? s.index : null));
+    this.keyMap = seats.map((s) => s.type === 'keys');
   }
 
   anyGamepad() {
@@ -673,7 +682,9 @@ export class InputManager {
 
   getPlayerInput(playerIndex) {
     const pk = playerIndex === 1 ? 'p2' : 'p1';
-    const cfg = playerIndex < 2 ? this.controls[pk] : {};
+    const cfg = this.keyMap
+      ? this.keyMap[playerIndex] ? this.controls.p1 : {}
+      : playerIndex < 2 ? this.controls[pk] : {};
     const gpCfg = this.gpControls[pk];
     const buf = this.buffers[playerIndex];
 

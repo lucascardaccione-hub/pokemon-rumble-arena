@@ -161,6 +161,7 @@ export class RumbleGame {
     this.p2Build = config.p2Build || null;
     this.customP2Picked = Boolean(config.customP2Picked);
     this.humans = Number(config.humans) || 0; // Versus local por equipos: cuántas personas juegan
+    this.seats = config.seats || null; // Sala local: mando o teclado de cada jugador
     this.mates = config.mates || null; // compañeros elegidos a mano; los huecos salen al azar
     this.spectate = Boolean(config.spectate); // Arcade jugado por la CPU, para mirar
 
@@ -354,7 +355,8 @@ export class RumbleGame {
     this.stats = lineup.map(() => ({ damage: 0, kos: 0, deaths: 0, lastHitBy: null, down: false }));
     // Con J3 o J4 (Todos contra todos o equipos) hay que repartir los mandos entre J1..J4
     const humans = lineup.filter((e) => String(e.control).startsWith('local')).length;
-    this.input.assignPads(this.netRole === 'offline' && (this.ffa || humans > 2) ? humans : 0);
+    if (this.seats && this.netRole === 'offline') this.input.assignSeats(this.seats);
+    else this.input.assignPads(this.netRole === 'offline' && this.ffa ? humans : 0);
     this.roundNumber = 1;
     this.faintedLastRoundSlots.clear();
 

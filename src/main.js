@@ -224,15 +224,18 @@ function pickRandomCpuRival(excludeLineId, playerTier = 0) {
 }
 
 // Todos contra todos: cuántos pelean y cuántos son personas (sin mandos suficientes, el teclado alcanza para dos)
+// Con la sala vacía (o una sola persona en el versus) queda el reparto automático de siempre
+function localSeats() {
+  if (roomClient.room) return null;
+  if (state.mode === 'pvp') return state.seats.length >= 2 ? state.seats.slice(0, teamHumans()) : null;
+  if (state.mode === 'ffa') return state.seats.length ? state.seats.slice(0, ffaHumans()) : null;
+  return null;
+}
 const ffaCount = () => Number(document.getElementById('selFfaCount')?.value) || 4;
 const isFfaSetup = () => state.mode === 'ffa' || (state.mode === 'spectate' && state.spectateKind === 'ffa');
-const ffaHumans = () =>
-  state.mode === 'spectate' ? 0 :
-  Math.min(Number(document.getElementById('selFfaHumans')?.value) || 1, ffaCount(), game.input.getConnectedGamepads().length + 2);
+const ffaHumans = () => (state.mode === 'spectate' ? 0 : Math.min(Math.max(1, state.seats.length), ffaCount()));
 // Versus local por equipos: de 2 a 4 personas, alternando azul y rojo (J1 y J3 contra J2 y J4)
-const teamHumans = () =>
-  state.mode !== 'pvp' ? 0 :
-  Math.max(2, Math.min(Number(document.getElementById('selFfaHumans')?.value) || 2, 4, localTeamSize() * 2, game.input.getConnectedGamepads().length + 2));
+const teamHumans = () => (state.mode !== 'pvp' ? 0 : Math.max(2, Math.min(state.seats.length, localTeamSize() * 2)));
 // Quién ocupa un hueco de compañero: J3 el segundo azul, J4 el segundo rojo, y el resto la CPU
 const mateName = (team, index) =>
   index === 0 && teamHumans() >= 3 + team ? `J${3 + team}` : `${team === 0 ? 'Aliado' : 'Rival'} ${index + 2}`;
@@ -262,6 +265,7 @@ const initialCpuPick = pickRandomCpuRival(starterLineId, 0);
 
 const state = {
   screen: 'title',
+  seats: [], // Sala local: jugadores sumados, en orden (J1, J2…)
   mode: 'cpu', // 'arcade' | 'cpu' | 'cup' | 'pvp' | 'spectate' | 'online' | 'raid_local'
   spectateKind: 'duel', // qué se mira en 'spectate': 'duel' | 'arcade' | 'run' | 'cup'
   cup: null, // torneo en curso
@@ -1897,7 +1901,7 @@ function initTeamMates() {
     state.mates[team][index].stage = Number(e.target.value);
     refreshSelectionUI();
   });
-  for (const id of ['selTeamSize', 'selFfaCount', 'selFfaHumans']) document.getElementById(id).addEventListener('change', () => refreshSelectionUI());
+  for (const id of ['selTeamSize', 'selFfaCount']) document.getElementById(id).addEventListener('change', () => refreshSelectionUI());
   // Elegir otra cosa cancela el hueco que se estaba llenando
   for (const id of ['btnPickForP1', 'btnPickForP2', 'btnBackToTitle']) {
     document.getElementById(id).addEventListener('click', () => {
@@ -1924,15 +1928,43 @@ function initTeamMates() {
   }
 }
 
-// Los jugadores posibles dependen de los lugares que haya y de los mandos conectados (el teclado alcanza para dos)
-function syncHumanOptions() {
-  const selHumans = document.getElementById('selFfaHumans');
-  const min = isFfaSetup() ? 1 : 2;
-  const spots = isFfaSetup() ? ffaCount() : localTeamSize() * 2;
-  const max = Math.min(spots, 4, game.input.getConnectedGamepads().length + 2);
-  for (const option of selHumans.options) option.disabled = Number(option.value) < min || Number(option.value) > max;
-  const value = Math.max(min, Math.min(Number(selHumans.value), max));
-  if (value !== Number(selHumans.value)) selHumans.value = String(value);
+// ---------------------------------------------------------- Sala local: Start suma un mando
+const lobbyOpen = () => (state.mode === 'pvp' || state.mode === 'ffa') && !roomClient.room;
+
+function joinSeat(seat) {
+  if (state.seats.length >= 4) return;
+  if (state.seats.some((s) => s.type === seat.type && s.index === seat.index)) return;
+  state.seats.push(seat);
+  // Si no entran todos, se agranda el formato
+  const count = state.seats.length;
+  if (state.mode === 'pvp' && count > 2 && localTeamSize() < 2) document.getElementById('selTeamSize').value = '2';
+  if (state.mode === 'ffa' && count > ffaCount()) document.getElementById('selFfaCount').value = String(count);
+  audio.play('uiMove');
+  refreshSelectionUI();
+}
+
+function renderLocalLobby() {
+  const box = document.getElementById('localLobby');
+  box.classList.toggle('hidden', !lobbyOpen());
+  if (!lobbyOpen()) return;
+  const chips = [0, 1, 2, 3].map((i) => {
+    const s = state.seats[i];
+    if (!s) return `<span class="seat empty"><b>J${i + 1}</b> Start para sumarte</span>`;
+    return `<button type="button" class="seat" data-seat="${i}" title="Sacar de la sala"><b>J${i + 1}</b> ${s.type === 'keys' ? '⌨ Teclado' : `🎮 Mando ${s.index + 1}`} ✕</button>`;
+  });
+  const keys = state.seats.length < 4 && !state.seats.some((s) => s.type === 'keys');
+  const note = state.mode === 'pvp' && state.seats.length < 2 ? '<small>Con menos de 2 sumados juegan J1 y J2 como siempre.</small>' : '';
+  box.innerHTML = chips.join('') + (keys ? '<button type="button" class="seat add" data-keys="1">⌨ Sumar teclado</button>' : '') + note;
+}
+
+function initLocalLobby() {
+  document.getElementById('localLobby').addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    if (btn.dataset.keys) return joinSeat({ type: 'keys' });
+    state.seats.splice(Number(btn.dataset.seat), 1);
+    refreshSelectionUI();
+  });
 }
 
 function refreshSelectionUI() {
@@ -1985,10 +2017,8 @@ function refreshSelectionUI() {
 
   document.getElementById('optTeamSizeWrap').classList.toggle('hidden', isArcade || isRaidLocal || isRunWatch || isCup || isOnlinePick || isFfaSetup());
   const isFfa = isFfaSetup() && !isOnlinePick;
-  const isTeamVersus = state.mode === 'pvp' && !isOnlinePick && localTeamSize() > 1;
   document.getElementById('optFfaCountWrap').classList.toggle('hidden', !isFfa);
-  document.getElementById('optFfaHumansWrap').classList.toggle('hidden', !(isFfa && !isSpectate) && !isTeamVersus);
-  if ((isFfa && !isSpectate) || isTeamVersus) syncHumanOptions();
+  renderLocalLobby();
   const isTraining = state.mode === 'training' && !isOnlinePick;
   document.getElementById('optDiffWrap').classList.toggle('hidden', isPvp || isArcade || isRunWatch || isOnlinePick || isTraining);
   document.getElementById('optTrainWrap').classList.toggle('hidden', !isTraining);
@@ -2643,6 +2673,7 @@ function launchBattle() {
     game.startMatch({
       mode: state.mode, // mirando ('spectate') no hay premios
       ffa: true,
+      seats: localSeats(),
       teamSize: 1,
       combatSettings,
       stageId: state.stageId,
@@ -2750,6 +2781,7 @@ function launchBattle() {
     teamSize: state.mode === 'arcade' || watchArcade ? 1 : Number(document.getElementById('selTeamSize').value) || 1,
     mates: state.mates.map((team) => team.map(mateEntry)),
     humans: teamHumans(),
+    seats: localSeats(),
     p1Id: p1Form.id,
     p2Id: p2Form.id,
     p1Shiny: p1Build.isShiny,
@@ -3751,10 +3783,13 @@ function openRaidModal() {
 
 function bindEvents() {
   bindTouchControls();
-  game.input.onGamepadChange(() => {
+  game.input.onGamepadChange((pads) => {
     refreshGamepadBadges();
-    // Al enchufar o sacar un mando cambia cuántas personas pueden jugar
-    if (!document.getElementById('optFfaHumansWrap').classList.contains('hidden')) refreshSelectionUI();
+    // Un mando desenchufado deja su lugar en la sala (en plena pelea se espera a que vuelva)
+    if (state.screen === 'battle') return;
+    const before = state.seats.length;
+    state.seats = state.seats.filter((s) => s.type !== 'pad' || pads.some((p) => p.index === s.index));
+    if (state.seats.length !== before) refreshSelectionUI();
   });
   setInterval(() => refreshGamepadBadges(), 1500);
 
@@ -4400,6 +4435,7 @@ function init() {
     openStartGate(() => modals.welcome.classList.toggle('hidden', seenWelcome));
   }
 
+  initLocalLobby();
   initGamepadMenuNavigation();
   initDropdowns();
   initTeamMates();
@@ -4572,7 +4608,7 @@ function initGamepadMenuNavigation() {
 
   // LB / RB saltan de zona en zona sin recorrer cientos de tarjetas
   const zonesFor = (root) => {
-    if (root === screens.select) return ['.topbar', '.select-header', '#slotCardP1', '.selector-bar, #teamMates', '.roster-tools', '#rosterGrid', '#btnStartFight', '#slotCardP2'];
+    if (root === screens.select) return ['.topbar', '.select-header', '#slotCardP1', '#localLobby', '.selector-bar, #teamMates', '.roster-tools', '#rosterGrid', '#btnStartFight', '#slotCardP2'];
     if (root === screens.stage) return ['.topbar', '.select-header', '#stageGrid', '#btnLaunchFromStage'];
     if (Object.values(screens).includes(root)) return ['.topbar', `#${root.id}`];
     return [];
@@ -4648,8 +4684,24 @@ function initGamepadMenuNavigation() {
   const EXTRA = [2, 3, 4, 5, 6, 7, 9];
   let prevExtra = {};
   let lastRoot = null;
+  const startHeld = new Set();
+  let swallowStart = null; // mando cuyo Start ya se usó para sumarse
+  const pollJoin = (root) => {
+    const open = root === screens.select && lobbyOpen() && document.getElementById('startGate').matches('.hidden, .leaving');
+    for (const pad of navigator.getGamepads?.() || []) {
+      if (!pad?.connected) continue;
+      const down = Boolean(pad.buttons[9]?.pressed);
+      if (open && down && !startHeld.has(pad.index) && state.seats.length < 4 && !state.seats.some((s) => s.index === pad.index)) {
+        swallowStart = pad.index;
+        joinSeat({ type: 'pad', index: pad.index });
+      }
+      if (down) startHeld.add(pad.index);
+      else startHeld.delete(pad.index);
+    }
+  };
   const step = () => {
     const root = getActiveMenuRoot();
+    pollJoin(root);
     if (!root || game.input.isListeningForRemap) {
       clearFocus();
       showHint(null);
@@ -4713,7 +4765,10 @@ function initGamepadMenuNavigation() {
       else if (tapped(6) || tapped(7)) for (let n = 0; n < 4; n++) moveFocus(tapped(6) ? 'up' : 'down', list.filter((el) => el.matches('.poke-card, .shop-card button')));
       else if (tapped(2)) equipAction(root, list);
       else if (tapped(3)) randomAction(root);
-      else if (!pressed[9] && prevExtra[9]) startAction(root);
+      else if (!pressed[9] && prevExtra[9]) {
+        if (swallowStart !== gp.index) startAction(root);
+        swallowStart = null;
+      }
     }
     prevExtra = pressed;
 
